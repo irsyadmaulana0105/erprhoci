@@ -77,7 +77,7 @@ class Letter
             ->filter(static fn ($adjustment) => $adjustment->category->isTax() && $adjustment->computation->isPercentage())
             ->pluck('rate')->unique();
 
-        $letter->addTotals($estimate->currency_code, $estimate->subtotal, $estimate->discount_total, $estimate->tax_total, $rates->count() === 1 ? $rates->first() : null, $estimate->total);
+        $letter->addTotals($estimate->currency_code, $estimate->subtotal, $estimate->discount_total, $estimate->tax_total, $rates->count() === 1 ? $rates->first() : null, $estimate->total, 'Total biaya (belum termasuk PPN)');
 
         $letter->add('validity', 'Masa berlaku', $days ? "Penawaran harga ini berlaku selama {$days} hari kalender sejak tanggal surat diterbitkan." : null, false);
         $letter->add('lead_time', 'Waktu pengerjaan', $estimate->lead_time, false);
@@ -187,11 +187,12 @@ class Letter
         ])));
     }
 
-    private function addTotals(?string $currency, int $subtotal, int $discount, int $tax, ?string $taxRate, int $total): void
+    private function addTotals(?string $currency, int $subtotal, int $discount, int $tax, ?string $taxRate, int $total, string $netLabel = 'Subtotal'): void
     {
         $rows = [
-            ['label' => 'Subtotal', 'value' => $subtotal, 'show' => $discount > 0 || $tax > 0],
+            ['label' => $discount > 0 || $tax === 0 ? 'Subtotal' : $netLabel, 'value' => $subtotal, 'show' => $discount > 0 || $tax > 0],
             ['label' => 'Diskon', 'value' => $discount, 'show' => $discount > 0],
+            ['label' => $netLabel, 'value' => $subtotal - $discount, 'show' => $discount > 0 && $tax > 0],
             ['label' => trim('PPN ' . ($taxRate ? str_replace('.', ',', $taxRate) . '%' : '')), 'value' => $tax, 'show' => $tax > 0],
             ['label' => 'Grand total', 'value' => $total, 'show' => true],
         ];

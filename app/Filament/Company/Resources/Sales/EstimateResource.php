@@ -362,7 +362,7 @@ class EstimateResource extends Resource
 
                                         $subtotalInCents = CurrencyConverter::convertToCents($subtotal, $currencyCode);
 
-                                        $taxAmountInCents = Adjustment::whereIn('id', $salesTaxes)
+                                        $discountAmountInCents = Adjustment::whereIn('id', $salesDiscounts)
                                             ->get()
                                             ->sum(function (Adjustment $adjustment) use ($subtotalInCents) {
                                                 if ($adjustment->computation->isPercentage()) {
@@ -372,11 +372,13 @@ class EstimateResource extends Resource
                                                 }
                                             });
 
-                                        $discountAmountInCents = Adjustment::whereIn('id', $salesDiscounts)
+                                        $taxableInCents = max($subtotalInCents - $discountAmountInCents, 0);
+
+                                        $taxAmountInCents = Adjustment::whereIn('id', $salesTaxes)
                                             ->get()
-                                            ->sum(function (Adjustment $adjustment) use ($subtotalInCents) {
+                                            ->sum(function (Adjustment $adjustment) use ($taxableInCents) {
                                                 if ($adjustment->computation->isPercentage()) {
-                                                    return RateCalculator::calculatePercentage($subtotalInCents, $adjustment->getRawOriginal('rate'));
+                                                    return RateCalculator::calculatePercentage($taxableInCents, $adjustment->getRawOriginal('rate'));
                                                 } else {
                                                     return $adjustment->getRawOriginal('rate');
                                                 }

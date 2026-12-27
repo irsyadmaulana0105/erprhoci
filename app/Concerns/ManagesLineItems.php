@@ -6,6 +6,7 @@ use App\Enums\Accounting\AdjustmentComputation;
 use App\Enums\Accounting\DocumentDiscountMethod;
 use App\Models\Accounting\Bill;
 use App\Models\Accounting\DocumentLineItem;
+use App\Models\Accounting\Estimate;
 use App\Utilities\Currency\CurrencyAccessor;
 use App\Utilities\Currency\CurrencyConverter;
 use App\Utilities\RateCalculator;
@@ -73,11 +74,12 @@ trait ManagesLineItems
 
     protected function updateLineItemTotals(DocumentLineItem $lineItem, DocumentDiscountMethod $discountMethod): void
     {
+        $discountTotal = $discountMethod->isPerLineItem() ? $lineItem->calculateDiscountTotalAmount() : 0;
+
         $lineItem->updateQuietly([
-            'tax_total' => $lineItem->calculateTaxTotalAmount(),
-            'discount_total' => $discountMethod->isPerLineItem()
-                ? $lineItem->calculateDiscountTotalAmount()
-                : 0,
+            // PPN penawaran dihitung dari harga setelah diskon.
+            'tax_total' => $lineItem->calculateTaxTotalAmount($lineItem->documentable instanceof Estimate ? $discountTotal : 0),
+            'discount_total' => $discountTotal,
         ]);
     }
 
@@ -94,6 +96,10 @@ trait ManagesLineItems
             $record,
             $currencyCode,
         );
+
+        if ($record instanceof Estimate && $subtotalCents > 0 && DocumentDiscountMethod::parse($data['discount_method'])->isPerDocument()) {
+            $taxTotalCents = (int) round($taxTotalCents * max($subtotalCents - $discountTotalCents, 0) / $subtotalCents);
+        }
 
         $grandTotalCents = $subtotalCents + $taxTotalCents - $discountTotalCents;
 

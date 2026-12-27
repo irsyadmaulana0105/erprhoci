@@ -110,9 +110,9 @@ class DocumentLineItem extends Model
         }, money(0, $defaultCurrency));
     }
 
-    public function calculateTaxTotalAmount(): int
+    public function calculateTaxTotalAmount(int $discountInCents = 0): int
     {
-        $subtotalInCents = $this->getRawOriginal('subtotal');
+        $subtotalInCents = max($this->getRawOriginal('subtotal') - $discountInCents, 0);
 
         return $this->taxes->reduce(function (int $carry, Adjustment $tax) use ($subtotalInCents) {
             if ($tax->computation->isPercentage()) {

@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Company\Resources\Sales\EstimateResource\Pages\CreateEstimate;
+use App\Models\Accounting\Adjustment;
 use App\Models\Accounting\Estimate;
 use App\Models\Common\Client;
 use App\Models\Common\Vendor;
@@ -84,3 +85,25 @@ it('adds PPN 11% to a quotation typed by hand and prints it', function () {
     expect([(int) $estimate->subtotal, (int) $estimate->tax_total, (int) $estimate->total])->toBe([200_00, 22_00, 222_00]);
     $this->get(route('rochi.print.quotation', $estimate->id))->assertOk()->assertSee('PPN 11%');
 });
+
+it('takes the discount off before adding PPN', function (string $method) {
+    $client = Client::factory()->create(['company_id' => $this->testCompany->id]);
+    $discount = Adjustment::factory()->create(['company_id' => $this->testCompany->id, 'name' => 'Diskon 10%', 'category' => 'discount', 'type' => 'sales', 'computation' => 'percentage', 'rate' => 10_0000, 'status' => 'active']);
+    $page = livewire(CreateEstimate::class)->set('data.client_id', $client->id)->set('data.discount_method', $method);
+    $row = array_key_first($page->get('data.lineItems'));
+
+    $page->set("data.lineItems.{$row}.description", 'Pompa')
+        ->set("data.lineItems.{$row}.quantity", 2)
+        ->set("data.lineItems.{$row}.unit_price", '100.00');
+
+    $method === 'per_document'
+        ? $page->set('data.discount_computation', 'percentage')->set('data.discount_rate', '10')
+        : $page->set("data.lineItems.{$row}.salesDiscounts", [$discount->id]);
+
+    $page->assertSee('199.80')->call('create')->assertHasNoFormErrors();
+
+    $estimate = Estimate::sole();
+
+    expect([(int) $estimate->subtotal, (int) $estimate->discount_total, (int) $estimate->tax_total, (int) $estimate->total])->toBe([200_00, 20_00, 19_80, 199_80]);
+    $this->get(route('rochi.print.quotation', $estimate->id))->assertOk()->assertSeeInOrder(['Subtotal', 'Diskon', 'Total biaya (belum termasuk PPN)', 'PPN 11%', 'Grand total']);
+})->with(['per_document', 'per_line_item']);

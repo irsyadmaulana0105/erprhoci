@@ -30,6 +30,10 @@ class DocumentTotalViewModel
         $taxTotalInCents = $this->calculateAdjustmentsTotalInCents($lineItems, $this->documentType->getTaxKey(), $currencyCode);
         $discountTotalInCents = $this->calculateDiscountTotalInCents($lineItems, $subtotalInCents, $currencyCode);
 
+        if ($this->documentType === DocumentType::Estimate && $subtotalInCents > 0) {
+            $taxTotalInCents = $this->calculateTaxAfterDiscountInCents($lineItems, $taxTotalInCents, $subtotalInCents, $discountTotalInCents, $currencyCode);
+        }
+
         $grandTotalInCents = $subtotalInCents + ($taxTotalInCents - $discountTotalInCents);
 
         $amountDueInCents = $this->calculateAmountDueInCents($grandTotalInCents, $currencyCode);
@@ -106,6 +110,26 @@ class DocumentTotalViewModel
 
             return $carry + $adjustmentTotal;
         }, 0);
+    }
+
+    private function calculateTaxAfterDiscountInCents($lineItems, int $taxTotalInCents, int $subtotalInCents, int $discountTotalInCents, string $currencyCode): int
+    {
+        if (DocumentDiscountMethod::parse($this->data['discount_method'])->isPerDocument()) {
+            return (int) round($taxTotalInCents * max($subtotalInCents - $discountTotalInCents, 0) / $subtotalInCents);
+        }
+
+        return $lineItems->sum(function ($item) use ($currencyCode) {
+            $subtotal = $this->calculateLineSubtotalInCents($item, $currencyCode);
+
+            if ($subtotal <= 0) {
+                return 0;
+            }
+
+            $tax = $this->calculateAdjustmentsTotalInCents(collect([$item]), $this->documentType->getTaxKey(), $currencyCode);
+            $discount = $this->calculateAdjustmentsTotalInCents(collect([$item]), $this->documentType->getDiscountKey(), $currencyCode);
+
+            return (int) round($tax * max($subtotal - $discount, 0) / $subtotal);
+        });
     }
 
     private function calculateDiscountTotalInCents($lineItems, int $subtotalInCents, string $currencyCode): int
