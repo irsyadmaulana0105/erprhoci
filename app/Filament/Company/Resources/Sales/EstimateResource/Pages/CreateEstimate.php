@@ -5,20 +5,14 @@ namespace App\Filament\Company\Resources\Sales\EstimateResource\Pages;
 use App\Concerns\FillsFromDocument;
 use App\Concerns\HandlePageRedirect;
 use App\Concerns\ManagesLineItems;
-use App\Enums\Accounting\AdjustmentCategory;
-use App\Enums\Accounting\AdjustmentComputation;
-use App\Enums\Accounting\AdjustmentStatus;
-use App\Enums\Accounting\AdjustmentType;
 use App\Filament\Company\Resources\Sales\EstimateResource;
-use App\Models\Accounting\Adjustment;
 use App\Models\Accounting\Estimate;
 use App\Models\Common\Client;
 use App\Models\Common\Offering;
+use App\Services\Rochi\QuotationTax;
 use App\Services\Rochi\Reader\ReadResult;
 use App\Utilities\Currency\CurrencyAccessor;
 use App\Utilities\Currency\CurrencyConverter;
-use App\Utilities\RateCalculator;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Enums\MaxWidth;
 use Illuminate\Database\Eloquent\Model;
@@ -71,8 +65,6 @@ class CreateEstimate extends CreateRecord
 
     protected function mapFields(ReadResult $result): array
     {
-        $taxRate = $result->value('tax_rate');
-        $this->missingTaxRate = $taxRate !== null && ! $result->value('tax_included') && ! $this->salesTaxId($taxRate) ? $taxRate : null;
         $contact = implode(', ', array_filter([$result->value('contact'), $result->value('position')]));
         $subject = $result->value('subject');
         $documentDate = $result->value('date');
@@ -96,15 +88,12 @@ class CreateEstimate extends CreateRecord
             'payment_scheme' => ['label' => 'Skema pembayaran', 'value' => $result->value('payment_terms'), 'sure' => true],
             'delivery_terms' => ['label' => 'Kondisi pengiriman dan pajak', 'value' => $result->value('delivery_terms'), 'sure' => true],
             'warranty' => ['label' => 'Garansi', 'value' => $result->value('warranty'), 'sure' => true],
-            'tax_note' => ['label' => 'PPN', 'value' => $result->value('tax_note'), 'sure' => false, 'info' => true],
-            'missing_tax' => ['label' => "PPN {$taxRate}%", 'value' => $this->missingTaxRate ? 'Belum ada di Pengaturan, jadi belum dihitung di total. Tekan tombol di bawah untuk menambahkannya' : null, 'sure' => false, 'info' => true],
+            'tax_note' => ['label' => 'PPN', 'value' => $this->taxNote($result), 'sure' => false, 'info' => true],
         ];
     }
 
     protected function mapItem(array $item, ?Offering $offering, ReadResult $result): array
     {
-        $taxId = $result->value('tax_rate') && ! $result->value('tax_included') ? $this->salesTaxId($result->value('tax_rate')) : null;
-
         return [
             'offering_id' => $offering?->id,
             'description' => $item['description'],
@@ -113,49 +102,22 @@ class CreateEstimate extends CreateRecord
             'unit_price' => $item['unit_price'] === null && $offering
                 ? CurrencyConverter::convertCentsToFormatSimple($offering->price, CurrencyAccessor::getFormCurrency())
                 : self::formatPrice($item['unit_price']),
-            'salesTaxes' => $taxId ? [$taxId] : [],
+            'salesTaxes' => QuotationTax::ids(),
             'salesDiscounts' => [],
         ];
     }
 
-    public function addTaxFromDocument(): void
+    private function taxNote(ReadResult $result): ?string
     {
-        if (! $this->missingTaxRate) {
-            return;
-        }
+        $label = QuotationTax::label();
+        $sourceRate = $result->value('tax_rate');
 
-        abort_unless(auth()->user()->can('create', Adjustment::class), 403);
-
-        $rate = $this->missingTaxRate;
-        $taxId = $this->salesTaxId($rate) ?? Adjustment::create([
-            'name' => "PPN {$rate}%",
-            'category' => AdjustmentCategory::Tax,
-            'type' => AdjustmentType::Sales,
-            'computation' => AdjustmentComputation::Percentage,
-            'rate' => RateCalculator::decimalToScaledRate((float) $rate / 100),
-            'recoverable' => false,
-        ])->getKey();
-
-        foreach (array_keys($this->data['lineItems'] ?? []) as $key) {
-            $this->data['lineItems'][$key]['salesTaxes'] = [$taxId];
-        }
-
-        $this->readSummary['check'] = array_values(array_filter($this->readSummary['check'], static fn (array $row) => $row['label'] !== "PPN {$rate}%"));
-        $this->readSummary['read'][] = ['label' => 'Pajak', 'value' => "PPN {$rate}% dipasang di semua barang"];
-        $this->missingTaxRate = null;
-
-        Notification::make()->title("PPN {$rate}% ditambahkan dan dihitung")->success()->send();
-    }
-
-    private function salesTaxId(string $rate): ?int
-    {
-        return Adjustment::query()
-            ->where('category', AdjustmentCategory::Tax)
-            ->where('type', AdjustmentType::Sales)
-            ->where('status', AdjustmentStatus::Active)
-            ->get()
-            ->first(static fn (Adjustment $tax) => $tax->computation->isPercentage() && (float) $tax->rate === (float) $rate)
-            ?->id;
+        return match (true) {
+            QuotationTax::rate() <= 0 => $result->value('tax_note'),
+            (bool) $result->value('tax_included') => "Dokumen menyebut harga sudah termasuk PPN, dan penawaran ini tetap menambahkan {$label}. Pastikan harga satuannya belum berisi PPN",
+            $sourceRate !== null && (float) $sourceRate !== QuotationTax::rate() => 'Dokumen memakai PPN ' . str_replace('.', ',', $sourceRate) . "%, penawaran ini memakai {$label}",
+            default => $result->value('tax_note'),
+        };
     }
 
     protected function handleRecordCreation(array $data): Model

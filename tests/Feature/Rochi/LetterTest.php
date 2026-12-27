@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Company\Resources\Sales\EstimateResource\Pages\CreateEstimate;
 use App\Models\Accounting\Estimate;
 use App\Models\Common\Client;
 use App\Models\Common\Vendor;
@@ -7,6 +8,8 @@ use App\Models\Company;
 use App\Models\Rochi\DeliveryNote;
 use App\Models\Rochi\PurchaseOrder;
 use App\Services\Rochi\Letter;
+
+use function Pest\Livewire\livewire;
 
 function orderToPrint(array $attributes = []): PurchaseOrder
 {
@@ -63,4 +66,21 @@ it('prints a quotation with its notes and signatory', function () {
 
     $this->get(route('rochi.print.quotation', $estimate->id))->assertOk()
         ->assertSee(['001/SPH/RHOCI/XII/2026', 'PT Klien Uji', 'selama 14 hari kalender', '12 bulan', 'Nama Penanda Tangan', '1,5']);
+});
+
+it('adds PPN 11% to a quotation typed by hand and prints it', function () {
+    $client = Client::factory()->create(['company_id' => $this->testCompany->id]);
+    $page = livewire(CreateEstimate::class)->set('data.client_id', $client->id);
+    $row = array_key_first($page->get('data.lineItems'));
+
+    $page->set("data.lineItems.{$row}.description", 'Pompa')
+        ->set("data.lineItems.{$row}.quantity", 2)
+        ->set("data.lineItems.{$row}.unit_price", '100.00')
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $estimate = Estimate::sole();
+
+    expect([(int) $estimate->subtotal, (int) $estimate->tax_total, (int) $estimate->total])->toBe([200_00, 22_00, 222_00]);
+    $this->get(route('rochi.print.quotation', $estimate->id))->assertOk()->assertSee('PPN 11%');
 });

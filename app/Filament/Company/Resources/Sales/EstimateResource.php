@@ -27,6 +27,7 @@ use App\Models\Accounting\DocumentLineItem;
 use App\Models\Accounting\Estimate;
 use App\Models\Common\Client;
 use App\Models\Common\Offering;
+use App\Services\Rochi\QuotationTax;
 use App\Utilities\Currency\CurrencyAccessor;
 use App\Utilities\Currency\CurrencyConverter;
 use App\Utilities\RateCalculator;
@@ -273,7 +274,7 @@ class EstimateResource extends Resource
                                             $set('description', $offeringRecord->summary());
                                             $set('unit', $offeringRecord->unit);
                                             $set('unit_price', $unitPrice);
-                                            $set('salesTaxes', $offeringRecord->salesTaxes->pluck('id')->toArray());
+                                            $set('salesTaxes', $offeringRecord->salesTaxes->pluck('id')->toArray() ?: QuotationTax::ids());
 
                                             if ($isPerLineItem) {
                                                 $set('salesDiscounts', $offeringRecord->salesDiscounts->pluck('id')->toArray());
@@ -315,6 +316,7 @@ class EstimateResource extends Resource
                                         ->label('Pajak')
                                         ->hiddenLabel()
                                         ->placeholder('Pajak')
+                                        ->default(static fn () => QuotationTax::ids())
                                         ->category(AdjustmentCategory::Tax)
                                         ->type(AdjustmentType::Sales)
                                         ->adjustmentsRelationship('salesTaxes')
@@ -402,7 +404,7 @@ class EstimateResource extends Resource
                                     ->maxLength(500),
                                 Forms\Components\Textarea::make('delivery_terms')
                                     ->label('Kondisi pengiriman dan pajak')
-                                    ->placeholder('Misalnya harga sudah termasuk PPN 11% dan biaya pengiriman.')
+                                    ->placeholder('Misalnya harga satuan belum termasuk PPN. Biaya pengiriman ditanggung RHOCI.')
                                     ->rows(2)
                                     ->maxLength(500),
                                 Forms\Components\Textarea::make('warranty')

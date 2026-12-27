@@ -9,6 +9,7 @@ use App\Models\Common\Vendor;
 use App\Models\Rochi\DeliveryNote;
 use App\Models\Rochi\PurchaseOrder;
 use App\Services\CompanySettingsService;
+use App\Services\Rochi\QuotationTax;
 use App\Services\Rochi\Reader\Amount;
 use App\Services\Rochi\Reader\DocumentReader;
 use App\Services\Rochi\Reader\ScannedText;
@@ -152,7 +153,7 @@ it('adds an unknown client only after the button is pressed, then saves a quotat
         ->and($estimate->client->primaryContact->first_name)->toBe('Ibu Rina')
         ->and($estimate->estimate_number)->toStartWith('001/SPH/RHOCI/')
         ->and($estimate->lineItems->pluck('unit')->all())->toBe(['unit', 'meter', 'set'])
-        ->and((int) $estimate->total)->toBe(8_175_000_00);
+        ->and((int) $estimate->total)->toBe(9_074_250_00);
 });
 
 it('fills a delivery note from a client order', function () {
@@ -198,20 +199,24 @@ it('reads the detailed list once when a quotation repeats it as a summary row', 
         ->and($result->warnings[0])->toContain('Baris ringkasan "Pemindai"');
 });
 
-it('saves the grand total of the source after the missing tax is added', function () {
+it('adds PPN 11% to a quotation filled from a document', function () {
     useRupiah($this->testCompany);
 
     livewire(CreateEstimate::class)
         ->callAction('fillFromDocument', ['file' => UploadedFile::fake()->createWithContent('q.pdf', file_get_contents(sampleFile('penawaran-rab.pdf')))])
-        ->assertSee('Tambahkan PPN 11%')
-        ->call('addTaxFromDocument')
-        ->assertSet('missingTaxRate', null)
         ->call('addPartyFromDocument')
         ->call('create')
         ->assertHasNoFormErrors();
 
     expect((int) Estimate::sole()->total)->toBe(11_100_000_00)
         ->and(Estimate::sole()->attention)->toBe('Bapak Contoh, General Manager');
+});
+
+it('still adds PPN when the source says it is included, and says so', function () {
+    livewire(CreateEstimate::class)
+        ->callAction('fillFromDocument', ['text' => "PT Lain\n1. Pompa 2 unit 100.000\nHarga sudah termasuk PPN 11%"])
+        ->assertSee('tetap menambahkan PPN 11%')
+        ->assertSet('data.lineItems', static fn (array $items) => array_column($items, 'salesTaxes') === [QuotationTax::ids()]);
 });
 
 it('does not mix two documents when overwriting', function () {

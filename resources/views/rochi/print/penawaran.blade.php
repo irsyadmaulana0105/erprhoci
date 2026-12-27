@@ -55,11 +55,13 @@
             </ul>
         </div>
     @endif
-    <p class="justify">Demikian surat penawaran harga ini kami sampaikan. @if ($contacts) Apabila Bapak/Ibu memerlukan informasi teknis lebih lanjut atau diskusi penyesuaian spesifikasi, silakan menghubungi tim kami melalui {{ implode(' atau ', $contacts) }}. @endif Atas perhatian dan kepercayaan Bapak/Ibu, kami ucapkan terima kasih.</p>
-    <div class="signatures single">
-        <div>
-            <p>Hormat kami,<br><strong>{{ mb_strtoupper($brand) }}</strong></p>
-            <p class="signature"><strong>@if ($signatory['name']){{ $letter->mark('quotation', $signatory['name']) }}@endif</strong>{{ $signatory['title'] }}</p>
+    <div class="closing">
+        <p class="justify">Demikian surat penawaran harga ini kami sampaikan. @if ($contacts) Apabila Bapak/Ibu memerlukan informasi teknis lebih lanjut atau diskusi penyesuaian spesifikasi, silakan menghubungi tim kami melalui {{ implode(' atau ', $contacts) }}. @endif Atas perhatian dan kepercayaan Bapak/Ibu, kami ucapkan terima kasih.</p>
+        <div class="signatures single">
+            <div>
+                <p>Hormat kami,<br><strong>{{ mb_strtoupper($brand) }}</strong></p>
+                <p class="signature"><strong>@if ($signatory['name']){{ $letter->mark('quotation', $signatory['name']) }}@endif</strong>{{ $signatory['title'] }}</p>
+            </div>
         </div>
     </div>
 @endsection

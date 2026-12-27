@@ -35,10 +35,6 @@ trait FillsFromDocument
     #[Locked]
     public ?array $newParty = null;
 
-    /** @var ?string Tarif PPN di dokumen yang belum ada di Pengaturan. */
-    #[Locked]
-    public ?string $missingTaxRate = null;
-
     /**
      * @return 'client_id' | 'vendor_id'
      */

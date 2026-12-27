@@ -10,6 +10,9 @@ return [
     // Bagian tengah nomor surat, misalnya 001/PO/RHOCI/XII/2026.
     'letter_code' => env('PORTAL_LETTER_CODE', 'RHOCI'),
 
+    // PPN yang ditambahkan ke setiap penawaran, dalam persen. Isi 0 kalau tidak ada PPN.
+    'quotation_tax_rate' => (float) env('PORTAL_QUOTATION_TAX_RATE', 11),
+
     'reader' => [
         // Kosongkan untuk memakai lokasi pemasangan yang umum. Hanya diperlukan untuk foto dan PDF hasil scan.
         'tesseract' => env('TESSERACT_PATH'),

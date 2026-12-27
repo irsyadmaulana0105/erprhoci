@@ -39,14 +39,6 @@
         </div>
     @endif
 
-    @if ($this->missingTaxRate)
-        <div class="mt-6">
-            <x-filament::button type="button" color="gray" icon="heroicon-m-plus" wire:click="addTaxFromDocument" wire:loading.attr="disabled" wire:target="addTaxFromDocument">
-                Tambahkan PPN {{ $this->missingTaxRate }}% dan hitung di penawaran ini
-            </x-filament::button>
-        </div>
-    @endif
-
     @if ($summary['warnings'])
         <ul class="mt-6 list-disc space-y-1 ps-5 text-sm text-gray-950 dark:text-white">
             @foreach ($summary['warnings'] as $warning)

@@ -99,7 +99,7 @@ PDF yang teksnya bisa disorot langsung terbaca. Scan dan foto perlu Tesseract:
 
 Dokumen dibaca di server ini dan berkasnya langsung dihapus.
 
-Kode di nomor surat (`001/PO/RHOCI/XII/2026`) diatur lewat `PORTAL_LETTER_CODE`. Nama penanda tangan dan kop ada di **Pengaturan perusahaan > Profil perusahaan**.
+Kode di nomor surat (`001/PO/RHOCI/XII/2026`) diatur lewat `PORTAL_LETTER_CODE`. PPN yang ditambahkan ke setiap penawaran diatur lewat `PORTAL_QUOTATION_TAX_RATE` (11 persen). Nama penanda tangan dan kop ada di **Pengaturan perusahaan > Profil perusahaan**.
 
 ## Pengingat otomatis
 
