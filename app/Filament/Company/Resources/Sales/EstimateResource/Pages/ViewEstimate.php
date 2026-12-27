@@ -2,16 +2,18 @@
 
 namespace App\Filament\Company\Resources\Sales\EstimateResource\Pages;
 
-use App\Enums\Accounting\DocumentType;
+use App\Filament\Company\Resources\Rochi\DeliveryNoteResource;
+use App\Filament\Company\Resources\Rochi\ProjectResource;
 use App\Filament\Company\Resources\Sales\ClientResource;
 use App\Filament\Company\Resources\Sales\EstimateResource;
 use App\Filament\Infolists\Components\BannerEntry;
-use App\Filament\Infolists\Components\DocumentPreview;
 use App\Models\Accounting\Estimate;
+use App\Models\Rochi\DeliveryNote;
 use Filament\Actions;
 use Filament\Infolists\Components\Grid;
 use Filament\Infolists\Components\Section;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Infolists\Infolist;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Enums\IconPosition;
@@ -28,8 +30,9 @@ class ViewEstimate extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Estimate::getPrintDocumentAction(),
             Actions\EditAction::make()
-                ->label('Edit estimate')
+                ->label('Ubah penawaran')
                 ->outlined(),
             Actions\ActionGroup::make([
                 Actions\ActionGroup::make([
@@ -37,13 +40,24 @@ class ViewEstimate extends ViewRecord
                     Estimate::getMarkAsSentAction(),
                     Estimate::getMarkAsAcceptedAction(),
                     Estimate::getMarkAsDeclinedAction(),
-                    Estimate::getPrintDocumentAction(),
                     Estimate::getReplicateAction(),
                     Estimate::getConvertToInvoiceAction(),
+                    Actions\Action::make('createDeliveryNote')
+                        ->label('Buat surat jalan')
+                        ->icon('heroicon-m-truck')
+                        ->visible(static fn (Estimate $record) => $record->wasAccepted())
+                        ->requiresConfirmation()
+                        ->modalDescription('Semua barang di penawaran ini disalin ke surat jalan baru. Jumlahnya masih bisa diubah.')
+                        ->action(static fn (Estimate $record) => redirect(DeliveryNoteResource::getUrl('edit', ['record' => DeliveryNote::createFromEstimate($record)]))),
+                    Actions\Action::make('createProject')
+                        ->label('Buat proyek')
+                        ->icon('heroicon-m-calendar-days')
+                        ->visible(static fn (Estimate $record) => $record->wasAccepted())
+                        ->url(static fn (Estimate $record) => ProjectResource::getUrl('create', ['estimate' => $record->id])),
                 ])->dropdown(false),
                 Actions\DeleteAction::make(),
             ])
-                ->label('Actions')
+                ->label('Tindakan')
                 ->button()
                 ->outlined()
                 ->dropdownPlacement('bottom-end')
@@ -57,7 +71,7 @@ class ViewEstimate extends ViewRecord
         return $infolist
             ->schema([
                 BannerEntry::make('inactiveAdjustments')
-                    ->label('Inactive adjustments')
+                    ->label('Pajak atau diskon nonaktif')
                     ->warning()
                     ->icon('heroicon-o-exclamation-triangle')
                     ->visible(fn (Estimate $record) => $record->hasInactiveAdjustments() && $record->canBeApproved())
@@ -77,38 +91,40 @@ class ViewEstimate extends ViewRecord
                             return "<span class='font-medium'>{$name}</span>";
                         })->join(', ');
 
-                        $output = "<p class='text-sm'>This estimate contains inactive adjustments that need to be addressed before approval: {$adjustmentsList}</p>";
+                        $output = "<p class='text-sm'>Ganti dulu pajak atau diskon nonaktif ini: {$adjustmentsList}</p>";
 
                         return new HtmlString($output);
                     }),
-                Section::make('Estimate Details')
+                Section::make('Isi penawaran')
                     ->columns(4)
                     ->schema([
                         Grid::make(1)
                             ->schema([
                                 TextEntry::make('estimate_number')
-                                    ->label('Estimate #'),
+                                    ->label('Nomor'),
                                 TextEntry::make('status')
                                     ->badge(),
                                 TextEntry::make('client.name')
-                                    ->label('Client')
+                                    ->label('Klien')
                                     ->url(static fn (Estimate $record) => $record->client_id ? ClientResource::getUrl('view', ['record' => $record->client_id]) : null)
                                     ->link(),
                                 TextEntry::make('expiration_date')
-                                    ->label('Expiration date')
+                                    ->label('Berlaku sampai')
                                     ->asRelativeDay(),
                                 TextEntry::make('approved_at')
-                                    ->label('Approved at')
+                                    ->label('Disiapkan')
                                     ->date(),
                                 TextEntry::make('last_sent_at')
-                                    ->label('Last sent')
+                                    ->label('Terkirim')
                                     ->date(),
                                 TextEntry::make('accepted_at')
-                                    ->label('Accepted at')
+                                    ->label('Disetujui klien')
                                     ->date(),
                             ])->columnSpan(1),
-                        DocumentPreview::make()
-                            ->type(DocumentType::Estimate),
+                        ViewEntry::make('letter')
+                            ->hiddenLabel()
+                            ->view('filament.company.rochi.letter-preview')
+                            ->columnSpan(3),
                     ]),
             ]);
     }

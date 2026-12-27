@@ -1,6 +1,16 @@
 document.addEventListener('DOMContentLoaded', () => {
-    handleTopbarAndSidebarHover();
-    handleScroll();
+    // Halaman login tidak punya bilah atas.
+    if (document.querySelector('.fi-topbar > nav')) {
+        handleTopbarAndSidebarHover();
+        handleScroll();
+    }
+});
+
+// Filament membuka menu samping secara bawaan. Di layar kecil itu menutupi isi halaman.
+document.addEventListener('alpine:initialized', () => {
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+        window.Alpine.store('sidebar')?.close();
+    }
 });
 
 const handleTopbarAndSidebarHover = () => {

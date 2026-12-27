@@ -14,16 +14,20 @@ class ClientExporter extends Exporter
     public static function getColumns(): array
     {
         return [
-            ExportColumn::make('name'),
-            ExportColumn::make('account_number'),
+            ExportColumn::make('name')
+                ->label('Nama'),
+            ExportColumn::make('account_number')
+                ->label('Nomor akun'),
             ExportColumn::make('primaryContact.full_name')
-                ->label('Primary contact'),
+                ->label('Kontak utama'),
             ExportColumn::make('primaryContact.email')
                 ->label('Email'),
             ExportColumn::make('primaryContact.first_available_phone')
-                ->label('Phone'),
-            ExportColumn::make('currency_code'),
-            ExportColumn::make('balance') // TODO: Potentially find an easier way to calculate this
+                ->label('Telepon'),
+            ExportColumn::make('currency_code')
+                ->label('Mata uang'),
+            ExportColumn::make('balance')
+                ->label('Belum dibayar') // TODO: Potentially find an easier way to calculate this
                 ->state(function (Client $record) {
                     return $record->invoices()
                         ->unpaid()
@@ -32,6 +36,7 @@ class ClientExporter extends Exporter
                 })
                 ->money(),
             ExportColumn::make('overdue_amount')
+                ->label('Lewat jatuh tempo')
                 ->state(function (Client $record) {
                     return $record->invoices()
                         ->overdue()
@@ -40,63 +45,65 @@ class ClientExporter extends Exporter
                 })
                 ->money(),
             ExportColumn::make('billingAddress.address_string')
-                ->label('Billing address')
+                ->label('Alamat penagihan')
                 ->enabledByDefault(false),
             ExportColumn::make('billingAddress.address_line_1')
-                ->label('Billing address line 1'),
+                ->label('Alamat penagihan baris 1'),
             ExportColumn::make('billingAddress.address_line_2')
-                ->label('Billing address line 2'),
+                ->label('Alamat penagihan baris 2'),
             ExportColumn::make('billingAddress.city')
-                ->label('Billing city'),
+                ->label('Kota penagihan'),
             ExportColumn::make('billingAddress.state.name')
-                ->label('Billing state'),
+                ->label('Provinsi penagihan'),
             ExportColumn::make('billingAddress.postal_code')
-                ->label('Billing postal code'),
+                ->label('Kode pos penagihan'),
             ExportColumn::make('billingAddress.country.name')
-                ->label('Billing country'),
+                ->label('Negara penagihan'),
             ExportColumn::make('shippingAddress.recipient')
-                ->label('Shipping recipient')
+                ->label('Penerima')
                 ->enabledByDefault(false),
             ExportColumn::make('shippingAddress.phone')
-                ->label('Shipping phone')
+                ->label('Telepon pengiriman')
                 ->enabledByDefault(false),
             ExportColumn::make('shippingAddress.address_string')
-                ->label('Shipping address')
+                ->label('Alamat pengiriman')
                 ->enabledByDefault(false),
             ExportColumn::make('shippingAddress.address_line_1')
-                ->label('Shipping address line 1')
+                ->label('Alamat pengiriman baris 1')
                 ->enabledByDefault(false),
             ExportColumn::make('shippingAddress.address_line_2')
-                ->label('Shipping address line 2')
+                ->label('Alamat pengiriman baris 2')
                 ->enabledByDefault(false),
             ExportColumn::make('shippingAddress.city')
-                ->label('Shipping city')
+                ->label('Kota pengiriman')
                 ->enabledByDefault(false),
             ExportColumn::make('shippingAddress.state.name')
-                ->label('Shipping state')
+                ->label('Provinsi pengiriman')
                 ->enabledByDefault(false),
             ExportColumn::make('shippingAddress.postal_code')
-                ->label('Shipping postal code')
+                ->label('Kode pos pengiriman')
                 ->enabledByDefault(false),
             ExportColumn::make('shippingAddress.country.name')
-                ->label('Shipping country')
+                ->label('Negara pengiriman')
                 ->enabledByDefault(false),
             ExportColumn::make('shippingAddress.notes')
-                ->label('Delivery instructions')
+                ->label('Catatan pengiriman')
                 ->enabledByDefault(false),
             ExportColumn::make('website')
+                ->label('Situs web')
                 ->enabledByDefault(false),
             ExportColumn::make('notes')
+                ->label('Catatan')
                 ->enabledByDefault(false),
         ];
     }
 
     public static function getCompletedNotificationBody(Export $export): string
     {
-        $body = 'Your client export has completed and ' . number_format($export->successful_rows) . ' ' . str('row')->plural($export->successful_rows) . ' exported.';
+        $body = number_format($export->successful_rows, 0, ',', '.') . ' baris data klien siap diunduh.';
 
         if ($failedRowsCount = $export->getFailedRowsCount()) {
-            $body .= ' ' . number_format($failedRowsCount) . ' ' . str('row')->plural($failedRowsCount) . ' failed to export.';
+            $body .= ' ' . number_format($failedRowsCount, 0, ',', '.') . ' baris gagal diekspor.';
         }
 
         return $body;

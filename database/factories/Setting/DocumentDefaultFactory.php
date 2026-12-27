@@ -51,7 +51,7 @@ class DocumentDefaultFactory extends Factory
             $state = [...$state,
                 'header' => $type->getLabel(),
                 'show_logo' => false,
-                'accent_color' => '#4F46E5',
+                'accent_color' => '#216B6B',
                 'font' => Font::Inter,
                 'template' => Template::Default,
             ];

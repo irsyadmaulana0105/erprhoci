@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-    <title>Invoice #{{ $document->number }}</title>
+    <title>{{ $document->number }}</title>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <!-- Include Tailwind -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite('resources/css/print/document.css')
 
     {!! $document->getFontHtml() !!}
 

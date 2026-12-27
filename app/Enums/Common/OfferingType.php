@@ -12,7 +12,10 @@ enum OfferingType: string implements HasIcons, HasLabel
 
     public function getLabel(): string
     {
-        return $this->name;
+        return match ($this) {
+            self::Product => 'Barang',
+            self::Service => 'Jasa',
+        };
     }
 
     public function getIcons(): ?string

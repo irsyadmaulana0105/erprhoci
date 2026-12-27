@@ -41,16 +41,16 @@ class ListEstimates extends ListRecords
     {
         return [
             'all' => Tab::make()
-                ->label('All'),
+                ->label('Semua'),
 
             'active' => Tab::make()
-                ->label('Active')
+                ->label('Aktif')
                 ->modifyQueryUsing(function (Builder $query) {
                     $query->active();
                 }),
 
             'draft' => Tab::make()
-                ->label('Draft')
+                ->label('Draf')
                 ->modifyQueryUsing(function (Builder $query) {
                     $query->where('status', EstimateStatus::Draft);
                 }),

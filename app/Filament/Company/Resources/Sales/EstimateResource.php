@@ -18,8 +18,6 @@ use App\Filament\Forms\Components\CreateClientSelect;
 use App\Filament\Forms\Components\CreateCurrencySelect;
 use App\Filament\Forms\Components\CreateOfferingSelect;
 use App\Filament\Forms\Components\CustomTableRepeater;
-use App\Filament\Forms\Components\DocumentFooterSection;
-use App\Filament\Forms\Components\DocumentHeaderSection;
 use App\Filament\Forms\Components\DocumentTotals;
 use App\Filament\Tables\Actions\ReplicateBulkAction;
 use App\Filament\Tables\Columns;
@@ -49,6 +47,12 @@ class EstimateResource extends Resource
 {
     protected static ?string $model = Estimate::class;
 
+    protected static ?string $modelLabel = 'penawaran';
+
+    protected static ?string $pluralModelLabel = 'Penawaran';
+
+    protected static ?string $navigationLabel = 'Penawaran';
+
     public static function form(Form $form): Form
     {
         $company = Auth::user()->currentCompany;
@@ -57,15 +61,12 @@ class EstimateResource extends Resource
 
         return $form
             ->schema([
-                DocumentHeaderSection::make('Estimate Header')
-                    ->defaultHeader($settings->header)
-                    ->defaultSubheader($settings->subheader),
-                Forms\Components\Section::make('Estimate Details')
+                Forms\Components\Section::make('Isi penawaran')
                     ->schema([
                         Forms\Components\Split::make([
                             Forms\Components\Group::make([
                                 CreateClientSelect::make('client_id')
-                                    ->label('Client')
+                                    ->label('Klien')
                                     ->required()
                                     ->live()
                                     ->afterStateUpdated(function (Forms\Set $set, Forms\Get $get, $state) {
@@ -79,17 +80,25 @@ class EstimateResource extends Resource
                                             $set('currency_code', $currencyCode);
                                         }
                                     }),
+                                Forms\Components\TextInput::make('attention')
+                                    ->label('Ditujukan kepada')
+                                    ->placeholder('Nama PIC atau bagian')
+                                    ->maxLength(120),
+                                Forms\Components\TextInput::make('subject')
+                                    ->label('Perihal')
+                                    ->default('Surat Penawaran Harga Barang / Jasa')
+                                    ->maxLength(255),
                                 CreateCurrencySelect::make('currency_code'),
                             ]),
                             Forms\Components\Group::make([
                                 Forms\Components\TextInput::make('estimate_number')
-                                    ->label('Estimate number')
+                                    ->label('Nomor penawaran')
                                     ->default(static fn () => Estimate::getNextDocumentNumber()),
                                 Forms\Components\TextInput::make('reference_number')
-                                    ->label('Reference number'),
+                                    ->label('Nomor referensi'),
                                 Cluster::make([
                                     Forms\Components\DatePicker::make('date')
-                                        ->label('Estimate date')
+                                        ->label('Tanggal penawaran')
                                         ->live()
                                         ->default(company_today()->toDateString())
                                         ->columnSpan(2)
@@ -108,13 +117,13 @@ class EstimateResource extends Resource
                                             }
                                         }),
                                     Forms\Components\Select::make('payment_terms')
-                                        ->label('Payment terms')
+                                        ->label('Tempo')
                                         ->options(function () {
                                             return collect(PaymentTerms::cases())
                                                 ->mapWithKeys(function (PaymentTerms $paymentTerm) {
                                                     return [$paymentTerm->value => $paymentTerm->getLabel()];
                                                 })
-                                                ->put('custom', 'Custom')
+                                                ->put('custom', 'Atur sendiri')
                                                 ->toArray();
                                         })
                                         ->selectablePlaceholder(false)
@@ -132,10 +141,10 @@ class EstimateResource extends Resource
                                             }
                                         }),
                                 ])
-                                    ->label('Estimate date')
+                                    ->label('Tanggal penawaran')
                                     ->columns(3),
                                 Forms\Components\DatePicker::make('expiration_date')
-                                    ->label('Expiration date')
+                                    ->label('Berlaku sampai')
                                     ->default(function () use ($settings) {
                                         return company_today()->addDays($settings->payment_terms->getDays())->toDateString();
                                     })
@@ -163,7 +172,7 @@ class EstimateResource extends Resource
                                         }
                                     }),
                                 Forms\Components\Select::make('discount_method')
-                                    ->label('Discount method')
+                                    ->label('Cara diskon')
                                     ->options(DocumentDiscountMethod::class)
                                     ->softRequired()
                                     ->default($settings->discount_method)
@@ -186,27 +195,27 @@ class EstimateResource extends Resource
                             ->orderColumn('line_number')
                             ->reorderAtStart()
                             ->cloneable()
-                            ->addActionLabel('Add an item')
+                            ->addActionLabel('Tambah barang atau jasa')
                             ->headers(function (Forms\Get $get) use ($settings) {
                                 $hasDiscounts = DocumentDiscountMethod::parse($get('discount_method'))->isPerLineItem();
 
                                 $headers = [
-                                    Header::make($settings->resolveColumnLabel('item_name', 'Items'))
-                                        ->width('30%'),
-                                    Header::make($settings->resolveColumnLabel('unit_name', 'Quantity'))
+                                    Header::make($settings->resolveColumnLabel('item_name', 'Barang atau jasa'))
+                                        ->width('29%'),
+                                    Header::make($settings->resolveColumnLabel('unit_name', 'Jumlah'))
                                         ->width('10%'),
-                                    Header::make($settings->resolveColumnLabel('price_name', 'Price'))
-                                        ->width('10%'),
+                                    Header::make($settings->resolveColumnLabel('price_name', 'Harga'))
+                                        ->width('22%'),
                                 ];
 
                                 if ($hasDiscounts) {
-                                    $headers[] = Header::make('Adjustments')->width('30%');
+                                    $headers[] = Header::make('Pajak dan diskon')->width('20%');
                                 } else {
-                                    $headers[] = Header::make('Taxes')->width('30%');
+                                    $headers[] = Header::make('Pajak')->width('20%');
                                 }
 
-                                $headers[] = Header::make($settings->resolveColumnLabel('amount_name', 'Amount'))
-                                    ->width('10%')
+                                $headers[] = Header::make($settings->resolveColumnLabel('amount_name', 'Jumlah harga'))
+                                    ->width('19%')
                                     ->align('right');
 
                                 return $headers;
@@ -214,10 +223,9 @@ class EstimateResource extends Resource
                             ->schema([
                                 Forms\Components\Group::make([
                                     CreateOfferingSelect::make('offering_id')
-                                        ->label('Item')
+                                        ->label('Barang atau jasa')
                                         ->hiddenLabel()
-                                        ->placeholder('Select item')
-                                        ->required()
+                                        ->placeholder('Dari katalog')
                                         ->live()
                                         ->inlineSuffix()
                                         ->sellable()
@@ -260,9 +268,10 @@ class EstimateResource extends Resource
                                                 return;
                                             }
 
-                                            $unitPrice = CurrencyConverter::convertCentsToFormatSimple($offeringRecord->price, 'USD');
+                                            $unitPrice = CurrencyConverter::convertCentsToFormatSimple($offeringRecord->price, CurrencyAccessor::getFormCurrency());
 
-                                            $set('description', $offeringRecord->description);
+                                            $set('description', $offeringRecord->summary());
+                                            $set('unit', $offeringRecord->unit);
                                             $set('unit_price', $unitPrice);
                                             $set('salesTaxes', $offeringRecord->salesTaxes->pluck('id')->toArray());
 
@@ -270,26 +279,42 @@ class EstimateResource extends Resource
                                                 $set('salesDiscounts', $offeringRecord->salesDiscounts->pluck('id')->toArray());
                                             }
                                         }),
-                                    Forms\Components\TextInput::make('description')
-                                        ->placeholder('Enter item description')
+                                    Forms\Components\Textarea::make('description')
+                                        ->rows(1)
+                                        ->autosize()
+                                        ->label('Keterangan')
+                                        ->placeholder('Nama barang atau keterangan')
+                                        ->maxLength(255)
+                                        ->required(static fn (Forms\Get $get) => blank($get('offering_id')))
+                                        ->validationMessages(['required' => 'Pilih barang dari katalog atau tulis namanya di sini.'])
                                         ->hiddenLabel(),
                                 ])->columnSpan(1),
-                                Forms\Components\TextInput::make('quantity')
-                                    ->required()
-                                    ->numeric()
-                                    ->live()
-                                    ->maxValue(9999999999.99)
-                                    ->default(1),
+                                Forms\Components\Group::make([
+                                    Forms\Components\TextInput::make('quantity')
+                                        ->label('Jumlah')
+                                        ->hiddenLabel()
+                                        ->required()
+                                        ->numeric()
+                                        ->live()
+                                        ->maxValue(9999999999.99)
+                                        ->default(1),
+                                    Forms\Components\TextInput::make('unit')
+                                        ->label('Satuan')
+                                        ->hiddenLabel()
+                                        ->placeholder('Satuan')
+                                        ->maxLength(30),
+                                ])->columnSpan(1),
                                 Forms\Components\TextInput::make('unit_price')
+                                    ->label('Harga satuan')
                                     ->hiddenLabel()
                                     ->money(useAffix: false)
                                     ->live()
                                     ->default(0),
                                 Forms\Components\Group::make([
                                     CreateAdjustmentSelect::make('salesTaxes')
-                                        ->label('Taxes')
+                                        ->label('Pajak')
                                         ->hiddenLabel()
-                                        ->placeholder('Select taxes')
+                                        ->placeholder('Pajak')
                                         ->category(AdjustmentCategory::Tax)
                                         ->type(AdjustmentType::Sales)
                                         ->adjustmentsRelationship('salesTaxes')
@@ -301,9 +326,9 @@ class EstimateResource extends Resource
                                         ->live()
                                         ->searchable(),
                                     CreateAdjustmentSelect::make('salesDiscounts')
-                                        ->label('Discounts')
+                                        ->label('Diskon')
                                         ->hiddenLabel()
-                                        ->placeholder('Select discounts')
+                                        ->placeholder('Diskon')
                                         ->category(AdjustmentCategory::Discount)
                                         ->type(AdjustmentType::Sales)
                                         ->adjustmentsRelationship('salesDiscounts')
@@ -324,8 +349,8 @@ class EstimateResource extends Resource
                                     ->extraAttributes(['class' => 'text-left sm:text-right'])
                                     ->content(function (Forms\Get $get) {
                                         $quantity = max((float) ($get('quantity') ?? 0), 0);
-                                        $unitPrice = CurrencyConverter::isValidAmount($get('unit_price'), 'USD')
-                                            ? CurrencyConverter::convertToFloat($get('unit_price'), 'USD')
+                                        $unitPrice = CurrencyConverter::isValidAmount($get('unit_price'), CurrencyAccessor::getFormCurrency())
+                                            ? CurrencyConverter::convertToFloat($get('unit_price'), CurrencyAccessor::getFormCurrency())
                                             : 0;
                                         $salesTaxes = $get('salesTaxes') ?? [];
                                         $salesDiscounts = $get('salesDiscounts') ?? [];
@@ -363,12 +388,34 @@ class EstimateResource extends Resource
                             ]),
                         DocumentTotals::make()
                             ->type(DocumentType::Estimate),
+                        Forms\Components\Fieldset::make('Catatan di surat')
+                            ->schema([
+                                Forms\Components\Textarea::make('lead_time')
+                                    ->label('Waktu pengerjaan atau pengiriman')
+                                    ->placeholder('Misalnya 14 hari kerja setelah PO dan DP kami terima.')
+                                    ->rows(2)
+                                    ->maxLength(500),
+                                Forms\Components\Textarea::make('payment_scheme')
+                                    ->label('Skema pembayaran')
+                                    ->placeholder('Misalnya DP 50% saat penerbitan PO, pelunasan 50% setelah barang diterima.')
+                                    ->rows(2)
+                                    ->maxLength(500),
+                                Forms\Components\Textarea::make('delivery_terms')
+                                    ->label('Kondisi pengiriman dan pajak')
+                                    ->placeholder('Misalnya harga sudah termasuk PPN 11% dan biaya pengiriman.')
+                                    ->rows(2)
+                                    ->maxLength(500),
+                                Forms\Components\Textarea::make('warranty')
+                                    ->label('Garansi')
+                                    ->placeholder('Misalnya 12 bulan sejak serah terima pekerjaan.')
+                                    ->rows(2)
+                                    ->maxLength(500),
+                            ]),
                         Forms\Components\Textarea::make('terms')
+                            ->label('Syarat tambahan')
                             ->default($settings->terms)
                             ->columnSpanFull(),
                     ]),
-                DocumentFooterSection::make('Estimate Footer')
-                    ->defaultFooter($settings->footer),
             ]);
     }
 
@@ -382,17 +429,19 @@ class EstimateResource extends Resource
                     ->badge()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('expiration_date')
-                    ->label('Expiration date')
+                    ->label('Berlaku sampai')
                     ->asRelativeDay()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('date')
+                    ->label('Tanggal')
                     ->date()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('estimate_number')
-                    ->label('Number')
+                    ->label('Nomor')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('client.name')
+                    ->label('Klien')
                     ->sortable()
                     ->searchable()
                     ->hiddenOn(EstimatesRelationManager::class),
@@ -403,6 +452,7 @@ class EstimateResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('client')
+                    ->label('Klien')
                     ->relationship('client', 'name')
                     ->searchable()
                     ->preload()
@@ -411,13 +461,13 @@ class EstimateResource extends Resource
                     ->options(EstimateStatus::class)
                     ->native(false),
                 DateRangeFilter::make('date')
-                    ->fromLabel('From date')
-                    ->untilLabel('To date')
-                    ->indicatorLabel('Date'),
+                    ->fromLabel('Dari tanggal')
+                    ->untilLabel('Sampai tanggal')
+                    ->indicatorLabel('Tanggal'),
                 DateRangeFilter::make('expiration_date')
-                    ->fromLabel('From expiration date')
-                    ->untilLabel('To expiration date')
-                    ->indicatorLabel('Due'),
+                    ->fromLabel('Berlaku dari')
+                    ->untilLabel('Berlaku sampai')
+                    ->indicatorLabel('Berlaku'),
             ])
             ->headerActions([
                 Tables\Actions\ExportAction::make()
@@ -444,11 +494,11 @@ class EstimateResource extends Resource
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make(),
                     ReplicateBulkAction::make()
-                        ->label('Replicate')
+                        ->label('Duplikat')
                         ->modalWidth(MaxWidth::Large)
-                        ->modalDescription('Replicating estimates will also replicate their line items. Are you sure you want to proceed?')
-                        ->successNotificationTitle('Estimates replicated successfully')
-                        ->failureNotificationTitle('Failed to replicate estimates')
+                        ->modalDescription('Isi barang dan harganya ikut disalin.')
+                        ->successNotificationTitle('Penawaran diduplikat')
+                        ->failureNotificationTitle('Penawaran gagal diduplikat')
                         ->databaseTransaction()
                         ->deselectRecordsAfterCompletion()
                         ->excludeAttributes([
@@ -483,18 +533,18 @@ class EstimateResource extends Resource
                             'updated_at',
                         ]),
                     Tables\Actions\BulkAction::make('approveDrafts')
-                        ->label('Approve')
+                        ->label('Siapkan untuk dikirim')
                         ->icon('heroicon-o-check-circle')
                         ->databaseTransaction()
-                        ->successNotificationTitle('Estimates approved')
-                        ->failureNotificationTitle('Failed to approve estimates')
+                        ->successNotificationTitle('Penawaran siap dikirim')
+                        ->failureNotificationTitle('Penawaran gagal disiapkan')
                         ->before(function (Collection $records, Tables\Actions\BulkAction $action) {
                             $isInvalid = $records->contains(fn (Estimate $record) => ! $record->canBeApproved());
 
                             if ($isInvalid) {
                                 Notification::make()
-                                    ->title('Approval failed')
-                                    ->body('Only draft estimates can be approved. Please adjust your selection and try again.')
+                                    ->title('Tidak bisa disiapkan')
+                                    ->body('Hanya penawaran berstatus Draf yang bisa disiapkan. Periksa lagi pilihan Anda.')
                                     ->persistent()
                                     ->danger()
                                     ->send();
@@ -510,18 +560,18 @@ class EstimateResource extends Resource
                             $action->success();
                         }),
                     Tables\Actions\BulkAction::make('markAsSent')
-                        ->label('Mark as sent')
+                        ->label('Tandai terkirim')
                         ->icon('heroicon-o-paper-airplane')
                         ->databaseTransaction()
-                        ->successNotificationTitle('Estimates sent')
-                        ->failureNotificationTitle('Failed to mark estimates as sent')
+                        ->successNotificationTitle('Penawaran ditandai terkirim')
+                        ->failureNotificationTitle('Penawaran gagal ditandai terkirim')
                         ->before(function (Collection $records, Tables\Actions\BulkAction $action) {
                             $isInvalid = $records->contains(fn (Estimate $record) => ! $record->canBeMarkedAsSent());
 
                             if ($isInvalid) {
                                 Notification::make()
-                                    ->title('Sending failed')
-                                    ->body('Only unsent estimates can be marked as sent. Please adjust your selection and try again.')
+                                    ->title('Tidak bisa ditandai terkirim')
+                                    ->body('Ada penawaran yang sudah terkirim. Periksa lagi pilihan Anda.')
                                     ->persistent()
                                     ->danger()
                                     ->send();
@@ -537,18 +587,18 @@ class EstimateResource extends Resource
                             $action->success();
                         }),
                     Tables\Actions\BulkAction::make('markAsAccepted')
-                        ->label('Mark as accepted')
+                        ->label('Tandai disetujui')
                         ->icon('heroicon-o-check-badge')
                         ->databaseTransaction()
-                        ->successNotificationTitle('Estimates accepted')
-                        ->failureNotificationTitle('Failed to mark estimates as accepted')
+                        ->successNotificationTitle('Penawaran ditandai disetujui')
+                        ->failureNotificationTitle('Penawaran gagal ditandai disetujui')
                         ->before(function (Collection $records, Tables\Actions\BulkAction $action) {
                             $isInvalid = $records->contains(fn (Estimate $record) => ! $record->canBeMarkedAsAccepted());
 
                             if ($isInvalid) {
                                 Notification::make()
-                                    ->title('Acceptance failed')
-                                    ->body('Only sent estimates that haven\'t been accepted can be marked as accepted. Please adjust your selection and try again.')
+                                    ->title('Tidak bisa ditandai disetujui')
+                                    ->body('Hanya penawaran terkirim yang belum dijawab klien yang bisa ditandai disetujui.')
                                     ->persistent()
                                     ->danger()
                                     ->send();
@@ -564,22 +614,22 @@ class EstimateResource extends Resource
                             $action->success();
                         }),
                     Tables\Actions\BulkAction::make('markAsDeclined')
-                        ->label('Mark as declined')
+                        ->label('Tandai ditolak')
                         ->icon('heroicon-o-x-circle')
                         ->requiresConfirmation()
                         ->databaseTransaction()
                         ->color('danger')
-                        ->modalHeading('Mark Estimates as Declined')
-                        ->modalDescription('Are you sure you want to mark the selected estimates as declined? This action cannot be undone.')
-                        ->successNotificationTitle('Estimates declined')
-                        ->failureNotificationTitle('Failed to mark estimates as declined')
+                        ->modalHeading('Tandai penawaran ditolak')
+                        ->modalDescription('Status ditolak tidak bisa dibatalkan.')
+                        ->successNotificationTitle('Penawaran ditandai ditolak')
+                        ->failureNotificationTitle('Penawaran gagal ditandai ditolak')
                         ->before(function (Collection $records, Tables\Actions\BulkAction $action) {
                             $isInvalid = $records->contains(fn (Estimate $record) => ! $record->canBeMarkedAsDeclined());
 
                             if ($isInvalid) {
                                 Notification::make()
-                                    ->title('Declination failed')
-                                    ->body('Only sent estimates that haven\'t been declined can be marked as declined. Please adjust your selection and try again.')
+                                    ->title('Tidak bisa ditandai ditolak')
+                                    ->body('Hanya penawaran terkirim yang belum dijawab klien yang bisa ditandai ditolak.')
                                     ->persistent()
                                     ->danger()
                                     ->send();

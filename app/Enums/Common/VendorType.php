@@ -16,7 +16,7 @@ enum VendorType: string implements HasDescription, HasLabel
     public function getLabel(): ?string
     {
         return match ($this) {
-            self::Regular => 'Regular',
+            self::Regular => 'Pemasok biasa',
             self::Contractor => '1099-NEC Contractor',
         };
     }

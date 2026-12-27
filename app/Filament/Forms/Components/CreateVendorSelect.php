@@ -41,9 +41,9 @@ class CreateVendorSelect extends Select
     protected function createVendorAction(Action $action): Action
     {
         return $action
-            ->label('Create vendor')
+            ->label('Tambah pemasok')
             ->slideOver()
             ->modalWidth(MaxWidth::ThreeExtraLarge)
-            ->modalHeading('Create a new vendor');
+            ->modalHeading('Tambah pemasok');
     }
 }

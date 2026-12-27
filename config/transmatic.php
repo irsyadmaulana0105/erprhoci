@@ -1,5 +1,6 @@
 <?php
 
+use App\Translators\LocalTranslator;
 use Wallo\Transmatic\Services\Translators\AwsTranslate;
 
 return [
@@ -24,7 +25,7 @@ return [
     */
 
     'translator' => [
-        'default' => AwsTranslate::class,
+        'default' => env('AWS_ACCESS_KEY_ID') ? AwsTranslate::class : LocalTranslator::class,
         'timeout' => env('TRANSMATIC_TRANSLATOR_TIMEOUT', 30),
         'placeholder_format' => '#placeholder',
         'supports_placeholders' => true,

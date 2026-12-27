@@ -400,12 +400,12 @@ class Invoice extends Document
         $remainingDiscountInInvoiceCurrency = $invoiceDiscountTotalInInvoiceCurrency;
 
         foreach ($this->lineItems as $index => $lineItem) {
-            $lineItemDescription = "{$baseDescription} › {$lineItem->offering->name}";
+            $lineItemDescription = "{$baseDescription} › " . ($lineItem->offering->name ?? $lineItem->description);
             $lineItemSubtotalInInvoiceCurrency = $lineItem->subtotal;
 
             $journalEntryData[] = [
                 'type' => JournalEntryType::Credit,
-                'account_id' => $lineItem->offering->income_account_id,
+                'account_id' => $lineItem->offering->income_account_id ?? Transaction::getUncategorizedAccountByType(TransactionType::Deposit)?->id,
                 'amount_in_invoice_currency' => $lineItemSubtotalInInvoiceCurrency,
                 'description' => $lineItemDescription,
             ];

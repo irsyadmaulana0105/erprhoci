@@ -18,6 +18,10 @@ class OfferingObserver
     {
         $offering->clearSellableAdjustments();
         $offering->clearPurchasableAdjustments();
+
+        if (! config('portal.show_accounting_menu')) {
+            $offering->fillUncategorizedAccounts();
+        }
     }
 
     /**

@@ -1,0 +1,161 @@
+.rochi-gantt {
+    --gantt-line: rgb(var(--gray-300));
+    --gantt-bg: #f3f4f6;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.dark .rochi-gantt {
+    --gantt-line: rgb(var(--gray-700));
+    --gantt-bg: rgb(var(--gray-900));
+}
+
+.rochi-gantt:focus-visible {
+    outline: 2px solid rgb(var(--primary-600));
+    outline-offset: 4px;
+}
+
+.rochi-gantt table {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+}
+
+.rochi-gantt-name {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: 13rem;
+    min-width: 13rem;
+    max-width: 13rem;
+    padding: 0.5rem 1rem 0.5rem 0;
+    border-bottom: 1px solid var(--gantt-line);
+    border-right: 1px solid var(--gantt-line);
+    background: var(--gantt-bg);
+    text-align: start;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 639px) {
+    .rochi-gantt-name {
+        width: 7.5rem;
+        min-width: 7.5rem;
+        max-width: 7.5rem;
+        padding-right: 0.5rem;
+    }
+}
+
+.rochi-gantt-name a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: rgb(var(--primary-600));
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.dark .rochi-gantt-name a {
+    color: rgb(var(--primary-300));
+}
+
+.rochi-gantt-name small {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: rgb(var(--gray-600));
+}
+
+.dark .rochi-gantt-name small {
+    color: rgb(var(--gray-300));
+}
+
+.rochi-gantt-head,
+.rochi-gantt-lane {
+    position: relative;
+    /* Ruang di kanan untuk tulisan persentase batang terakhir. */
+    width: calc(var(--gantt-width) + 8rem);
+    min-width: calc(var(--gantt-width) + 8rem);
+    padding: 0;
+    border-bottom: 1px solid var(--gantt-line);
+}
+
+.rochi-gantt-head {
+    height: 3.25rem;
+    font-weight: 400;
+}
+
+.rochi-gantt-month,
+.rochi-gantt-week {
+    position: absolute;
+    white-space: nowrap;
+}
+
+.rochi-gantt-month {
+    top: 0.25rem;
+    padding-inline-start: 0.25rem;
+    text-align: start;
+    font-weight: 600;
+}
+
+.rochi-gantt-week {
+    bottom: 0.125rem;
+    padding-inline-start: 0.25rem;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.rochi-gantt-lane {
+    height: 3.25rem;
+    background-image: linear-gradient(to right, var(--gantt-line) 1px, transparent 1px);
+    background-size: calc(var(--gantt-day) * 7) 100%;
+}
+
+.rochi-gantt-bar {
+    position: absolute;
+    top: 50%;
+    height: 1.25rem;
+    translate: 0 -50%;
+    border: 1px solid rgb(var(--primary-500));
+    border-radius: 3px;
+    background: rgb(var(--primary-200));
+    overflow: hidden;
+}
+
+.rochi-gantt-fill {
+    display: block;
+    height: 100%;
+    background: rgb(var(--primary-500));
+}
+
+.rochi-gantt-bar.is-late {
+    border-color: #b42318;
+    background: #fbd5d0;
+}
+
+.rochi-gantt-bar.is-late .rochi-gantt-fill {
+    background: #b42318;
+}
+
+.rochi-gantt-note {
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    padding-inline: 0.25rem;
+    background: var(--gantt-bg);
+    white-space: nowrap;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.rochi-gantt-today {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: rgb(var(--gray-900));
+}
+
+.dark .rochi-gantt-today {
+    background: rgb(var(--gray-100));
+}

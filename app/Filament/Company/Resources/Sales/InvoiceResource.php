@@ -268,9 +268,9 @@ class InvoiceResource extends Resource
                                                 return;
                                             }
 
-                                            $unitPrice = CurrencyConverter::convertCentsToFormatSimple($offeringRecord->price, 'USD');
+                                            $unitPrice = CurrencyConverter::convertCentsToFormatSimple($offeringRecord->price, CurrencyAccessor::getFormCurrency());
 
-                                            $set('description', $offeringRecord->description);
+                                            $set('description', $offeringRecord->summary());
                                             $set('unit_price', $unitPrice);
                                             $set('salesTaxes', $offeringRecord->salesTaxes->pluck('id')->toArray());
 
@@ -332,8 +332,8 @@ class InvoiceResource extends Resource
                                     ->extraAttributes(['class' => 'text-left sm:text-right'])
                                     ->content(function (Forms\Get $get) {
                                         $quantity = max((float) ($get('quantity') ?? 0), 0);
-                                        $unitPrice = CurrencyConverter::isValidAmount($get('unit_price'), 'USD')
-                                            ? CurrencyConverter::convertToFloat($get('unit_price'), 'USD')
+                                        $unitPrice = CurrencyConverter::isValidAmount($get('unit_price'), CurrencyAccessor::getFormCurrency())
+                                            ? CurrencyConverter::convertToFloat($get('unit_price'), CurrencyAccessor::getFormCurrency())
                                             : 0;
                                         $salesTaxes = $get('salesTaxes') ?? [];
                                         $salesDiscounts = $get('salesDiscounts') ?? [];

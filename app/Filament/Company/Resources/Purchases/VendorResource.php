@@ -25,25 +25,34 @@ class VendorResource extends Resource
 {
     protected static ?string $model = Vendor::class;
 
+    protected static ?string $modelLabel = 'pemasok';
+
+    protected static ?string $pluralModelLabel = 'Pemasok';
+
+    protected static ?string $navigationLabel = 'Pemasok';
+
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
-                Forms\Components\Section::make('General Information')
+                Forms\Components\Section::make('Informasi umum')
                     ->schema([
                         Forms\Components\Group::make()
                             ->columns(2)
                             ->schema([
                                 Forms\Components\TextInput::make('name')
-                                    ->label('Vendor name')
+                                    ->label('Nama pemasok')
                                     ->required()
                                     ->maxLength(255),
                                 Forms\Components\Radio::make('type')
-                                    ->label('Vendor type')
+                                    ->label('Jenis pemasok')
                                     ->required()
                                     ->live()
                                     ->options(VendorType::class)
                                     ->default(VendorType::Regular)
+                                    // Jenis kontraktor hanya untuk pelaporan pajak Amerika di menu keuangan.
+                                    ->visible(static fn (Forms\Get $get) => config('portal.show_accounting_menu') || VendorType::parse($get('type')) === VendorType::Contractor)
+                                    ->dehydratedWhenHidden()
                                     ->columnSpanFull(),
                                 CreateCurrencySelect::make('currency_code')
                                     ->softRequired()
@@ -72,14 +81,14 @@ class VendorResource extends Resource
                                     ->maxLength(10)
                                     ->visible(static fn (Forms\Get $get) => ContractorType::parse($get('contractor_type')) === ContractorType::Business)
                                     ->maxLength(255),
-                                Forms\Components\TextInput::make('account_number')
+                                Forms\Components\TextInput::make('account_number')->label('Nomor akun')
                                     ->maxLength(255),
-                                Forms\Components\TextInput::make('website')
+                                Forms\Components\TextInput::make('website')->label('Situs web')
                                     ->maxLength(255),
-                                Forms\Components\Textarea::make('notes')
+                                Forms\Components\Textarea::make('notes')->label('Catatan')
                                     ->columnSpanFull(),
                             ]),
-                        CustomSection::make('Primary Contact')
+                        CustomSection::make('Kontak utama')
                             ->relationship('contact')
                             ->saveRelationshipsUsing(null)
                             ->saveRelationshipsBeforeChildrenUsing(null)
@@ -89,17 +98,17 @@ class VendorResource extends Resource
                                 Forms\Components\Hidden::make('is_primary')
                                     ->default(true),
                                 Forms\Components\TextInput::make('first_name')
-                                    ->label('First name')
+                                    ->label('Nama depan')
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('last_name')
-                                    ->label('Last name')
+                                    ->label('Nama belakang')
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('email')
                                     ->label('Email')
                                     ->email()
                                     ->columnSpanFull()
                                     ->maxLength(255),
-                                PhoneBuilder::make('phones')
+                                PhoneBuilder::make('phones')->label('Nomor telepon')
                                     ->hiddenLabel()
                                     ->blockLabels(false)
                                     ->default([
@@ -110,25 +119,25 @@ class VendorResource extends Resource
                                         Forms\Components\Builder\Block::make('primary')
                                             ->schema([
                                                 Forms\Components\TextInput::make('number')
-                                                    ->label('Phone')
+                                                    ->label('Telepon')
                                                     ->maxLength(15),
                                             ])->maxItems(1),
                                         Forms\Components\Builder\Block::make('mobile')
                                             ->schema([
                                                 Forms\Components\TextInput::make('number')
-                                                    ->label('Mobile')
+                                                    ->label('Ponsel')
                                                     ->maxLength(15),
                                             ])->maxItems(1),
                                         Forms\Components\Builder\Block::make('toll_free')
                                             ->schema([
                                                 Forms\Components\TextInput::make('number')
-                                                    ->label('Toll free')
+                                                    ->label('Bebas pulsa')
                                                     ->maxLength(15),
                                             ])->maxItems(1),
                                         Forms\Components\Builder\Block::make('fax')
                                             ->schema([
                                                 Forms\Components\TextInput::make('number')
-                                                    ->label('Fax')
+                                                    ->label('Faks')
                                                     ->live()
                                                     ->maxLength(15),
                                             ])->maxItems(1),
@@ -136,10 +145,10 @@ class VendorResource extends Resource
                                     ->deletable(fn (PhoneBuilder $builder) => $builder->getItemsCount() > 1)
                                     ->reorderable(false)
                                     ->blockNumbers(false)
-                                    ->addActionLabel('Add Phone'),
+                                    ->addActionLabel('Tambah telepon'),
                             ])->columns(),
                     ])->columns(1),
-                Forms\Components\Section::make('Address Information')
+                Forms\Components\Section::make('Alamat')
                     ->relationship('address')
                     ->saveRelationshipsUsing(null)
                     ->saveRelationshipsBeforeChildrenUsing(null)
@@ -158,11 +167,11 @@ class VendorResource extends Resource
         return $table
             ->columns([
                 Columns::id(),
-                Tables\Columns\TextColumn::make('type')
+                Tables\Columns\TextColumn::make('type')->label('Jenis')
                     ->badge()
                     ->searchable()
                     ->sortable(),
-                Tables\Columns\TextColumn::make('name')
+                Tables\Columns\TextColumn::make('name')->label('Nama')
                     ->searchable()
                     ->sortable()
                     ->description(static fn (Vendor $vendor) => $vendor->contact?->full_name),
@@ -170,15 +179,15 @@ class VendorResource extends Resource
                     ->label('Email')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('contact.first_available_phone')
-                    ->label('Phone')
+                    ->label('Telepon')
                     ->state(static fn (Vendor $vendor) => $vendor->contact?->first_available_phone),
                 Tables\Columns\TextColumn::make('address.address_string')
-                    ->label('Address')
+                    ->label('Alamat')
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->listWithLineBreaks(),
                 Tables\Columns\TextColumn::make('payable_balance')
-                    ->label('Payable balance')
+                    ->label('Sisa utang')
                     ->getStateUsing(function (Vendor $vendor) {
                         return $vendor->bills()
                             ->unpaid()

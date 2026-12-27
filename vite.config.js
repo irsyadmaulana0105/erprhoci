@@ -7,6 +7,8 @@ export default defineConfig({
             input: [
                 'resources/js/app.js',
                 'resources/css/app.css',
+                'resources/css/portal.css', 'resources/css/surat.css',
+                'resources/css/print/document.css',
                 'resources/css/filament/company/theme.css',
                 'resources/css/filament/user/theme.css',
             ],

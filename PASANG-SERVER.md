@@ -1,0 +1,113 @@
+# Memasang portal di server kantor
+
+Untuk orang yang memasang portal di server Dell. Portal berjalan di jaringan kantor saja, tanpa layanan berlangganan.
+
+## Yang harus ada di server
+
+- PHP 8.4 dengan ekstensi bcmath, curl, fileinfo, gd, intl, mbstring, openssl, pdo_mysql, pdo_sqlite, zip
+- MySQL 8
+- Composer dan Node.js (Node hanya dipakai saat memasang dan memperbarui)
+- Tesseract OCR, gratis, hanya untuk membaca scan dan foto (lihat bagian Isi otomatis)
+- Apache atau Nginx yang mengarah ke folder `public`, bukan ke folder utama proyek
+
+Di Windows Server, Laragon sudah berisi PHP, MySQL, dan Apache. Internet diperlukan saat memasang untuk mengunduh paket. Setelah itu portal bisa dipakai tanpa internet.
+
+## Langkah pemasangan
+
+1. Beri server alamat IP tetap di jaringan kantor, misalnya `192.168.1.10`.
+2. Salin folder proyek ke server, lalu buat database kosong bernama `rochi`.
+3. Salin `.env.example` menjadi `.env` dan isi bagian ini:
+
+   ```
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_URL=http://192.168.1.10
+   DB_DATABASE=rochi
+   DB_USERNAME=...
+   DB_PASSWORD=...
+   ```
+
+   `APP_URL` harus sama dengan alamat yang diketik di browser. Kalau berbeda, foto tidak muncul.
+
+4. Jalankan dari folder proyek:
+
+   ```
+   composer install --no-dev --optimize-autoloader
+   npm ci
+   npm run build
+   php artisan key:generate
+   php artisan migrate --force
+   php artisan storage:link
+   php artisan rochi:install
+   php artisan rochi:content
+   ```
+
+   Di Windows, `storage:link` perlu terminal yang dibuka sebagai administrator. `rochi:install` menanyakan nama perusahaan, nama admin, email, dan kata sandi. `rochi:content` mengisi profil dan katalog dari PDF RHOCI 2026, tanpa menimpa isian yang sudah ada.
+
+   Simpan salinan `.env` di tempat aman. `APP_KEY` di dalamnya tidak boleh diganti setelah portal dipakai.
+
+5. Buka port 80 di firewall server hanya untuk jaringan kantor. Jangan teruskan port ini dari router ke internet.
+
+## Isi otomatis dari PDF dan foto
+
+PDF yang teksnya bisa disorot langsung terbaca. Scan dan foto perlu Tesseract:
+
+1. Pasang Tesseract di server. Di Ubuntu: `sudo apt install tesseract-ocr tesseract-ocr-ind`. Di Windows, pakai pemasangnya dan centang bahasa Indonesia di daftar data bahasa. Tanpa data Indonesia, portal memakai bahasa Inggris.
+2. Kalau portal tidak menemukannya sendiri, isi lokasinya di `.env`:
+
+   ```
+   TESSERACT_PATH="C:/Program Files/Tesseract-OCR/tesseract.exe"
+   ```
+
+3. Di `php.ini`, atur `upload_max_filesize = 16M` dan `post_max_size = 20M`, lalu nyalakan ulang web server. Di Nginx, tambahkan `client_max_body_size 20M;`.
+
+Dokumen dibaca di server ini dan berkasnya langsung dihapus.
+
+Kode di nomor surat (`001/PO/RHOCI/XII/2026`) diatur lewat `PORTAL_LETTER_CODE`. Nama penanda tangan dan kop ada di **Pengaturan perusahaan > Profil perusahaan**.
+
+## Pengingat otomatis
+
+Pengingat baru terkirim kalau penjadwal berjalan setiap menit.
+
+**Windows**, lewat terminal administrator (sesuaikan kedua lokasi):
+
+```
+schtasks /Create /TN "Portal RHOCI" /SC MINUTE /MO 1 /RU SYSTEM /TR "C:\laragon\bin\php\php-8.4\php.exe C:\laragon\www\rochi\artisan schedule:run"
+```
+
+**Linux**, lewat `crontab -e` milik pengguna web server:
+
+```
+* * * * * cd /var/www/rochi && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Untuk mencoba tanpa menunggu: `php artisan rochi:send-reminders`.
+
+## Setelah terpasang
+
+1. Buka `http://192.168.1.10/company` dan masuk.
+2. **Pengaturan > Pengaturan perusahaan > Profil perusahaan**: isi alamat, teks, dan foto, lalu aktifkan halaman publik.
+3. **Pengaturan perusahaan > Pajak dan diskon**: tarif bawaannya contoh dari aplikasi asal (8%). Ganti sebelum membuat penawaran.
+4. **Katalog**: tambahkan barang dan fotonya, lalu nyalakan "Tampil di publik".
+5. **Pengguna**: buat akun untuk tim.
+
+## Cadangan
+
+Yang harus dicadangkan setiap hari ke perangkat lain: database, folder `storage/app`, dan `.env`.
+
+```
+mysqldump -u root -p --single-transaction rochi > rochi.sql
+```
+
+## Memperbarui
+
+Cadangkan dulu, lalu salin kode baru dan jalankan:
+
+```
+composer install --no-dev --optimize-autoloader
+npm ci
+npm run build
+php artisan migrate --force
+php artisan rochi:content
+php artisan optimize:clear
+```

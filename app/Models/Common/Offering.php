@@ -6,15 +6,18 @@ use App\Concerns\Blamable;
 use App\Concerns\CompanyOwned;
 use App\Enums\Accounting\AdjustmentCategory;
 use App\Enums\Accounting\AdjustmentType;
+use App\Enums\Accounting\TransactionType;
 use App\Enums\Common\OfferingType;
 use App\Models\Accounting\Account;
 use App\Models\Accounting\Adjustment;
+use App\Models\Accounting\Transaction;
 use App\Observers\OfferingObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Support\Str;
 
 #[ObservedBy(OfferingObserver::class)]
 class Offering extends Model
@@ -29,6 +32,11 @@ class Offering extends Model
         'description',
         'type',
         'price',
+        'category',
+        'unit',
+        'image',
+        'is_published',
+        'show_price',
         'sellable',
         'purchasable',
         'income_account_id',
@@ -41,6 +49,8 @@ class Offering extends Model
         'type' => OfferingType::class,
         'sellable' => 'boolean',
         'purchasable' => 'boolean',
+        'is_published' => 'boolean',
+        'show_price' => 'boolean',
     ];
 
     public function clearSellableAdjustments(): void
@@ -62,6 +72,26 @@ class Offering extends Model
             $adjustmentIds = $this->purchaseAdjustments()->pluck('adjustment_id');
 
             $this->adjustments()->detach($adjustmentIds);
+        }
+    }
+
+    /**
+     * Baris pertama deskripsi, karena kolom keterangan di dokumen hanya memuat 255 huruf.
+     */
+    public function summary(): ?string
+    {
+        return $this->description === null ? null : Str::limit(trim(Str::before(trim($this->description), "\n")), 250);
+    }
+
+    // Akun tidak tampil di formulir saat menu akuntansi disembunyikan, tetapi faktur dan tagihan tetap membutuhkannya.
+    public function fillUncategorizedAccounts(): void
+    {
+        if ($this->sellable) {
+            $this->income_account_id ??= Transaction::getUncategorizedAccountByType(TransactionType::Deposit)?->id;
+        }
+
+        if ($this->purchasable) {
+            $this->expense_account_id ??= Transaction::getUncategorizedAccountByType(TransactionType::Withdrawal)?->id;
         }
     }
 

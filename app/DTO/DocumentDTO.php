@@ -10,6 +10,7 @@ use App\Utilities\Currency\CurrencyAccessor;
 use App\Utilities\Currency\CurrencyConverter;
 use Filament\FontProviders\BunnyFontProvider;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\HtmlString;
 
 readonly class DocumentDTO
 {
@@ -101,6 +102,10 @@ readonly class DocumentDTO
 
     public function getFontHtml(): Htmlable
     {
+        if ($this->font === Font::Inter) {
+            return new HtmlString('<link rel="stylesheet" href="' . e(asset('fonts/fonts.css')) . '">');
+        }
+
         return app(BunnyFontProvider::class)->getHtml($this->font->getLabel());
     }
 }

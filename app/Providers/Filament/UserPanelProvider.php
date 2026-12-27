@@ -5,15 +5,16 @@ namespace App\Providers\Filament;
 use App\Filament\Components\PanelShiftDropdown;
 use App\Filament\User\Clusters\Account;
 use App\Http\Middleware\Authenticate;
+use App\Support\PortalTheme;
 use Exception;
 use Filament\Facades\Filament;
+use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationBuilder;
 use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -45,7 +46,7 @@ class UserPanelProvider extends PanelProvider
                             ->items([
                                 ...Account::getNavigationItems(),
                                 NavigationItem::make('company')
-                                    ->label('Company Dashboard')
+                                    ->label('Kembali ke portal')
                                     ->icon('heroicon-s-building-office-2')
                                     ->url(static function (): ?string {
                                         $user = Auth::user();
@@ -61,11 +62,12 @@ class UserPanelProvider extends PanelProvider
                     }),
             )
             ->colors([
-                'primary' => Color::Indigo,
+                ...PortalTheme::colors(),
             ])
             ->navigation(false)
             ->viteTheme('resources/css/filament/user/theme.css')
-            ->brandLogo(static fn () => view('components.icons.logo'))
+            ->font('Inter', url: asset('fonts/fonts.css'), provider: LocalFontProvider::class)
+            ->brandName(static fn () => PortalTheme::brandName())
             ->discoverResources(in: app_path('Filament/User/Resources'), for: 'App\\Filament\\User\\Resources')
             ->discoverPages(in: app_path('Filament/User/Pages'), for: 'App\\Filament\\User\\Pages')
             ->discoverClusters(in: app_path('Filament/User/Clusters'), for: 'App\\Filament\\User\\Clusters')

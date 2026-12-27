@@ -26,7 +26,7 @@ class DocumentDefaultResource extends Resource
 
     protected static ?string $cluster = Settings::class;
 
-    protected static ?string $modelLabel = 'document template';
+    protected static ?string $modelLabel = 'templat dokumen';
 
     public static function form(Form $form): Form
     {
@@ -46,6 +46,8 @@ class DocumentDefaultResource extends Resource
             ->schema([
                 Forms\Components\TextInput::make('number_prefix')
                     ->localizeLabel()
+                    // Penawaran memakai nomor surat RHOCI, misalnya 001/SPH/RHOCI/XII/2026.
+                    ->hidden(static fn (?DocumentDefault $record) => $record?->type === DocumentType::Estimate)
                     ->nullable(),
                 Forms\Components\Select::make('payment_terms')
                     ->softRequired()
@@ -64,15 +66,18 @@ class DocumentDefaultResource extends Resource
             ->schema([
                 Forms\Components\TextInput::make('header')
                     ->localizeLabel()
+                    ->hidden(static fn (?DocumentDefault $record) => $record?->type === DocumentType::Estimate)
                     ->nullable(),
                 Forms\Components\TextInput::make('subheader')
                     ->localizeLabel()
+                    ->hidden(static fn (?DocumentDefault $record) => $record?->type === DocumentType::Estimate)
                     ->nullable(),
                 Forms\Components\Textarea::make('terms')
                     ->localizeLabel()
                     ->nullable(),
                 Forms\Components\Textarea::make('footer')
                     ->localizeLabel('Footer')
+                    ->hidden(static fn (?DocumentDefault $record) => $record?->type === DocumentType::Estimate)
                     ->nullable(),
             ])->columns();
     }
@@ -80,8 +85,9 @@ class DocumentDefaultResource extends Resource
     public static function getTemplateSection(): Component
     {
         return Forms\Components\Section::make('Template')
-            ->description('Choose the template and edit the column names.')
-            ->hidden(static fn (DocumentDefault $record) => $record->type === DocumentType::Bill)
+            ->description('Pilih templat dan atur nama kolomnya.')
+            // Penawaran dicetak dengan surat RHOCI yang bentuknya tetap.
+            ->hidden(static fn (DocumentDefault $record) => in_array($record->type, [DocumentType::Bill, DocumentType::Estimate], true))
             ->schema([
                 Forms\Components\Grid::make(1)
                     ->schema([
@@ -230,12 +236,12 @@ class DocumentDefaultResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('type')
+                Tables\Columns\TextColumn::make('type')->label('Jenis')
                     ->badge(),
-                Tables\Columns\TextColumn::make('number_prefix'),
-                Tables\Columns\TextColumn::make('template')
+                Tables\Columns\TextColumn::make('number_prefix')->label('Awalan nomor'),
+                Tables\Columns\TextColumn::make('template')->label('Templat')
                     ->badge(),
-                Tables\Columns\IconColumn::make('show_logo')
+                Tables\Columns\IconColumn::make('show_logo')->label('Tampilkan logo')
                     ->boolean(),
             ])
             ->filters([

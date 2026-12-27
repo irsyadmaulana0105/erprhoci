@@ -88,10 +88,10 @@ class CreateOfferingSelect extends Select
     protected function createOfferingAction(Action $action): Action
     {
         return $action
-            ->label('Create offering')
+            ->label('Tambah barang atau jasa')
             ->slideOver()
             ->modalWidth(MaxWidth::ThreeExtraLarge)
-            ->modalHeading('Create a new offering');
+            ->modalHeading('Tambah barang atau jasa');
     }
 
     public function isSellable(): bool

@@ -26,6 +26,12 @@ class OfferingResource extends Resource
 {
     protected static ?string $model = Offering::class;
 
+    protected static ?string $modelLabel = 'barang atau jasa';
+
+    protected static ?string $pluralModelLabel = 'Katalog';
+
+    protected static ?string $navigationLabel = 'Katalog';
+
     protected static ?string $navigationIcon = 'heroicon-o-square-3-stack-3d';
 
     public static function form(Form $form): Form
@@ -56,6 +62,7 @@ class OfferingResource extends Resource
                         return new HtmlString($output);
                     }),
                 static::getGeneralSection(),
+                static::getCatalogSection(),
                 // Sellable Section
                 static::getSellableSection(),
                 // Purchasable Section
@@ -68,6 +75,7 @@ class OfferingResource extends Resource
         return Forms\Components\Section::make('General')
             ->schema([
                 RadioDeck::make('type')
+                    ->label('Jenis')
                     ->options(OfferingType::class)
                     ->default(OfferingType::Product)
                     ->icons(OfferingType::class)
@@ -75,21 +83,23 @@ class OfferingResource extends Resource
                     ->columns()
                     ->required(),
                 Forms\Components\TextInput::make('name')
+                    ->label('Nama')
                     ->autofocus()
                     ->required()
                     ->columnStart(1)
                     ->maxLength(255),
                 Forms\Components\TextInput::make('price')
+                    ->label('Harga')
                     ->required()
                     ->money(),
                 Forms\Components\Textarea::make('description')
-                    ->label('Description')
+                    ->label('Deskripsi')
                     ->columnSpan(2)
                     ->rows(3),
                 Forms\Components\CheckboxList::make('attributes')
                     ->options([
-                        'Sellable' => 'Sellable',
-                        'Purchasable' => 'Purchasable',
+                        'Sellable' => 'Dijual ke klien',
+                        'Purchasable' => 'Dibeli dari pemasok',
                     ])
                     ->visible($hasAttributeChoices)
                     ->hiddenLabel()
@@ -97,9 +107,45 @@ class OfferingResource extends Resource
                     ->live()
                     ->bulkToggleable()
                     ->validationMessages([
-                        'required' => 'The offering must be either sellable or purchasable.',
+                        'required' => 'Pilih minimal satu: dijual ke klien atau dibeli dari pemasok.',
                     ]),
             ])->columns();
+    }
+
+    public static function getCatalogSection(): Forms\Components\Section
+    {
+        return Forms\Components\Section::make('Tampilan di katalog publik')
+            ->columns()
+            ->schema([
+                Forms\Components\Toggle::make('is_published')
+                    ->label('Tampilkan di katalog publik')
+                    ->default(false),
+                Forms\Components\Toggle::make('show_price')
+                    ->label('Tampilkan harga')
+                    ->helperText('Jika dimatikan, pengunjung melihat tulisan "Harga sesuai permintaan".')
+                    ->default(true),
+                Forms\Components\TextInput::make('category')
+                    ->label('Kategori')
+                    ->datalist(static fn () => Offering::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category')->all())
+                    ->maxLength(100),
+                Forms\Components\TextInput::make('unit')
+                    ->label('Satuan')
+                    ->placeholder('unit, meter, paket')
+                    ->maxLength(30),
+                Forms\Components\FileUpload::make('image')
+                    ->label('Foto')
+                    ->image()
+                    ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
+                    ->maxSize(4096)
+                    ->disk('public')
+                    ->directory('catalog')
+                    ->visibility('public')
+                    ->imageResizeMode('contain')
+                    ->imageResizeTargetWidth('1600')
+                    ->imageResizeUpscale(false)
+                    ->helperText('PNG, JPG, atau WebP, maksimal 4 MB.')
+                    ->columnSpanFull(),
+            ]);
     }
 
     public static function getSellableSection(): Forms\Components\Section
@@ -107,20 +153,21 @@ class OfferingResource extends Resource
         return Forms\Components\Section::make('Sale Information')
             ->schema([
                 CreateAccountSelect::make('income_account_id')
-                    ->label('Income account')
+                    ->label('Akun pendapatan')
                     ->category(AccountCategory::Revenue)
                     ->type(AccountType::OperatingRevenue)
+                    ->visible(config('portal.show_accounting_menu'))
                     ->required()
                     ->validationMessages([
-                        'required' => 'The income account is required for sellable offerings.',
+                        'required' => 'Akun pendapatan wajib diisi untuk barang yang dijual.',
                     ]),
                 CreateAdjustmentSelect::make('salesTaxes')
-                    ->label('Sales tax')
+                    ->label('Pajak penjualan')
                     ->category(AdjustmentCategory::Tax)
                     ->type(AdjustmentType::Sales)
                     ->multiple(),
                 CreateAdjustmentSelect::make('salesDiscounts')
-                    ->label('Sales discount')
+                    ->label('Diskon penjualan')
                     ->category(AdjustmentCategory::Discount)
                     ->type(AdjustmentType::Sales)
                     ->multiple(),
@@ -134,20 +181,21 @@ class OfferingResource extends Resource
         return Forms\Components\Section::make('Purchase Information')
             ->schema([
                 CreateAccountSelect::make('expense_account_id')
-                    ->label('Expense account')
+                    ->label('Akun biaya')
                     ->category(AccountCategory::Expense)
                     ->type(AccountType::OperatingExpense)
+                    ->visible(config('portal.show_accounting_menu'))
                     ->required()
                     ->validationMessages([
-                        'required' => 'The expense account is required for purchasable offerings.',
+                        'required' => 'Akun biaya wajib diisi untuk barang yang dibeli.',
                     ]),
                 CreateAdjustmentSelect::make('purchaseTaxes')
-                    ->label('Purchase tax')
+                    ->label('Pajak pembelian')
                     ->category(AdjustmentCategory::Tax)
                     ->type(AdjustmentType::Purchase)
                     ->multiple(),
                 CreateAdjustmentSelect::make('purchaseDiscounts')
-                    ->label('Purchase discount')
+                    ->label('Diskon pembelian')
                     ->category(AdjustmentCategory::Discount)
                     ->type(AdjustmentType::Purchase)
                     ->multiple(),
@@ -169,14 +217,24 @@ class OfferingResource extends Resource
                     ");
             })
             ->columns([
+                Tables\Columns\ImageColumn::make('image')
+                    ->label('Foto')
+                    ->disk('public')
+                    ->square()
+                    ->placeholder('Belum ada'),
                 Tables\Columns\TextColumn::make('name')
-                    ->label('Name'),
-                Tables\Columns\TextColumn::make('attributes')
-                    ->label('Attributes')
-                    ->badge(),
-                Tables\Columns\TextColumn::make('type')
-                    ->searchable(),
+                    ->label('Nama')
+                    ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('category')
+                    ->label('Kategori')
+                    ->placeholder('Belum diisi')
+                    ->sortable(),
+                Tables\Columns\IconColumn::make('is_published')
+                    ->label('Tampil di publik')
+                    ->boolean(),
                 Tables\Columns\TextColumn::make('price')
+                    ->label('Harga')
                     ->currency()
                     ->sortable()
                     ->description(function (Offering $record) {
@@ -194,8 +252,11 @@ class OfferingResource extends Resource
                     }),
             ])
             ->filters([
-                //
+                Tables\Filters\TernaryFilter::make('is_published')
+                    ->label('Tampil di publik'),
             ])
+            ->emptyStateHeading('Katalog masih kosong')
+            ->emptyStateDescription('Tambahkan barang atau jasa, lalu aktifkan yang ingin ditampilkan ke publik.')
             ->actions([
                 Tables\Actions\EditAction::make(),
             ])

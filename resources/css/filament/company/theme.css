@@ -7,6 +7,7 @@
 @import 'report-card.css';
 @import 'tooltip.css';
 @import 'top-navigation.css';
+@import 'gantt.css';
 
 @config 'tailwind.config.js';
 
@@ -27,7 +28,7 @@
 }
 
 .fi-ta-empty-state-icon-ctn {
-    @apply bg-platinum;
+    @apply bg-primary-100;
 }
 
 .fi-dropdown-panel {
@@ -45,25 +46,8 @@
 
 :not(.dark) .fi-body {
     position: relative;
-    background-color: #E8E9EB;
+    background-color: #f1f6f5;
     z-index: 1;
-}
-
-:not(.dark) .fi-body::before {
-    content: '';
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-image: linear-gradient(99.6deg,
-    rgba(232, 233, 235, 1) 10.6%,
-    rgba(240, 241, 243, 1) 32.9%,
-    rgba(248, 249, 251, 0.7) 50%,
-    rgba(240, 241, 243, 1) 67.1%,
-    rgba(232, 233, 235, 1) 83.4%);
-    pointer-events: none;
-    z-index: -1;
 }
 
 .fi-ta-table:has(.is-spreadsheet) {
@@ -103,7 +87,7 @@
     }
 
     .fi-ta-cell:has(.fi-ta-text-input):focus-within {
-        outline: 2px solid #2563eb;
+        outline: 2px solid #2d8b8b;
         outline-offset: -2px;
         z-index: 1;
     }
@@ -114,8 +98,52 @@
     }
 }
 
+.fi-ta-placeholder,
+.fi-in-placeholder,
+.choices__placeholder {
+    @apply text-gray-500 dark:text-gray-400 !important;
+}
+
+.dark .fi-btn-color-primary:not(.fi-btn-outlined) {
+    background-color: rgb(var(--primary-600));
+}
+
+.dark .fi-btn-color-primary:not(.fi-btn-outlined):hover {
+    background-color: rgb(var(--primary-700));
+}
+
+.dark .fi-btn-color-danger:not(.fi-btn-outlined) {
+    background-color: rgb(var(--danger-600));
+}
+
+@media (max-width: 1023px) {
+    .fi-btn,
+    .fi-icon-btn,
+    .fi-link:is(button, a) {
+        min-height: 2.75rem;
+    }
+
+    .fi-icon-btn {
+        min-width: 2.75rem;
+    }
+
+    .fi-tabs-item,
+    .fi-ta-filter-indicators button,
+    label:has(> .fi-fo-toggle) {
+        min-height: 2.75rem;
+    }
+
+    /* Area sentuh sakelar diperluas tanpa mengubah bentuknya. */
+    .fi-fo-toggle::after {
+        content: '';
+        position: absolute;
+        inset: -0.75rem 0;
+    }
+}
+
+/* Kertas dokumen selalu putih, jadi warnanya tidak ikut mode gelap. */
 .doc-template-container {
-    color: initial;
+    color: #111827;
 }
 
 .doc-template-container .overflow-x-auto,
@@ -142,3 +170,6 @@
         zoom: 1;
     }
 }
+
+/* Logo yang lebar jangan terpotong di menu pengguna. */
+.fi-avatar { object-fit: contain; }

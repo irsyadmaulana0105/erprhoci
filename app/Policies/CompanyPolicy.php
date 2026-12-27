@@ -35,7 +35,8 @@ class CompanyPolicy
             return false;
         }
 
-        return true;
+        // Akun yang aksesnya dicabut tidak boleh masuk lagi dengan membuat perusahaan sendiri.
+        return $user->ownedCompanies()->exists();
     }
 
     /**

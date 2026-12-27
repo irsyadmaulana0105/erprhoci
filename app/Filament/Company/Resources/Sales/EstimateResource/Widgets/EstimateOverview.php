@@ -33,10 +33,10 @@ class EstimateOverview extends EnhancedStatsOverviewWidget
                 : 0;
 
             return [
-                EnhancedStatsOverviewWidget\EnhancedStat::make('Active Estimates', '-'),
-                EnhancedStatsOverviewWidget\EnhancedStat::make('Accepted Estimates', '-'),
-                EnhancedStatsOverviewWidget\EnhancedStat::make('Converted Estimates', '-'),
-                EnhancedStatsOverviewWidget\EnhancedStat::make('Average Estimate Total', CurrencyConverter::formatCentsToMoney($averageDraftTotal))
+                EnhancedStatsOverviewWidget\EnhancedStat::make('Penawaran aktif', '-'),
+                EnhancedStatsOverviewWidget\EnhancedStat::make('Disetujui klien', '-'),
+                EnhancedStatsOverviewWidget\EnhancedStat::make('Jadi invoice', '-'),
+                EnhancedStatsOverviewWidget\EnhancedStat::make('Rata-rata nilai', CurrencyConverter::formatCentsToMoney($averageDraftTotal))
                     ->suffix(CurrencyAccessor::getDefaultCurrency()),
             ];
         }
@@ -78,26 +78,26 @@ class EstimateOverview extends EnhancedStatsOverviewWidget
                 ? Number::percentage(($totalConvertedCount / $totalValidEstimatesCount) * 100, maxPrecision: 1)
                 : Number::percentage(0, maxPrecision: 1);
 
-            $percentConvertedSuffix = 'converted';
-            $percentConvertedDescription = $totalConvertedCount . ' converted';
+            $percentConvertedSuffix = 'jadi invoice';
+            $percentConvertedDescription = $totalConvertedCount . ' jadi invoice';
         }
 
         return [
-            EnhancedStatsOverviewWidget\EnhancedStat::make('Active Estimates', CurrencyConverter::formatCentsToMoney($totalActiveAmount))
+            EnhancedStatsOverviewWidget\EnhancedStat::make('Penawaran aktif', CurrencyConverter::formatCentsToMoney($totalActiveAmount))
                 ->suffix(CurrencyAccessor::getDefaultCurrency())
-                ->description($totalActiveCount . ' active estimates'),
+                ->description($totalActiveCount . ' penawaran aktif'),
 
-            EnhancedStatsOverviewWidget\EnhancedStat::make('Accepted Estimates', CurrencyConverter::formatCentsToMoney($totalAcceptedAmount))
+            EnhancedStatsOverviewWidget\EnhancedStat::make('Disetujui klien', CurrencyConverter::formatCentsToMoney($totalAcceptedAmount))
                 ->suffix(CurrencyAccessor::getDefaultCurrency())
-                ->description($totalAcceptedCount . ' accepted'),
+                ->description($totalAcceptedCount . ' disetujui'),
 
-            EnhancedStatsOverviewWidget\EnhancedStat::make('Converted Estimates', $percentConverted)
+            EnhancedStatsOverviewWidget\EnhancedStat::make('Jadi invoice', $percentConverted)
                 ->suffix($percentConvertedSuffix)
                 ->description($percentConvertedDescription),
 
-            EnhancedStatsOverviewWidget\EnhancedStat::make('Average Estimate Total', CurrencyConverter::formatCentsToMoney($averageEstimateTotal))
+            EnhancedStatsOverviewWidget\EnhancedStat::make('Rata-rata nilai', CurrencyConverter::formatCentsToMoney($averageEstimateTotal))
                 ->suffix(CurrencyAccessor::getDefaultCurrency())
-                ->description($activeTab === 'all' ? 'Excludes draft estimates' : null),
+                ->description($activeTab === 'all' ? 'Tidak termasuk draf' : null),
         ];
     }
 }

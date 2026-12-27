@@ -259,9 +259,9 @@ class BillResource extends Resource
                                                 return;
                                             }
 
-                                            $unitPrice = CurrencyConverter::convertCentsToFormatSimple($offeringRecord->price, 'USD');
+                                            $unitPrice = CurrencyConverter::convertCentsToFormatSimple($offeringRecord->price, CurrencyAccessor::getFormCurrency());
 
-                                            $set('description', $offeringRecord->description);
+                                            $set('description', $offeringRecord->summary());
                                             $set('unit_price', $unitPrice);
                                             $set('purchaseTaxes', $offeringRecord->purchaseTaxes->pluck('id')->toArray());
 
@@ -323,8 +323,8 @@ class BillResource extends Resource
                                     ->extraAttributes(['class' => 'text-left sm:text-right'])
                                     ->content(function (Forms\Get $get) {
                                         $quantity = max((float) ($get('quantity') ?? 0), 0);
-                                        $unitPrice = CurrencyConverter::isValidAmount($get('unit_price'), 'USD')
-                                            ? CurrencyConverter::convertToFloat($get('unit_price'), 'USD')
+                                        $unitPrice = CurrencyConverter::isValidAmount($get('unit_price'), CurrencyAccessor::getFormCurrency())
+                                            ? CurrencyConverter::convertToFloat($get('unit_price'), CurrencyAccessor::getFormCurrency())
                                             : 0;
                                         $purchaseTaxes = $get('purchaseTaxes') ?? [];
                                         $purchaseDiscounts = $get('purchaseDiscounts') ?? [];
@@ -489,13 +489,13 @@ class BillResource extends Resource
                                             ->helperText(function (Bill $record, $state) {
                                                 $billCurrency = $record->currency_code;
 
-                                                if (! CurrencyConverter::isValidAmount($state, 'USD')) {
+                                                if (! CurrencyConverter::isValidAmount($state, CurrencyAccessor::getFormCurrency())) {
                                                     return null;
                                                 }
 
                                                 $amountDue = $record->amount_due;
 
-                                                $amount = CurrencyConverter::convertToCents($state, 'USD');
+                                                $amount = CurrencyConverter::convertToCents($state, CurrencyAccessor::getFormCurrency());
 
                                                 if ($amount <= 0) {
                                                     return 'Please enter a valid positive amount';
@@ -511,7 +511,7 @@ class BillResource extends Resource
                                             })
                                             ->rules([
                                                 static fn (): Closure => static function (string $attribute, $value, Closure $fail) {
-                                                    if (! CurrencyConverter::isValidAmount($value, 'USD')) {
+                                                    if (! CurrencyConverter::isValidAmount($value, CurrencyAccessor::getFormCurrency())) {
                                                         $fail('Please enter a valid amount');
                                                     }
                                                 },
@@ -525,7 +525,7 @@ class BillResource extends Resource
 
                                         $billCurrency = $record->currency_code;
 
-                                        if (empty($amount) || empty($bankAccountId) || ! CurrencyConverter::isValidAmount($amount, 'USD')) {
+                                        if (empty($amount) || empty($bankAccountId) || ! CurrencyConverter::isValidAmount($amount, CurrencyAccessor::getFormCurrency())) {
                                             return null;
                                         }
 
@@ -542,7 +542,7 @@ class BillResource extends Resource
                                         }
 
                                         // Convert amount from bill currency to bank currency
-                                        $amountInBillCurrencyCents = CurrencyConverter::convertToCents($amount, 'USD');
+                                        $amountInBillCurrencyCents = CurrencyConverter::convertToCents($amount, CurrencyAccessor::getFormCurrency());
                                         $amountInBankCurrencyCents = CurrencyConverter::convertBalance(
                                             $amountInBillCurrencyCents,
                                             $billCurrency,

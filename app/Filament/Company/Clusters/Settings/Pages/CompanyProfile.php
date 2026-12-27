@@ -16,7 +16,9 @@ use Filament\Forms\Components\Group;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Pages\Concerns\InteractsWithFormActions;
@@ -39,7 +41,7 @@ class CompanyProfile extends Page
 {
     use InteractsWithFormActions;
 
-    protected static ?string $title = 'Company Profile';
+    protected static ?string $title = 'Profil perusahaan';
 
     protected static string $view = 'filament.company.pages.setting.company-profile';
 
@@ -117,7 +119,7 @@ class CompanyProfile extends Page
             ->body('You have changed your country or state. Please update your timezone to ensure accurate date and time information.')
             ->actions([
                 \Filament\Notifications\Actions\Action::make('updateTimezone')
-                    ->label('Update timezone')
+                    ->label('Ubah zona waktu')
                     ->url(Localization::getUrl()),
             ])
             ->persistent()
@@ -135,14 +137,102 @@ class CompanyProfile extends Page
     {
         return $form
             ->schema([
+                $this->getPublicPageSection(),
                 $this->getIdentificationSection(),
                 $this->getNeedsAddressCompletionAlert(),
                 $this->getLocationDetailsSection(),
                 $this->getLegalAndComplianceSection(),
+                $this->getLetterSection(),
             ])
             ->model($this->record)
             ->statePath('data')
             ->operation('edit');
+    }
+
+    protected function getPublicPageSection(): Component
+    {
+        return Section::make('Halaman publik')
+            ->description('Isi ini tampil di halaman depan portal dan bisa dibuka tanpa login.')
+            ->schema([
+                Toggle::make('is_public')
+                    ->label('Aktifkan halaman publik')
+                    ->helperText('Selama belum aktif, alamat utama portal langsung menuju halaman login.')
+                    ->columnSpanFull(),
+                TextInput::make('tagline')
+                    ->label('Kalimat pembuka')
+                    ->helperText('Satu kalimat tentang apa yang perusahaan kerjakan dan untuk siapa.')
+                    ->maxLength(160)
+                    ->columnSpanFull(),
+                Textarea::make('about')
+                    ->label('Tentang perusahaan')
+                    ->rows(6)
+                    ->maxLength(5000)
+                    ->columnSpanFull(),
+                Textarea::make('services')
+                    ->label('Yang dikerjakan')
+                    ->helperText('Satu layanan per baris. Tulis "Nama layanan: keterangan" kalau perlu keterangan.')
+                    ->rows(8)
+                    ->maxLength(5000)
+                    ->columnSpanFull(),
+                Textarea::make('vision')
+                    ->label('Visi')
+                    ->rows(3)
+                    ->maxLength(2000)
+                    ->columnSpanFull(),
+                Textarea::make('mission')
+                    ->label('Misi')
+                    ->helperText('Satu misi per baris.')
+                    ->rows(8)
+                    ->maxLength(5000),
+                Textarea::make('values')
+                    ->label('Nilai')
+                    ->helperText('Satu nilai per baris.')
+                    ->rows(8)
+                    ->maxLength(5000),
+                Textarea::make('clients')
+                    ->label('Klien')
+                    ->helperText('Satu nama per baris. Cantumkan yang memang pernah dikerjakan.')
+                    ->rows(6)
+                    ->maxLength(5000),
+                Textarea::make('partners')
+                    ->label('Mitra')
+                    ->helperText('Satu nama per baris.')
+                    ->rows(6)
+                    ->maxLength(5000),
+                Textarea::make('certifications')
+                    ->label('Sertifikat dan izin')
+                    ->helperText('Satu per baris, sertakan nomor dan masa berlakunya.')
+                    ->rows(6)
+                    ->maxLength(5000),
+                Textarea::make('offices')
+                    ->label('Alamat kantor')
+                    ->helperText('Satu alamat per baris, misalnya "Workshop: Jl. ...". Kalau kosong, halaman publik memakai alamat di bagian Alamat.')
+                    ->rows(6)
+                    ->maxLength(5000),
+                TextInput::make('whatsapp')
+                    ->label('Nomor WhatsApp')
+                    ->tel()
+                    ->placeholder('0812xxxxxxxx')
+                    ->maxLength(30),
+                TextInput::make('instagram')
+                    ->label('Akun Instagram')
+                    ->prefix('@')
+                    ->regex('/^[A-Za-z0-9._]+$/')
+                    ->maxLength(60),
+                FileUpload::make('cover_image')
+                    ->label('Foto utama')
+                    ->image()
+                    ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
+                    ->maxSize(6144)
+                    ->disk('public')
+                    ->directory('covers')
+                    ->visibility('public')
+                    ->imageResizeMode('contain')
+                    ->imageResizeTargetWidth('1920')
+                    ->imageResizeUpscale(false)
+                    ->helperText('Foto mendatar, PNG, JPG, atau WebP, maksimal 6 MB.')
+                    ->columnSpanFull(),
+            ])->columns();
     }
 
     protected function getIdentificationSection(): Component
@@ -168,7 +258,6 @@ class CompanyProfile extends Page
                     ->disk('public')
                     ->directory('logos/company')
                     ->imageResizeMode('contain')
-                    ->imageCropAspectRatio('1:1')
                     ->panelAspectRatio('1:1')
                     ->panelLayout('integrated')
                     ->removeUploadedFileButtonPosition('center bottom')
@@ -187,15 +276,15 @@ class CompanyProfile extends Page
     {
         return Banner::make('needsAddressCompletion')
             ->warning()
-            ->title('Address information incomplete')
-            ->description('Please complete the required address information for proper business operations.')
+            ->title('Alamat belum lengkap')
+            ->description('Lengkapi alamat perusahaan. Alamat ini tampil di halaman publik dan dokumen cetak.')
             ->visible(fn (CompanyProfileModel $record) => $record->address->isIncomplete())
             ->columnSpanFull();
     }
 
     protected function getLocationDetailsSection(): Component
     {
-        return Section::make('Address Information')
+        return Section::make('Alamat')
             ->relationship('address')
             ->schema([
                 Hidden::make('type')
@@ -219,6 +308,31 @@ class CompanyProfile extends Page
                 TextInput::make('tax_id')
                     ->localizeLabel('Tax ID')
                     ->maxLength(50),
+            ])->columns();
+    }
+
+    protected function getLetterSection(): Component
+    {
+        $signatories = [
+            'quotation' => 'Penanda tangan penawaran',
+            'po_maker' => 'Pembuat PO',
+            'po_approver' => 'Penyetuju PO',
+            'delivery' => 'Pengirim di surat jalan',
+        ];
+
+        return Section::make('Kop dan penanda tangan surat')
+            ->description('Dipakai di penawaran, purchase order, dan surat jalan.')
+            ->schema([
+                TextInput::make('letter.legal_name')
+                    ->label('Nama badan hukum')
+                    ->maxLength(120),
+                TextInput::make('letter.footer')
+                    ->label('Tulisan kaki surat')
+                    ->maxLength(160),
+                ...collect($signatories)->flatMap(static fn (string $label, string $key) => [
+                    TextInput::make("letter.{$key}_name")->label($label)->maxLength(120),
+                    TextInput::make("letter.{$key}_title")->label('Jabatan')->maxLength(80),
+                ])->all(),
             ])->columns();
     }
 

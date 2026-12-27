@@ -22,14 +22,19 @@ use App\Filament\Company\Pages\Accounting\AccountChart;
 use App\Filament\Company\Pages\CreateCompany;
 use App\Filament\Company\Pages\ManageCompany;
 use App\Filament\Company\Pages\Reports;
+use App\Filament\Company\Pages\Rochi\Overview;
+use App\Filament\Company\Pages\Rochi\Users;
 use App\Filament\Company\Pages\Service\ConnectedAccount;
 use App\Filament\Company\Pages\Service\LiveCurrency;
-use App\Filament\Company\Resources\Accounting\BudgetResource;
 use App\Filament\Company\Resources\Accounting\TransactionResource;
 use App\Filament\Company\Resources\Banking\AccountResource;
 use App\Filament\Company\Resources\Common\OfferingResource;
 use App\Filament\Company\Resources\Purchases\BillResource;
 use App\Filament\Company\Resources\Purchases\VendorResource;
+use App\Filament\Company\Resources\Rochi\DeliveryNoteResource;
+use App\Filament\Company\Resources\Rochi\ProjectResource;
+use App\Filament\Company\Resources\Rochi\PurchaseOrderResource;
+use App\Filament\Company\Resources\Rochi\ReminderResource;
 use App\Filament\Company\Resources\Sales\ClientResource;
 use App\Filament\Company\Resources\Sales\EstimateResource;
 use App\Filament\Company\Resources\Sales\InvoiceResource;
@@ -43,20 +48,22 @@ use App\Livewire\UpdateProfileInformation;
 use App\Models\Company;
 use App\Services\CompanySettingsService;
 use App\Support\FilamentComponentConfigurator;
+use App\Support\PortalTheme;
 use Exception;
 use Filament\Actions;
+use Filament\FontProviders\LocalFontProvider;
 use Filament\Forms;
 use Filament\Forms\Components\Select;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Infolist;
 use Filament\Navigation\NavigationBuilder;
 use Filament\Navigation\NavigationGroup;
 use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\Support\Colors\Color;
 use Filament\Support\Enums\MaxWidth;
 use Filament\Tables;
 use Filament\Widgets;
@@ -68,10 +75,7 @@ use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Wallo\FilamentCompanies\Actions\GenerateRedirectForProvider;
-use Wallo\FilamentCompanies\Enums\Feature;
-use Wallo\FilamentCompanies\Enums\Provider;
 use Wallo\FilamentCompanies\FilamentCompanies;
-use Wallo\FilamentCompanies\Pages\Auth\Register;
 
 class CompanyPanelProvider extends PanelProvider
 {
@@ -80,18 +84,11 @@ class CompanyPanelProvider extends PanelProvider
      */
     public function panel(Panel $panel): Panel
     {
-        $isDemoEnvironment = is_demo_environment();
-
         return $panel
             ->default()
             ->id('company')
             ->path('company')
             ->login(Login::class)
-            ->when(! $isDemoEnvironment, function (Panel $panel) {
-                return $panel
-                    ->registration(Register::class)
-                    ->passwordReset();
-            })
             ->tenantMenu(false)
             ->plugins([
                 FilamentCompanies::make()
@@ -100,21 +97,12 @@ class CompanyPanelProvider extends PanelProvider
                     ->updateProfileInformation(component: UpdateProfileInformation::class)
                     ->updatePasswords(component: UpdatePassword::class)
                     ->setPasswords()
-                    ->connectedAccounts()
                     ->manageBrowserSessions()
-                    ->accountDeletion()
                     ->profilePhotos()
                     ->api()
-                    ->companies(invitations: true)
-                    ->autoAcceptInvitations()
-                    ->termsAndPrivacyPolicy()
+                    ->companies()
                     ->notifications()
-                    ->modals()
-                    ->socialite(
-                        condition: ! $isDemoEnvironment,
-                        providers: [Provider::Github],
-                        features: [Feature::RememberSession, Feature::ProviderAvatars],
-                    ),
+                    ->modals(),
                 PanelShiftDropdown::make()
                     ->logoutItem()
                     ->companySettings()
@@ -124,59 +112,48 @@ class CompanyPanelProvider extends PanelProvider
                     }),
             ])
             ->colors([
-                'primary' => Color::Indigo,
+                ...PortalTheme::colors(),
             ])
-            ->navigation(function (NavigationBuilder $builder): NavigationBuilder {
-                return $builder
-                    ->items([
-                        ...Reports::getNavigationItems(),
-                        ...Settings::getNavigationItems(),
-                        ...OfferingResource::getNavigationItems(),
-                    ])
-                    ->groups([
-                        NavigationGroup::make('Sales')
-                            ->label('Sales')
-                            ->icon('heroicon-o-currency-dollar')
-                            ->items([
-                                ...ClientResource::getNavigationItems(),
-                                ...EstimateResource::getNavigationItems(),
-                                ...InvoiceResource::getNavigationItems(),
-                                ...RecurringInvoiceResource::getNavigationItems(),
-                            ]),
-                        NavigationGroup::make('Purchases')
-                            ->label('Purchases')
-                            ->icon('heroicon-o-shopping-cart')
-                            ->items([
-                                ...BillResource::getNavigationItems(),
-                                ...VendorResource::getNavigationItems(),
-                            ]),
-                        NavigationGroup::make('Accounting')
-                            ->localizeLabel()
-                            ->icon('heroicon-o-clipboard-document-list')
-                            ->extraSidebarAttributes(['class' => 'es-sidebar-group'])
-                            ->items([
-                                // ...BudgetResource::getNavigationItems(),
-                                ...AccountChart::getNavigationItems(),
-                                ...TransactionResource::getNavigationItems(),
-                            ]),
-                        NavigationGroup::make('Banking')
-                            ->localizeLabel()
-                            ->icon('heroicon-o-building-library')
-                            ->items(AccountResource::getNavigationItems()),
-                        NavigationGroup::make('Services')
-                            ->localizeLabel()
-                            ->icon('heroicon-o-wrench-screwdriver')
-                            ->items([
-                                ...ConnectedAccount::getNavigationItems(),
-                                ...LiveCurrency::getNavigationItems(),
-                            ]),
-                    ]);
-            })
+            ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $builder
+                ->items([
+                    ...Overview::getNavigationItems(),
+                    ...OfferingResource::getNavigationItems(),
+                ])
+                ->groups([
+                    NavigationGroup::make('Penjualan')
+                        ->icon('heroicon-o-document-text')
+                        ->items([
+                            ...EstimateResource::getNavigationItems(),
+                            ...DeliveryNoteResource::getNavigationItems(),
+                            ...ClientResource::getNavigationItems(),
+                        ]),
+                    NavigationGroup::make('Pembelian')
+                        ->icon('heroicon-o-shopping-cart')
+                        ->items([
+                            ...PurchaseOrderResource::getNavigationItems(),
+                            ...VendorResource::getNavigationItems(),
+                        ]),
+                    NavigationGroup::make('Proyek')
+                        ->icon('heroicon-o-calendar-days')
+                        ->items([
+                            ...ProjectResource::getNavigationItems(),
+                            ...ReminderResource::getNavigationItems(),
+                        ]),
+                    ...(config('portal.show_accounting_menu') ? $this->accountingNavigation() : []),
+                    NavigationGroup::make('Pengaturan')
+                        ->icon('heroicon-o-cog-6-tooth')
+                        ->items([
+                            ...Settings::getNavigationItems(),
+                            ...(Users::canAccess() ? Users::getNavigationItems() : []),
+                        ]),
+                ]))
             ->globalSearch(false)
             ->sidebarCollapsibleOnDesktop()
             ->databaseNotifications(isLazy: false)
             ->viteTheme('resources/css/filament/company/theme.css')
-            ->brandLogo(static fn () => view('components.icons.logo'))
+            ->font('Inter', url: asset('fonts/fonts.css'), provider: LocalFontProvider::class)
+            ->homeUrl(static fn () => ($company = auth()->user()?->currentCompany) ? Overview::getUrl(panel: 'company', tenant: $company) : null)
+            ->brandName(static fn () => PortalTheme::brandName())
             ->tenant(Company::class)
             ->tenantProfile(ManageCompany::class)
             ->tenantRegistration(CreateCompany::class)
@@ -209,6 +186,28 @@ class CompanyPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ]);
+    }
+
+    /**
+     * @return array<NavigationGroup>
+     */
+    protected function accountingNavigation(): array
+    {
+        return [
+            NavigationGroup::make('Keuangan')
+                ->icon('heroicon-o-currency-dollar')
+                ->items([
+                    ...Reports::getNavigationItems(),
+                    ...InvoiceResource::getNavigationItems(),
+                    ...RecurringInvoiceResource::getNavigationItems(),
+                    ...BillResource::getNavigationItems(),
+                    ...AccountChart::getNavigationItems(),
+                    ...TransactionResource::getNavigationItems(),
+                    ...AccountResource::getNavigationItems(),
+                    ...ConnectedAccount::getNavigationItems(),
+                    ...LiveCurrency::getNavigationItems(),
+                ]),
+        ];
     }
 
     /**
@@ -292,9 +291,15 @@ class CompanyPanelProvider extends PanelProvider
                 ->filtersTriggerAction(
                     fn (Tables\Actions\Action $action) => $action
                         ->button()
-                        ->label('Filters')
+                        ->label('Filter')
                         ->slideOver()
                 );
+        });
+
+        Infolist::configureUsing(static function (Infolist $infolist): void {
+            $infolist::$defaultDateDisplayFormat = CompanySettingsService::getDefaultDateFormat();
+            $infolist::$defaultTimeDisplayFormat = CompanySettingsService::getDefaultTimeFormat();
+            $infolist::$defaultDateTimeDisplayFormat = CompanySettingsService::getDefaultDateTimeFormat();
         });
 
         Tables\Columns\TextColumn::configureUsing(function (Tables\Columns\TextColumn $column): void {

@@ -13,8 +13,8 @@ use App\Filament\Company\Resources\Sales\EstimateResource;
 use App\Filament\Company\Resources\Sales\InvoiceResource;
 use App\Models\Common\Client;
 use App\Models\Company;
-use App\Models\Setting\DocumentDefault;
 use App\Observers\EstimateObserver;
+use App\Support\LetterNumber;
 use Filament\Actions\Action;
 use Filament\Actions\MountableAction;
 use Filament\Actions\ReplicateAction;
@@ -43,6 +43,12 @@ class Estimate extends Document
         'subheader',
         'estimate_number',
         'reference_number',
+        'attention',
+        'subject',
+        'lead_time',
+        'payment_scheme',
+        'delivery_terms',
+        'warranty',
         'date',
         'expiration_date',
         'approved_at',
@@ -113,12 +119,12 @@ class Estimate extends Document
 
     public function documentDate(): ?string
     {
-        return $this->date?->toDateString();
+        return $this->date?->translatedFormat('j F Y');
     }
 
     public function dueDate(): ?string
     {
-        return $this->expiration_date?->toDateString();
+        return $this->expiration_date?->translatedFormat('j F Y');
     }
 
     public function referenceNumber(): ?string
@@ -232,25 +238,15 @@ class Estimate extends Document
             throw new \RuntimeException('No current company is set for the user.');
         }
 
-        $defaultEstimateSettings = $company->defaultEstimate;
+        return LetterNumber::next(static::query(), 'estimate_number', 'SPH', $company->id);
+    }
 
-        $numberPrefix = $defaultEstimateSettings->number_prefix ?? '';
-
-        $latestDocument = static::query()
-            ->whereNotNull('estimate_number')
-            ->latest('estimate_number')
-            ->first();
-
-        $lastNumberNumericPart = $latestDocument
-            ? (int) substr($latestDocument->estimate_number, strlen($numberPrefix))
-            : DocumentDefault::getBaseNumber();
-
-        $numberNext = $lastNumberNumericPart + 1;
-
-        return $defaultEstimateSettings->getNumberNext(
-            prefix: $numberPrefix,
-            next: $numberNext
-        );
+    public static function getPrintDocumentAction(string $action = Action::class): MountableAction
+    {
+        return $action::make('printPdf')
+            ->label('Periksa dan cetak')
+            ->icon('heroicon-m-printer')
+            ->url(static fn (self $record) => route('rochi.print.quotation', $record), shouldOpenInNewTab: true);
     }
 
     public function approveDraft(?Carbon $approvedAt = null): void
@@ -270,14 +266,14 @@ class Estimate extends Document
     public static function getApproveDraftAction(string $action = Action::class): MountableAction
     {
         return $action::make('approveDraft')
-            ->label('Approve')
+            ->label('Siapkan untuk dikirim')
             ->icon('heroicon-m-check-circle')
             ->visible(function (self $record) {
                 return $record->canBeApproved();
             })
             ->requiresConfirmation()
             ->databaseTransaction()
-            ->successNotificationTitle('Estimate approved')
+            ->successNotificationTitle('Penawaran siap dikirim')
             ->action(function (self $record, MountableAction $action, Component $livewire) {
                 if ($record->hasInactiveAdjustments()) {
                     $isViewPage = $livewire instanceof EstimateResource\Pages\ViewEstimate;
@@ -287,8 +283,8 @@ class Estimate extends Document
                     } else {
                         Notification::make()
                             ->warning()
-                            ->title('Cannot approve estimate')
-                            ->body('This estimate has inactive adjustments that must be addressed first.')
+                            ->title('Penawaran belum bisa disiapkan')
+                            ->body('Ada pajak atau diskon nonaktif di penawaran ini. Ganti dulu, lalu coba lagi.')
                             ->persistent()
                             ->send();
                     }
@@ -303,12 +299,12 @@ class Estimate extends Document
     public static function getMarkAsSentAction(string $action = Action::class): MountableAction
     {
         return $action::make('markAsSent')
-            ->label('Mark as sent')
+            ->label('Tandai terkirim')
             ->icon('heroicon-m-paper-airplane')
             ->visible(static function (self $record) {
                 return $record->canBeMarkedAsSent();
             })
-            ->successNotificationTitle('Estimate sent')
+            ->successNotificationTitle('Penawaran ditandai terkirim')
             ->action(function (self $record, MountableAction $action) {
                 $record->markAsSent();
 
@@ -374,13 +370,13 @@ class Estimate extends Document
     public static function getMarkAsAcceptedAction(string $action = Action::class): MountableAction
     {
         return $action::make('markAsAccepted')
-            ->label('Mark as Accepted')
+            ->label('Tandai disetujui klien')
             ->icon('heroicon-m-check-badge')
             ->visible(static function (self $record) {
                 return $record->canBeMarkedAsAccepted();
             })
             ->databaseTransaction()
-            ->successNotificationTitle('Estimate accepted')
+            ->successNotificationTitle('Penawaran ditandai disetujui')
             ->action(function (self $record, MountableAction $action) {
                 $record->markAsAccepted();
 
@@ -401,7 +397,7 @@ class Estimate extends Document
     public static function getMarkAsDeclinedAction(string $action = Action::class): MountableAction
     {
         return $action::make('markAsDeclined')
-            ->label('Mark as Declined')
+            ->label('Tandai ditolak klien')
             ->icon('heroicon-m-x-circle')
             ->visible(static function (self $record) {
                 return $record->canBeMarkedAsDeclined();
@@ -409,7 +405,7 @@ class Estimate extends Document
             ->color('danger')
             ->requiresConfirmation()
             ->databaseTransaction()
-            ->successNotificationTitle('Estimate declined')
+            ->successNotificationTitle('Penawaran ditandai ditolak')
             ->action(function (self $record, MountableAction $action) {
                 $record->markAsDeclined();
 
@@ -430,13 +426,13 @@ class Estimate extends Document
     public static function getConvertToInvoiceAction(string $action = Action::class): MountableAction
     {
         return $action::make('convertToInvoice')
-            ->label('Convert to Invoice')
+            ->label('Jadikan invoice')
             ->icon('heroicon-m-arrow-right-on-rectangle')
             ->visible(static function (self $record) {
-                return $record->canBeConverted();
+                return config('portal.show_accounting_menu') && $record->canBeConverted();
             })
             ->databaseTransaction()
-            ->successNotificationTitle('Estimate converted to invoice')
+            ->successNotificationTitle('Penawaran dijadikan invoice')
             ->action(function (self $record, MountableAction $action) {
                 $record->convertToInvoice();
 

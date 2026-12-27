@@ -40,7 +40,7 @@ class Localization extends Page
 {
     use InteractsWithFormActions;
 
-    protected static ?string $title = 'Localization';
+    protected static ?string $title = 'Lokalisasi';
 
     protected static string $view = 'filament.company.pages.setting.localization';
 
@@ -198,7 +198,7 @@ class Localization extends Page
                             ->columnSpan(2)
                             ->required()
                             ->markAsRequired(false)
-                            ->label('Fiscal year end'),
+                            ->label('Akhir tahun buku'),
                     ])->columns(3),
             ])->columns();
     }

@@ -34,8 +34,8 @@
         <div class="flex justify-between items-end">
             <!-- Billing Details -->
             <div class="text-sm">
-                <h3 class="text-gray-600 font-medium mb-1">BILL TO</h3>
-                <p class="text-sm font-bold">{{ $document->client?->name ?? 'Client Not Found' }}</p>
+                <h3 class="text-gray-600 font-medium mb-1">Kepada</h3>
+                <p class="text-sm font-bold">{{ $document->client?->name ?? 'Klien belum dipilih' }}</p>
                 @if($document->client && ($formattedAddress = $document->client->getFormattedAddressHtml()))
                     {!! $formattedAddress !!}
                 @endif
@@ -115,7 +115,7 @@
                     @endif
                     @if($document->discount)
                         <tr class="text-success-800">
-                            <td class="text-right py-2">Discount:</td>
+                            <td class="text-right py-2">Diskon:</td>
                             <td class="text-right py-2">
                                 ({{ $document->discount }})
                             </td>
@@ -123,12 +123,12 @@
                     @endif
                     @if($document->tax)
                         <tr>
-                            <td class="text-right py-2">Tax:</td>
+                            <td class="text-right py-2">Pajak:</td>
                             <td class="text-right py-2">{{ $document->tax }}</td>
                         </tr>
                     @endif
                     <tr>
-                        <td class="text-right font-semibold border-t py-2">{{ $document->amountDue ? 'Total' : 'Grand Total' }}:</td>
+                        <td class="text-right font-semibold border-t py-2">{{ $document->amountDue ? 'Total' : 'Total akhir' }}:</td>
                         <td class="text-right border-t py-2">{{ $document->total }}</td>
                     </tr>
                     @if($document->amountDue)
@@ -147,7 +147,9 @@
 
     <!-- Footer -->
     <x-company.document-template.footer class="classic-template-footer p-6 text-sm">
-        <h4 class="font-semibold mb-2">Terms & Conditions</h4>
-        <p class="break-words line-clamp-4">{{ $document->terms }}</p>
+        @if($document->terms)
+            <h4 class="font-semibold mb-2">Syarat dan ketentuan</h4>
+            <p class="break-words line-clamp-4">{{ $document->terms }}</p>
+        @endif
     </x-company.document-template.footer>
 </x-company.document-template.container>

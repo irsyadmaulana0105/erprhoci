@@ -14,7 +14,10 @@ enum AdjustmentCategory: string implements HasLabel
 
     public function getLabel(): ?string
     {
-        return $this->name;
+        return match ($this) {
+            self::Tax => 'Pajak',
+            self::Discount => 'Diskon',
+        };
     }
 
     public function isTax(): bool

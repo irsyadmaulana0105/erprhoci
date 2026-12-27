@@ -15,7 +15,13 @@ enum AdjustmentStatus: string implements HasColor, HasLabel
 
     public function getLabel(): ?string
     {
-        return $this->name;
+        return match ($this) {
+            self::Active => 'Aktif',
+            self::Upcoming => 'Akan datang',
+            self::Paused => 'Dijeda',
+            self::Expired => 'Berakhir',
+            self::Archived => 'Diarsipkan',
+        };
     }
 
     public function getColor(): string | array | null

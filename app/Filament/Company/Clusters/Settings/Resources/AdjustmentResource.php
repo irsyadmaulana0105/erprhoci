@@ -26,20 +26,24 @@ class AdjustmentResource extends Resource
 
     protected static ?string $cluster = Settings::class;
 
+    protected static ?string $modelLabel = 'pajak dan diskon';
+
+    protected static ?string $pluralModelLabel = 'Pajak dan diskon';
+
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
                 Forms\Components\Section::make('General')
                     ->schema([
-                        Forms\Components\TextInput::make('name')
+                        Forms\Components\TextInput::make('name')->label('Nama')
                             ->autofocus()
                             ->required()
                             ->maxLength(255),
                         Forms\Components\Textarea::make('description')
-                            ->label('Description'),
+                            ->label('Keterangan'),
                     ]),
-                Forms\Components\Section::make('Configuration')
+                Forms\Components\Section::make('Jenis dan kategori')
                     ->schema([
                         Forms\Components\Select::make('category')
                             ->localizeLabel()
@@ -54,14 +58,14 @@ class AdjustmentResource extends Resource
                             ->live()
                             ->required(),
                         Forms\Components\Checkbox::make('recoverable')
-                            ->label('Recoverable')
+                            ->label('Bisa dikreditkan')
                             ->default(false)
-                            ->helperText('When enabled, tax is tracked separately as claimable from the government. Non-recoverable taxes are treated as part of the expense.')
+                            ->helperText('Aktifkan bila pajak ini bisa dikreditkan.')
                             ->visible(fn (Forms\Get $get) => AdjustmentCategory::parse($get('category'))->isTax() && AdjustmentType::parse($get('type'))->isPurchase()),
                     ])
                     ->columns()
                     ->visibleOn('create'),
-                Forms\Components\Section::make('Adjustment Details')
+                Forms\Components\Section::make('Perhitungan')
                     ->schema([
                         Forms\Components\Select::make('computation')
                             ->localizeLabel()
@@ -78,10 +82,10 @@ class AdjustmentResource extends Resource
                             ->options(AdjustmentScope::class),
                     ])
                     ->columns(),
-                Forms\Components\Section::make('Dates')
+                Forms\Components\Section::make('Masa berlaku')
                     ->schema([
-                        Forms\Components\DateTimePicker::make('start_date'),
-                        Forms\Components\DateTimePicker::make('end_date')
+                        Forms\Components\DateTimePicker::make('start_date')->label('Mulai'),
+                        Forms\Components\DateTimePicker::make('end_date')->label('Selesai')
                             ->after('start_date'),
                     ])
                     ->columns()
@@ -94,13 +98,13 @@ class AdjustmentResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
-                    ->label('Name')
+                    ->label('Nama')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge(),
-                Tables\Columns\TextColumn::make('category')
+                Tables\Columns\TextColumn::make('category')->label('Kategori')
                     ->searchable(),
-                Tables\Columns\TextColumn::make('type')
+                Tables\Columns\TextColumn::make('type')->label('Jenis')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('rate')
                     ->localizeLabel()
@@ -108,15 +112,15 @@ class AdjustmentResource extends Resource
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('paused_until')
-                    ->label('Auto-Resume Date')
+                    ->label('Lanjut otomatis pada')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('start_date')
+                Tables\Columns\TextColumn::make('start_date')->label('Mulai')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('end_date')
+                Tables\Columns\TextColumn::make('end_date')->label('Selesai')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -130,7 +134,7 @@ class AdjustmentResource extends Resource
                         collect(AdjustmentStatus::cases())
                             ->mapWithKeys(fn (AdjustmentStatus $status) => [$status->value => $status->getLabel()])
                             ->merge([
-                                'unarchived' => 'Unarchived',
+                                'unarchived' => 'Belum diarsipkan',
                             ])
                             ->toArray()
                     )
@@ -171,15 +175,15 @@ class AdjustmentResource extends Resource
                         }
                     }),
                 Tables\Filters\SelectFilter::make('category')
-                    ->label('Category')
+                    ->label('Kategori')
                     ->native(false)
                     ->options(AdjustmentCategory::class),
                 Tables\Filters\SelectFilter::make('type')
-                    ->label('Type')
+                    ->label('Jenis')
                     ->native(false)
                     ->options(AdjustmentType::class),
                 Tables\Filters\SelectFilter::make('computation')
-                    ->label('Computation')
+                    ->label('Cara hitung')
                     ->native(false)
                     ->options(AdjustmentComputation::class),
             ])
@@ -187,15 +191,15 @@ class AdjustmentResource extends Resource
                 Tables\Actions\ActionGroup::make([
                     Tables\Actions\EditAction::make(),
                     Tables\Actions\Action::make('pause')
-                        ->label('Pause')
+                        ->label('Jeda')
                         ->icon('heroicon-m-pause')
                         ->form([
                             Forms\Components\DateTimePicker::make('paused_until')
-                                ->label('Auto-resume date')
-                                ->helperText('When should this adjustment automatically resume? Leave empty to keep paused indefinitely.')
+                                ->label('Lanjut otomatis pada')
+                                ->helperText('Kosongkan bila belum tahu kapan dilanjutkan.')
                                 ->after('now'),
                             Forms\Components\Textarea::make('status_reason')
-                                ->label('Reason for pausing')
+                                ->label('Alasan dijeda')
                                 ->maxLength(255),
                         ])
                         ->databaseTransaction()
@@ -210,7 +214,7 @@ class AdjustmentResource extends Resource
                             $action->success();
                         }),
                     Tables\Actions\Action::make('resume')
-                        ->label('Resume')
+                        ->label('Lanjutkan')
                         ->icon('heroicon-m-play')
                         ->requiresConfirmation()
                         ->databaseTransaction()
@@ -223,12 +227,12 @@ class AdjustmentResource extends Resource
                             $action->success();
                         }),
                     Tables\Actions\Action::make('archive')
-                        ->label('Archive')
+                        ->label('Arsipkan')
                         ->icon('heroicon-m-archive-box')
                         ->color('danger')
                         ->form([
                             Forms\Components\Textarea::make('status_reason')
-                                ->label('Reason for archiving')
+                                ->label('Alasan diarsipkan')
                                 ->maxLength(255),
                         ])
                         ->databaseTransaction()
@@ -246,15 +250,15 @@ class AdjustmentResource extends Resource
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\BulkAction::make('pause')
-                        ->label('Pause')
+                        ->label('Jeda')
                         ->icon('heroicon-m-pause')
                         ->form([
                             Forms\Components\DateTimePicker::make('paused_until')
-                                ->label('Auto-resume date')
-                                ->helperText('When should these adjustments automatically resume? Leave empty to keep paused indefinitely.')
+                                ->label('Lanjut otomatis pada')
+                                ->helperText('Kosongkan bila belum tahu kapan dilanjutkan.')
                                 ->after('now'),
                             Forms\Components\Textarea::make('status_reason')
-                                ->label('Reason for pausing')
+                                ->label('Alasan dijeda')
                                 ->maxLength(255),
                         ])
                         ->databaseTransaction()
@@ -286,7 +290,7 @@ class AdjustmentResource extends Resource
                             $action->success();
                         }),
                     Tables\Actions\BulkAction::make('resume')
-                        ->label('Resume')
+                        ->label('Lanjutkan')
                         ->icon('heroicon-m-play')
                         ->databaseTransaction()
                         ->requiresConfirmation()
@@ -315,12 +319,12 @@ class AdjustmentResource extends Resource
                             $action->success();
                         }),
                     Tables\Actions\BulkAction::make('archive')
-                        ->label('Archive')
+                        ->label('Arsipkan')
                         ->icon('heroicon-m-archive-box')
                         ->color('danger')
                         ->form([
                             Forms\Components\Textarea::make('status_reason')
-                                ->label('Reason for archiving')
+                                ->label('Alasan diarsipkan')
                                 ->maxLength(255),
                         ])
                         ->databaseTransaction()

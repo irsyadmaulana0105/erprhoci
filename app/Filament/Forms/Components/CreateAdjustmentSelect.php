@@ -143,15 +143,15 @@ class CreateAdjustmentSelect extends Select
     {
         return [
             TextInput::make('name')
-                ->label('Name')
+                ->label('Nama')
                 ->required()
                 ->maxLength(255),
 
             Textarea::make('description')
-                ->label('Description'),
+                ->label('Keterangan'),
 
             Select::make('category')
-                ->label('Category')
+                ->label('Kategori')
                 ->options(AdjustmentCategory::class)
                 ->default(AdjustmentCategory::Tax)
                 ->hidden(fn () => (bool) $this->getCategory())
@@ -159,7 +159,7 @@ class CreateAdjustmentSelect extends Select
                 ->required(),
 
             Select::make('type')
-                ->label('Type')
+                ->label('Jenis')
                 ->options(AdjustmentType::class)
                 ->default(AdjustmentType::Sales)
                 ->hidden(fn () => (bool) $this->getType())
@@ -167,19 +167,19 @@ class CreateAdjustmentSelect extends Select
                 ->required(),
 
             Select::make('computation')
-                ->label('Computation')
+                ->label('Cara hitung')
                 ->options(AdjustmentComputation::class)
                 ->default(AdjustmentComputation::Percentage)
                 ->live()
                 ->required(),
 
             TextInput::make('rate')
-                ->label('Rate')
+                ->label('Tarif')
                 ->rate(static fn (Get $get) => $get('computation'))
                 ->required(),
 
             Select::make('scope')
-                ->label('Scope')
+                ->label('Cakupan')
                 ->options(AdjustmentScope::class),
 
             Checkbox::make('recoverable')
@@ -214,9 +214,9 @@ class CreateAdjustmentSelect extends Select
         $label = strtolower(trim($typeLabel . ' ' . $categoryLabel));
 
         return $action
-            ->label('Create ' . $label)
+            ->label('Tambah ' . $label)
             ->slideOver()
             ->modalWidth(MaxWidth::ExtraLarge)
-            ->modalHeading('Create a new ' . $label);
+            ->modalHeading('Tambah ' . $label);
     }
 }

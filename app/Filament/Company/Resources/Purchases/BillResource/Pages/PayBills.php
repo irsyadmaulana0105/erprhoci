@@ -18,7 +18,6 @@ use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
-use Filament\Support\RawJs;
 use Filament\Tables;
 use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Columns\TextColumn;
@@ -238,15 +237,15 @@ class PayBills extends ListRecords
                     ->label('Payment amount')
                     ->alignEnd()
                     ->navigable()
-                    ->mask(RawJs::make('$money($input)'))
+                    ->mask(moneyMask(CurrencyAccessor::getFormCurrency()))
                     ->updateStateUsing(function (Bill $record, $state) {
-                        if (! CurrencyConverter::isValidAmount($state, 'USD')) {
+                        if (! CurrencyConverter::isValidAmount($state, CurrencyAccessor::getFormCurrency())) {
                             $this->paymentAmounts[$record->id] = 0;
 
                             return '0.00';
                         }
 
-                        $paymentCents = CurrencyConverter::convertToCents($state, 'USD');
+                        $paymentCents = CurrencyConverter::convertToCents($state, CurrencyAccessor::getFormCurrency());
 
                         if ($paymentCents > $record->amount_due) {
                             $paymentCents = $record->amount_due;
@@ -259,7 +258,7 @@ class PayBills extends ListRecords
                     ->getStateUsing(function (Bill $record) {
                         $paymentAmount = $this->paymentAmounts[$record->id] ?? 0;
 
-                        return CurrencyConverter::convertCentsToFormatSimple($paymentAmount, 'USD');
+                        return CurrencyConverter::convertCentsToFormatSimple($paymentAmount, CurrencyAccessor::getFormCurrency());
                     })
                     ->summarize([
                         Summarizer::make()

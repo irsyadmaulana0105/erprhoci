@@ -1,0 +1,37 @@
+<?php
+
+return [
+    'required' => ':Attribute wajib diisi.',
+    'email' => ':Attribute harus berupa alamat email yang benar.',
+    'unique' => ':Attribute sudah dipakai.',
+    'numeric' => ':Attribute harus berupa angka.',
+    'integer' => ':Attribute harus berupa bilangan bulat.',
+    'date' => ':Attribute harus berupa tanggal yang benar.',
+    'after' => ':Attribute harus setelah :date.',
+    'after_or_equal' => ':Attribute tidak boleh sebelum :date.',
+    'before' => ':Attribute harus sebelum :date.',
+    'before_or_equal' => ':Attribute tidak boleh setelah :date.',
+    'confirmed' => 'Konfirmasi :attribute tidak cocok.',
+    'current_password' => 'Kata sandi salah.',
+    'exists' => ':Attribute yang dipilih tidak ada.',
+    'in' => ':Attribute yang dipilih tidak tersedia.',
+    'regex' => 'Format :attribute tidak sesuai.',
+    'url' => ':Attribute harus berupa alamat web yang benar.',
+    'image' => ':Attribute harus berupa gambar.',
+    'mimes' => ':Attribute harus berupa berkas: :values.',
+    'mimetypes' => ':Attribute harus berupa berkas: :values.',
+    'uploaded' => ':Attribute gagal diunggah.',
+    'max' => [
+        'array' => ':Attribute maksimal :max isian.',
+        'file' => ':Attribute maksimal :max KB.',
+        'numeric' => ':Attribute maksimal :max.',
+        'string' => ':Attribute maksimal :max huruf.',
+    ],
+    'min' => [
+        'array' => ':Attribute minimal :min isian.',
+        'file' => ':Attribute minimal :min KB.',
+        'numeric' => ':Attribute minimal :min.',
+        'string' => ':Attribute minimal :min huruf.',
+    ],
+    'attributes' => [],
+];

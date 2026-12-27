@@ -29,12 +29,29 @@ class CompanyProfile extends Model
         'email',
         'tax_id',
         'entity_type',
+        'is_public',
+        'tagline',
+        'about',
+        'services',
+        'vision',
+        'mission',
+        'values',
+        'clients',
+        'partners',
+        'certifications',
+        'offices',
+        'instagram',
+        'whatsapp',
+        'cover_image',
+        'letter',
         'created_by',
         'updated_by',
     ];
 
     protected $casts = [
         'entity_type' => EntityType::class,
+        'is_public' => 'boolean',
+        'letter' => 'array',
     ];
 
     protected $appends = [
@@ -50,6 +67,52 @@ class CompanyProfile extends Model
 
             return null;
         });
+    }
+
+    /**
+     * Pecah isian "satu per baris" menjadi judul dan keterangan. Judul adalah teks sebelum titik dua pertama.
+     *
+     * @return list<array{title: string, text: ?string}>
+     */
+    public function lines(string $attribute): array
+    {
+        $lines = array_filter(array_map(trim(...), explode("\n", (string) $this->getAttribute($attribute))));
+
+        return array_values(array_map(static function (string $line): array {
+            [$title, $text] = [...explode(': ', $line, 2), null];
+
+            return ['title' => $title, 'text' => $text];
+        }, $lines));
+    }
+
+    /**
+     * Logo yang lebar biasanya sudah memuat nama perusahaan, jadi namanya tidak perlu ditulis lagi di sebelahnya.
+     */
+    public function hasWideLogo(): bool
+    {
+        if (! $this->logo || ! Storage::disk('public')->exists($this->logo)) {
+            return false;
+        }
+
+        $size = @getimagesize(Storage::disk('public')->path($this->logo));
+
+        return $size && $size[0] >= $size[1] * 2;
+    }
+
+    /**
+     * Nama, email, dan telepon sendiri, supaya pembaca dokumen tidak menganggapnya milik klien atau pemasok.
+     *
+     * @return list<string>
+     */
+    public function ownDetails(): array
+    {
+        return array_values(array_filter([
+            $this->letter['legal_name'] ?? null,
+            $this->email,
+            $this->whatsapp,
+            $this->phone_number,
+            ...collect($this->letter)->filter(static fn (mixed $value, string $key) => str_ends_with($key, '_name'))->values(),
+        ]));
     }
 
     public function address(): MorphOne

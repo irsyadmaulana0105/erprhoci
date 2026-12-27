@@ -33,7 +33,7 @@ class CompanyDefault extends Page
 {
     use InteractsWithFormActions;
 
-    protected static ?string $title = 'Default';
+    protected static ?string $title = 'Rekening dan mata uang';
 
     protected static string $view = 'filament.company.pages.setting.company-default';
 

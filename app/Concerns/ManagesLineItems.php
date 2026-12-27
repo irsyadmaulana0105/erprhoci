@@ -25,6 +25,7 @@ trait ManagesLineItems
                 'offering_id' => $itemData['offering_id'],
                 'description' => $itemData['description'],
                 'quantity' => $itemData['quantity'],
+                'unit' => $itemData['unit'] ?? null,
                 'unit_price' => $itemData['unit_price'],
                 'line_number' => $index + 1,
             ]);

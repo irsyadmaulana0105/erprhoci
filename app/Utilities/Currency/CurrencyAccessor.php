@@ -61,4 +61,19 @@ class CurrencyAccessor
 
         return CompanySettingsService::getDefaultCurrency($companyId);
     }
+
+    /**
+     * Mata uang yang format angkanya dipakai saat mengetik uang di formulir.
+     *
+     * Formulir selalu memakai dua desimal. Mata uang dengan format 1.000,00 memakai formatnya sendiri, selain itu 1,000.00.
+     */
+    public static function getFormCurrency(): string
+    {
+        $code = self::getDefaultCurrency() ?? 'USD';
+        $currency = currency($code);
+
+        $usesCommaDecimal = $currency->getDecimalMark() === ',' && $currency->getThousandsSeparator() === '.' && $currency->getPrecision() === 2;
+
+        return $usesCommaDecimal ? $code : 'USD';
+    }
 }

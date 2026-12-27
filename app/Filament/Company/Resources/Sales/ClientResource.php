@@ -25,28 +25,34 @@ class ClientResource extends Resource
 {
     protected static ?string $model = Client::class;
 
+    protected static ?string $modelLabel = 'klien';
+
+    protected static ?string $pluralModelLabel = 'Klien';
+
+    protected static ?string $navigationLabel = 'Klien';
+
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
-                Forms\Components\Section::make('General Information')
+                Forms\Components\Section::make('Informasi umum')
                     ->schema([
                         Forms\Components\Group::make()
                             ->columns()
                             ->schema([
                                 Forms\Components\TextInput::make('name')
-                                    ->label('Client name')
+                                    ->label('Nama klien')
                                     ->required()
                                     ->maxLength(255),
-                                Forms\Components\TextInput::make('account_number')
+                                Forms\Components\TextInput::make('account_number')->label('Nomor akun')
                                     ->maxLength(255)
                                     ->columnStart(1),
-                                Forms\Components\TextInput::make('website')
+                                Forms\Components\TextInput::make('website')->label('Situs web')
                                     ->maxLength(255),
-                                Forms\Components\Textarea::make('notes')
+                                Forms\Components\Textarea::make('notes')->label('Catatan')
                                     ->columnSpanFull(),
                             ]),
-                        CustomSection::make('Primary Contact')
+                        CustomSection::make('Kontak utama')
                             ->relationship('primaryContact')
                             ->saveRelationshipsUsing(null)
                             ->saveRelationshipsBeforeChildrenUsing(null)
@@ -56,17 +62,17 @@ class ClientResource extends Resource
                                 Forms\Components\Hidden::make('is_primary')
                                     ->default(true),
                                 Forms\Components\TextInput::make('first_name')
-                                    ->label('First name')
+                                    ->label('Nama depan')
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('last_name')
-                                    ->label('Last name')
+                                    ->label('Nama belakang')
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('email')
                                     ->label('Email')
                                     ->email()
                                     ->columnSpanFull()
                                     ->maxLength(255),
-                                PhoneBuilder::make('phones')
+                                PhoneBuilder::make('phones')->label('Nomor telepon')
                                     ->hiddenLabel()
                                     ->blockLabels(false)
                                     ->default([
@@ -77,25 +83,25 @@ class ClientResource extends Resource
                                         Forms\Components\Builder\Block::make('primary')
                                             ->schema([
                                                 Forms\Components\TextInput::make('number')
-                                                    ->label('Phone')
+                                                    ->label('Telepon')
                                                     ->maxLength(15),
                                             ])->maxItems(1),
                                         Forms\Components\Builder\Block::make('mobile')
                                             ->schema([
                                                 Forms\Components\TextInput::make('number')
-                                                    ->label('Mobile')
+                                                    ->label('Ponsel')
                                                     ->maxLength(15),
                                             ])->maxItems(1),
                                         Forms\Components\Builder\Block::make('toll_free')
                                             ->schema([
                                                 Forms\Components\TextInput::make('number')
-                                                    ->label('Toll free')
+                                                    ->label('Bebas pulsa')
                                                     ->maxLength(15),
                                             ])->maxItems(1),
                                         Forms\Components\Builder\Block::make('fax')
                                             ->schema([
                                                 Forms\Components\TextInput::make('number')
-                                                    ->label('Fax')
+                                                    ->label('Faks')
                                                     ->live()
                                                     ->maxLength(15),
                                             ])->maxItems(1),
@@ -103,9 +109,9 @@ class ClientResource extends Resource
                                     ->deletable(fn (PhoneBuilder $builder) => $builder->getItemsCount() > 1)
                                     ->reorderable(false)
                                     ->blockNumbers(false)
-                                    ->addActionLabel('Add Phone'),
+                                    ->addActionLabel('Tambah telepon'),
                             ])->columns(),
-                        Forms\Components\Repeater::make('secondaryContacts')
+                        Forms\Components\Repeater::make('secondaryContacts')->label('Kontak lain')
                             ->relationship()
                             ->saveRelationshipsUsing(null)
                             ->saveRelationshipsBeforeChildrenUsing(null)
@@ -119,7 +125,7 @@ class ClientResource extends Resource
                             ->maxItems(3)
                             ->itemLabel(function (Forms\Components\Repeater $component, array $state): ?string {
                                 if ($component->getItemsCount() === 1) {
-                                    return 'Secondary Contact';
+                                    return 'Kontak lain';
                                 }
 
                                 $firstName = $state['first_name'] ?? null;
@@ -133,23 +139,23 @@ class ClientResource extends Resource
                                     return $firstName;
                                 }
 
-                                return 'Secondary Contact';
+                                return 'Kontak lain';
                             })
-                            ->addActionLabel('Add Contact')
+                            ->addActionLabel('Tambah kontak')
                             ->schema([
                                 Forms\Components\TextInput::make('first_name')
-                                    ->label('First name')
+                                    ->label('Nama depan')
                                     ->live(onBlur: true)
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('last_name')
-                                    ->label('Last name')
+                                    ->label('Nama belakang')
                                     ->live(onBlur: true)
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('email')
                                     ->label('Email')
                                     ->email()
                                     ->maxLength(255),
-                                PhoneBuilder::make('phones')
+                                PhoneBuilder::make('phones')->label('Nomor telepon')
                                     ->hiddenLabel()
                                     ->blockLabels(false)
                                     ->default([
@@ -159,7 +165,7 @@ class ClientResource extends Resource
                                         Forms\Components\Builder\Block::make('primary')
                                             ->schema([
                                                 Forms\Components\TextInput::make('number')
-                                                    ->label('Phone')
+                                                    ->label('Telepon')
                                                     ->maxLength(255),
                                             ])->maxItems(1),
                                     ])
@@ -169,11 +175,11 @@ class ClientResource extends Resource
                                     ->blockNumbers(false),
                             ]),
                     ])->columns(1),
-                Forms\Components\Section::make('Billing')
+                Forms\Components\Section::make('Penagihan')
                     ->schema([
                         CreateCurrencySelect::make('currency_code')
                             ->softRequired(),
-                        CustomSection::make('Billing Address')
+                        CustomSection::make('Alamat penagihan')
                             ->relationship('billingAddress')
                             ->saveRelationshipsUsing(null)
                             ->saveRelationshipsBeforeChildrenUsing(null)
@@ -186,7 +192,7 @@ class ClientResource extends Resource
                             ])->columns(),
                     ])
                     ->columns(1),
-                Forms\Components\Section::make('Shipping')
+                Forms\Components\Section::make('Pengiriman')
                     ->relationship('shippingAddress')
                     ->saveRelationshipsUsing(null)
                     ->saveRelationshipsBeforeChildrenUsing(null)
@@ -195,16 +201,16 @@ class ClientResource extends Resource
                         Forms\Components\Hidden::make('type')
                             ->default('shipping'),
                         Forms\Components\TextInput::make('recipient')
-                            ->label('Recipient')
+                            ->label('Penerima')
                             ->maxLength(255),
                         Forms\Components\TextInput::make('phone')
-                            ->label('Phone')
+                            ->label('Telepon')
                             ->maxLength(255),
-                        CustomSection::make('Shipping Address')
+                        CustomSection::make('Alamat pengiriman')
                             ->contained(false)
                             ->schema([
                                 Forms\Components\Checkbox::make('same_as_billing')
-                                    ->label('Same as billing address')
+                                    ->label('Sama dengan alamat penagihan')
                                     ->live()
                                     ->afterStateHydrated(function (?Address $record, Forms\Components\Checkbox $component) {
                                         if (! $record || $record->parent_address_id) {
@@ -237,7 +243,7 @@ class ClientResource extends Resource
                                 AddressFields::make()
                                     ->visible(static fn (Get $get) => ! $get('same_as_billing')),
                                 Forms\Components\Textarea::make('notes')
-                                    ->label('Delivery instructions')
+                                    ->label('Petunjuk pengiriman')
                                     ->maxLength(255)
                                     ->columnSpanFull(),
                             ])->columns(),
@@ -250,7 +256,7 @@ class ClientResource extends Resource
         return $table
             ->columns([
                 Columns::id(),
-                Tables\Columns\TextColumn::make('name')
+                Tables\Columns\TextColumn::make('name')->label('Nama')
                     ->searchable()
                     ->sortable()
                     ->description(static fn (Client $client) => $client->primaryContact?->full_name),
@@ -259,16 +265,16 @@ class ClientResource extends Resource
                     ->searchable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('primaryContact.phones')
-                    ->label('Phone')
+                    ->label('Telepon')
                     ->toggleable()
                     ->state(static fn (Client $client) => $client->primaryContact?->first_available_phone),
                 Tables\Columns\TextColumn::make('billingAddress.address_string')
-                    ->label('Billing address')
+                    ->label('Alamat penagihan')
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->listWithLineBreaks(),
                 Tables\Columns\TextColumn::make('balance')
-                    ->label('Balance')
+                    ->label('Saldo')
                     ->getStateUsing(function (Client $client) {
                         return $client->invoices()
                             ->unpaid()

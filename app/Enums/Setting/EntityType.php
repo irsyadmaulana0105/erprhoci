@@ -16,16 +16,14 @@ enum EntityType: string implements HasLabel
 
     public function getLabel(): ?string
     {
-        $label = match ($this) {
-            self::SoleProprietorship => 'Sole Proprietorship',
-            self::GeneralPartnership => 'General Partnership',
-            self::LimitedPartnership => 'Limited Partnership (LP)',
-            self::LimitedLiabilityPartnership => 'Limited Liability Partnership (LLP)',
-            self::LimitedLiabilityCompany => 'Limited Liability Company (LLC)',
-            self::Corporation => 'Corporation',
-            self::Nonprofit => 'Nonprofit',
+        return match ($this) {
+            self::SoleProprietorship => 'Usaha perorangan',
+            self::GeneralPartnership => 'Firma',
+            self::LimitedPartnership => 'Persekutuan komanditer (CV)',
+            self::LimitedLiabilityPartnership => 'Persekutuan dengan tanggung jawab terbatas (LLP)',
+            self::LimitedLiabilityCompany => 'Perseroan terbatas (PT)',
+            self::Corporation => 'Perseroan terbuka (Tbk)',
+            self::Nonprofit => 'Yayasan atau nirlaba',
         };
-
-        return translate($label);
     }
 }

@@ -18,7 +18,16 @@ enum EstimateStatus: string implements HasColor, HasLabel
 
     public function getLabel(): ?string
     {
-        return $this->name;
+        return match ($this) {
+            self::Draft => 'Draf',
+            self::Sent => 'Terkirim',
+            self::Viewed => 'Sudah dilihat',
+            self::Unsent => 'Belum dikirim',
+            self::Accepted => 'Disetujui klien',
+            self::Declined => 'Ditolak klien',
+            self::Expired => 'Kedaluwarsa',
+            self::Converted => 'Sudah jadi invoice',
+        };
     }
 
     public function getColor(): string | array | null

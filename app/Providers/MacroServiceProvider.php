@@ -65,13 +65,13 @@ class MacroServiceProvider extends ServiceProvider
                     });
             }
 
-            $this->mask(RawJs::make('$money($input)'))
+            $this->mask(static fn (): RawJs => moneyMask(CurrencyAccessor::getFormCurrency()))
                 ->afterStateHydrated(function (TextInput $component, ?int $state) {
                     if (blank($state)) {
                         return;
                     }
 
-                    $formatted = CurrencyConverter::convertCentsToFormatSimple($state, 'USD');
+                    $formatted = CurrencyConverter::convertCentsToFormatSimple($state, CurrencyAccessor::getFormCurrency());
                     $component->state($formatted);
                 })
                 ->dehydrateStateUsing(function (?string $state): ?int {
@@ -79,16 +79,10 @@ class MacroServiceProvider extends ServiceProvider
                         return null;
                     }
 
-                    // Remove thousand separators
-                    $cleaned = str_replace(',', '', $state);
+                    // Koma atau titik di akhir berarti angka desimalnya belum diketik.
+                    $amount = rtrim($state, '.,');
 
-                    // If no decimal point, assume it's whole dollars (add .00)
-                    if (! str_contains($cleaned, '.')) {
-                        $cleaned .= '.00';
-                    }
-
-                    // Convert to float then to cents (integer)
-                    return (int) round((float) $cleaned * 100);
+                    return is_numeric(str_replace(['.', ','], '', $amount)) ? CurrencyConverter::convertToCents($amount, CurrencyAccessor::getFormCurrency()) : 0;
                 });
 
             return $this;

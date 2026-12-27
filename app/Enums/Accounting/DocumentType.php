@@ -19,7 +19,8 @@ enum DocumentType: string implements HasIcon, HasLabel
     public function getLabel(): ?string
     {
         return match ($this) {
-            self::Invoice, self::Bill, self::Estimate => $this->name,
+            self::Invoice, self::Bill => $this->name,
+            self::Estimate => 'Penawaran',
             self::RecurringInvoice => 'Recurring Invoice',
         };
     }
@@ -75,10 +76,10 @@ enum DocumentType: string implements HasIcon, HasLabel
             ),
             self::Estimate => new DocumentLabelDTO(
                 title: self::Estimate->getLabel(),
-                number: 'Estimate Number',
-                referenceNumber: 'Reference Number',
-                date: 'Estimate Date',
-                dueDate: 'Expiration Date',
+                number: 'Nomor penawaran',
+                referenceNumber: 'Nomor referensi',
+                date: 'Tanggal',
+                dueDate: 'Berlaku sampai',
                 amountDue: null,
             ),
             self::Bill => new DocumentLabelDTO(

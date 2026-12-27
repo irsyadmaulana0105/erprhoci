@@ -15,20 +15,26 @@ class VendorExporter extends Exporter
     public static function getColumns(): array
     {
         return [
-            ExportColumn::make('name'),
+            ExportColumn::make('name')
+                ->label('Nama'),
             ExportColumn::make('type')
+                ->label('Jenis')
                 ->enum(),
             ExportColumn::make('contractor_type')
+                ->label('Jenis kontraktor')
                 ->enum(),
-            ExportColumn::make('account_number'),
+            ExportColumn::make('account_number')
+                ->label('Nomor akun'),
             ExportColumn::make('contact.full_name')
-                ->label('Primary contact'),
+                ->label('Kontak utama'),
             ExportColumn::make('contact.email')
                 ->label('Email'),
             ExportColumn::make('contact.first_available_phone')
-                ->label('Phone'),
-            ExportColumn::make('currency_code'),
+                ->label('Telepon'),
+            ExportColumn::make('currency_code')
+                ->label('Mata uang'),
             ExportColumn::make('balance')
+                ->label('Belum dibayar')
                 ->state(function (Vendor $record) {
                     return $record->bills()
                         ->unpaid()
@@ -37,6 +43,7 @@ class VendorExporter extends Exporter
                 })
                 ->money(),
             ExportColumn::make('overdue_amount')
+                ->label('Lewat jatuh tempo')
                 ->state(function (Vendor $record) {
                     return $record->bills()
                         ->where('status', BillStatus::Overdue)
@@ -45,20 +52,20 @@ class VendorExporter extends Exporter
                 })
                 ->money(),
             ExportColumn::make('address.address_string')
-                ->label('Address')
+                ->label('Alamat')
                 ->enabledByDefault(false),
             ExportColumn::make('address.address_line_1')
-                ->label('Address line 1'),
+                ->label('Alamat baris 1'),
             ExportColumn::make('address.address_line_2')
-                ->label('Address line 2'),
+                ->label('Alamat baris 2'),
             ExportColumn::make('address.city')
-                ->label('City'),
+                ->label('Kota'),
             ExportColumn::make('address.state.name')
-                ->label('State'),
+                ->label('Provinsi'),
             ExportColumn::make('address.postal_code')
-                ->label('Postal code'),
+                ->label('Kode pos'),
             ExportColumn::make('address.country.name')
-                ->label('Country'),
+                ->label('Negara'),
             ExportColumn::make('ssn')
                 ->label('SSN')
                 ->enabledByDefault(false),
@@ -66,18 +73,20 @@ class VendorExporter extends Exporter
                 ->label('EIN')
                 ->enabledByDefault(false),
             ExportColumn::make('website')
+                ->label('Situs web')
                 ->enabledByDefault(false),
             ExportColumn::make('notes')
+                ->label('Catatan')
                 ->enabledByDefault(false),
         ];
     }
 
     public static function getCompletedNotificationBody(Export $export): string
     {
-        $body = 'Your vendor export has completed and ' . number_format($export->successful_rows) . ' ' . str('row')->plural($export->successful_rows) . ' exported.';
+        $body = number_format($export->successful_rows, 0, ',', '.') . ' baris data pemasok siap diunduh.';
 
         if ($failedRowsCount = $export->getFailedRowsCount()) {
-            $body .= ' ' . number_format($failedRowsCount) . ' ' . str('row')->plural($failedRowsCount) . ' failed to export.';
+            $body .= ' ' . number_format($failedRowsCount, 0, ',', '.') . ' baris gagal diekspor.';
         }
 
         return $body;
