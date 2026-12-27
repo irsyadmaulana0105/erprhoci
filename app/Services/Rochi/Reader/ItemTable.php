@@ -201,17 +201,12 @@ class ItemTable
     private function rows(array $lines, array $columns): array
     {
         $boundaries = $this->boundaries($lines, $columns);
+        $columns = $this->findMoneyColumns($lines, $columns, $boundaries);
         $rows = array_map(function (array $line) use ($columns, $boundaries): array {
             $cells = [];
 
             foreach ($line as $word) {
-                $column = 0;
-
-                while (isset($boundaries[$column]) && ($word['x0'] + $word['x1']) / 2 > $boundaries[$column]) {
-                    $column++;
-                }
-
-                $role = $columns[$column]['role'];
+                $role = $columns[$this->columnAt($word, $boundaries)]['role'];
                 $cells[$role] = trim(($cells[$role] ?? '') . ' ' . $word['text']);
             }
 
@@ -219,6 +214,59 @@ class ItemTable
         }, $lines);
 
         return array_values(array_filter(array_map($this->toItem(...), $this->groupRows($rows))));
+    }
+
+    private function columnAt(array $word, array $boundaries): int
+    {
+        $column = 0;
+
+        while (isset($boundaries[$column]) && ($word['x0'] + $word['x1']) / 2 > $boundaries[$column]) {
+            $column++;
+        }
+
+        return $column;
+    }
+
+    /**
+     * Judul kolom pada hasil scan bisa salah eja. Kolom yang isinya rupiah tetap dibaca sebagai harga.
+     */
+    private function findMoneyColumns(array $lines, array $columns, array $boundaries): array
+    {
+        if (array_intersect(['price', 'total'], array_column($columns, 'role'))) {
+            return $columns;
+        }
+
+        $cells = [];
+
+        foreach ($lines as $line) {
+            if (preg_match(self::BREAK, ScannedText::lineText($line))) {
+                continue;
+            }
+
+            $row = [];
+
+            foreach ($line as $word) {
+                $column = $this->columnAt($word, $boundaries);
+                $row[$column] = trim(($row[$column] ?? '') . ' ' . $word['text']);
+            }
+
+            foreach ($row as $column => $text) {
+                $cells[$column][] = $text;
+            }
+        }
+
+        $roles = ['price', 'total'];
+
+        foreach ($columns as $i => $column) {
+            $texts = $cells[$i] ?? [];
+            $money = preg_grep('/^rp\.?\s*\d[\d.,]*(,-)?$/i', $texts);
+
+            if ($roles && $column['role'] === 'detail' && count($money) > count($texts) / 2) {
+                $columns[$i]['role'] = array_shift($roles);
+            }
+        }
+
+        return $columns;
     }
 
     /**

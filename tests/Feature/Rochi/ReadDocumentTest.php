@@ -225,3 +225,22 @@ it('does not mix two documents when overwriting', function () {
         ->assertSet('data.reference_number', null)
         ->assertSet('data.warranty', null);
 });
+
+it('finds the price columns by their content when a scan misspells the headings', function () {
+    $words = [];
+
+    foreach ([
+        ['No', 'Spestasi', 'Vol', 'Satuan', 'Hage', 'Jumat'],
+        ['1', 'Pompa', '2', 'unit', 'Rp1.500.000', 'Rp3.000.000'],
+        ['2', 'Panel', '1', 'set', 'Rp7.250.000', 'Rp7.250.000'],
+    ] as $row => $cells) {
+        foreach ($cells as $column => $text) {
+            $words[] = ['text' => $text, 'x0' => 150.0 * $column, 'x1' => 150.0 * $column + 9 * strlen($text), 'y' => 30.0 * $row, 'h' => 15.0];
+        }
+    }
+
+    $items = app(DocumentReader::class)->read(ScannedText::fromWords($words, true))->items;
+
+    expect(array_column($items, 'description'))->toBe(['Pompa', 'Panel'])
+        ->and(array_column($items, 'unit_price'))->toBe([1_500_000.0, 7_250_000.0]);
+});

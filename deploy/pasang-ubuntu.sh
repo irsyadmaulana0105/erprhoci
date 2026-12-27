@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Memasang atau memperbarui portal RHOCI di Ubuntu Server. Aman dijalankan ulang.
+# Pakai: sudo bash deploy/pasang-ubuntu.sh [alamat]   contoh alamat: 192.168.1.10
+set -euo pipefail
+
+[ "$(id -u)" -eq 0 ] || { echo "Jalankan dengan sudo."; exit 1; }
+
+APP="$(cd "$(dirname "$0")/.." && pwd)"
+ADDRESS="${1:-$(hostname -I | awk '{print $1}')}"
+export DEBIAN_FRONTEND=noninteractive COMPOSER_ALLOW_SUPERUSER=1
+cd "$APP"
+
+case "$APP" in /home/*|/root/*) echo "Pindahkan folder ini ke /var/www/rochi dulu. Web server tidak bisa membaca folder home."; exit 1 ;; esac
+
+step() { printf '\n== %s\n' "$1"; }
+artisan() { runuser -u www-data -- php artisan "$@"; }
+env_set() {
+    if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi
+}
+
+step "Memasang paket"
+apt-get update -q
+apt-get install -y -q nginx mysql-server php-fpm php-cli php-mysql php-sqlite3 php-bcmath php-curl php-gd php-intl php-mbstring php-xml php-zip \
+    composer nodejs npm tesseract-ocr tesseract-ocr-ind git unzip cron
+PHP_VERSION="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
+php -r 'exit(PHP_VERSION_ID >= 80200 ? 0 : 1);' || { echo "PHP $PHP_VERSION terlalu lama. Pakai Ubuntu 24.04 atau yang lebih baru."; exit 1; }
+systemctl enable --now mysql "php$PHP_VERSION-fpm" nginx cron
+
+step "Menyiapkan database"
+if [ ! -f .env ]; then
+    DB_PASS="$(openssl rand -hex 16)"
+    mysql <<SQL
+CREATE DATABASE IF NOT EXISTS rochi CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'rochi'@'localhost' IDENTIFIED BY '$DB_PASS';
+ALTER USER 'rochi'@'localhost' IDENTIFIED BY '$DB_PASS';
+GRANT ALL PRIVILEGES ON rochi.* TO 'rochi'@'localhost';
+SQL
+    install -m 640 -o root -g www-data .env.example .env
+    env_set DB_HOST localhost
+    env_set DB_USERNAME rochi
+    env_set DB_PASSWORD "$DB_PASS"
+    env_set APP_ENV production
+    env_set APP_DEBUG false
+fi
+env_set APP_URL "http://$ADDRESS"
+# Aplikasi menulis teks baru ke file bahasa, jadi salinannya disimpan di storage dan file git tidak berubah.
+env_set TRANSMATIC_FILE_PATH storage/app/lang
+chown root:www-data .env
+chmod 640 .env
+
+step "Memasang aplikasi"
+mkdir -p storage/app/public storage/framework/{cache/data,sessions,views} storage/logs storage/app/lang bootstrap/cache
+cp resources/data/lang/*.json storage/app/lang/
+rm -f bootstrap/cache/*.php
+composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+npm ci --no-audit --no-fund
+npm run build
+grep -q '^APP_KEY=base64:' .env || php artisan key:generate --force
+[ -L public/storage ] || php artisan storage:link
+chown -R www-data:www-data storage bootstrap/cache
+artisan migrate --force
+artisan optimize:clear
+
+step "Mengatur web server"
+cat > "/etc/php/$PHP_VERSION/fpm/conf.d/99-rochi.ini" <<'INI'
+upload_max_filesize = 16M
+post_max_size = 20M
+max_execution_time = 120
+memory_limit = 512M
+INI
+cat > /etc/nginx/sites-available/rochi <<NGINX
+server {
+    listen 80 default_server;
+    server_name $ADDRESS _;
+    root $APP/public;
+    index index.php;
+    client_max_body_size 20M;
+
+    location / {
+        try_files \$uri \$uri/ /index.php?\$query_string;
+    }
+
+    location ~ ^/index\.php(/|\$) {
+        fastcgi_pass unix:/run/php/php$PHP_VERSION-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME \$realpath_root\$fastcgi_script_name;
+        include fastcgi_params;
+        fastcgi_read_timeout 120;
+    }
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+}
+NGINX
+ln -sf /etc/nginx/sites-available/rochi /etc/nginx/sites-enabled/rochi
+[ ! -L /etc/nginx/sites-enabled/default ] || rm /etc/nginx/sites-enabled/default
+nginx -t
+systemctl restart "php$PHP_VERSION-fpm"
+systemctl reload nginx
+
+step "Menyalakan pengingat otomatis"
+echo "* * * * * www-data cd $APP && php artisan schedule:run >> /dev/null 2>&1" > /etc/cron.d/rochi
+
+step "Memeriksa"
+READY=
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if curl -fs -o /dev/null "http://127.0.0.1/company/login"; then READY=1; break; fi
+    sleep 1
+done
+[ -n "$READY" ] || { echo "Halaman login belum terbuka. Lihat $APP/storage/logs/laravel.log dan /var/log/nginx/error.log."; exit 1; }
+echo "Halaman login terbuka."
+echo
+echo "Portal: http://$ADDRESS/company"
+echo "Kalau ini pemasangan pertama, buat akun admin lalu isi profil dan katalog:"
+echo "  sudo -u www-data php artisan rochi:install"
+echo "  sudo -u www-data php artisan rochi:content"

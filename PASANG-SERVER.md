@@ -2,9 +2,36 @@
 
 Untuk orang yang memasang portal di server Dell. Portal berjalan di jaringan kantor saja, tanpa layanan berlangganan.
 
+## Cara cepat di Ubuntu Server
+
+Untuk Ubuntu 24.04 di server yang belum dipakai aplikasi web lain. Skrip ini menjadikan portal sebagai situs utama di port 80. Kalau server sudah melayani situs lain, pakai langkah manual di bawah.
+
+```
+sudo apt update && sudo apt install -y git
+sudo git clone -b portal-rhoci https://github.com/irsyadmaulana0105/erprhoci.git /var/www/rochi
+cd /var/www/rochi
+sudo bash deploy/pasang-ubuntu.sh
+sudo -u www-data php artisan rochi:install
+sudo -u www-data php artisan rochi:content
+```
+
+Beri server alamat IP tetap lebih dulu. Skrip memakai alamat IP server saat itu. Kalau ingin menentukan sendiri, tulis di belakangnya: `sudo bash deploy/pasang-ubuntu.sh 192.168.1.10`. `rochi:install` menanyakan nama perusahaan, nama admin, email, dan kata sandi. Email itulah yang dipakai untuk masuk.
+
+Buka `http://ALAMAT-SERVER/company` dari komputer lain di jaringan yang sama. Kalau tidak terbuka dan firewall Ubuntu aktif, izinkan jaringan kantor saja, misalnya `sudo ufw allow from 192.168.1.0/24 to any port 80 proto tcp`.
+
+Untuk memperbarui, cadangkan dulu, lalu:
+
+```
+cd /var/www/rochi
+sudo git pull
+sudo bash deploy/pasang-ubuntu.sh
+```
+
+Kalau ada halaman yang error, lihat `storage/logs/laravel.log`.
+
 ## Yang harus ada di server
 
-- PHP 8.4 dengan ekstensi bcmath, curl, fileinfo, gd, intl, mbstring, openssl, pdo_mysql, pdo_sqlite, zip
+- PHP 8.3 atau 8.4 dengan ekstensi bcmath, curl, fileinfo, gd, intl, mbstring, openssl, pdo_mysql, pdo_sqlite, zip
 - MySQL 8
 - Composer dan Node.js (Node hanya dipakai saat memasang dan memperbarui)
 - Tesseract OCR, gratis, hanya untuk membaca scan dan foto (lihat bagian Isi otomatis)
@@ -46,7 +73,16 @@ Di Windows Server, Laragon sudah berisi PHP, MySQL, dan Apache. Internet diperlu
 
    Simpan salinan `.env` di tempat aman. `APP_KEY` di dalamnya tidak boleh diganti setelah portal dipakai.
 
-5. Buka port 80 di firewall server hanya untuk jaringan kantor. Jangan teruskan port ini dari router ke internet.
+5. Di Linux, web server harus bisa menulis ke `storage` dan `bootstrap/cache`. File bahasa juga ditulis saat portal dipakai, jadi salin ke `storage`. Tanpa ini halaman buat dokumen error.
+
+   ```
+   sudo mkdir -p storage/app/lang
+   sudo cp resources/data/lang/*.json storage/app/lang/
+   echo "TRANSMATIC_FILE_PATH=storage/app/lang" | sudo tee -a .env
+   sudo chown -R www-data:www-data storage bootstrap/cache
+   ```
+
+6. Buka port 80 di firewall server hanya untuk jaringan kantor. Jangan teruskan port ini dari router ke internet.
 
 ## Isi otomatis dari PDF dan foto
 
