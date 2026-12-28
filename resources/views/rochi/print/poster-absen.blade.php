@@ -15,7 +15,7 @@
         <ol>
             <li>Sambungkan HP ke Wi-Fi kantor.</li>
             <li>Pindai kode ini dengan kamera HP.</li>
-            <li>Masuk dengan email atau nomor HP Anda.</li>
+            <li>Masuk dengan email atau nomor telepon Anda.</li>
             <li>Izinkan lokasi, lalu tekan tombol absen.</li>
         </ol>
     </div>

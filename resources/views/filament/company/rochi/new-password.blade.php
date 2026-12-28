@@ -1,7 +1,7 @@
 <main class="login-main min-h-screen">
     <div class="login-card shadow-sm">
         <h1>{{ $this->getTitle() }}</h1>
-        <p>Halo {{ auth()->user()->name }}. Kata sandi dari superadmin hanya untuk masuk pertama kali. Buat kata sandi yang hanya Anda yang tahu.</p>
+        <p>Halo {{ auth()->user()->name }}. Sebelum lanjut, ganti kata sandi dari superadmin dengan kata sandi Anda sendiri.</p>
 
         <x-filament-panels::form wire:submit="save">
             {{ $this->form }}

@@ -3,7 +3,7 @@
 
     <x-filament::modal id="kata-sandi-sementara" width="lg" :close-by-clicking-away="false">
         <x-slot name="heading">Kata sandi sementara {{ $issued['name'] ?? '' }}</x-slot>
-        <x-slot name="description">Hanya tampil sekali. Kirim ke orangnya sebelum jendela ini ditutup.</x-slot>
+        <x-slot name="description">Kirim sekarang, karena kata sandi ini tidak bisa dilihat lagi setelah jendela ditutup.</x-slot>
 
         @if ($issued)
             <div class="grid gap-4" x-data="{ copied: false, failed: false, async copy() { try { await navigator.clipboard.writeText(this.$refs.message.value); this.copied = true; this.failed = false } catch { this.$refs.message.select(); this.failed = true } } }">
@@ -11,7 +11,7 @@
 
                 <label class="grid gap-2 text-sm font-medium text-gray-950 dark:text-white">
                     Pesan untuk karyawan
-                    <textarea x-ref="message" readonly rows="8" class="w-full rounded-lg border-gray-300 bg-white text-sm font-normal text-gray-950 dark:border-white/20 dark:bg-white/5 dark:text-white">{{ $issued['message'] }}</textarea>
+                    <textarea x-ref="message" readonly rows="10" class="w-full focus:border-primary-600 focus:ring-primary-600 rounded-lg border-gray-300 bg-white text-sm font-normal text-gray-950 dark:border-white/20 dark:bg-white/5 dark:text-white">{{ $issued['message'] }}</textarea>
                 </label>
 
                 <div class="flex flex-wrap gap-3">
@@ -23,9 +23,9 @@
                     </x-filament::button>
                     <x-filament::button size="lg" color="gray" wire:click="forgetIssued">Selesai</x-filament::button>
                 </div>
-                <p x-show="failed" x-cloak role="status" class="text-sm text-gray-600 dark:text-gray-400">Browser menolak menyalin. Pesannya sudah ditandai, tekan Ctrl+C.</p>
+                <p x-show="failed" x-cloak role="status" class="text-sm text-gray-600 dark:text-gray-400">Pesannya belum tersalin. Teksnya sudah ditandai, tinggal Anda salin.</p>
                 @unless ($issued['whatsapp'])
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Nomor HP belum diisi, jadi salin pesannya lalu kirim sendiri.</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-400">Nomor teleponnya belum diisi. Salin pesannya, lalu kirim sendiri.</p>
                 @endunless
             </div>
         @endif

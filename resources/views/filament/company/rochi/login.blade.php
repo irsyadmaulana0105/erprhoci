@@ -23,7 +23,7 @@
     <main class="login-main">
         <div class="login-card">
             <h1>{{ $this->getHeading() }}</h1>
-            <p>Akun dibuatkan oleh superadmin.</p>
+            <p>Belum punya akun? Minta ke superadmin.</p>
 
             <x-filament-panels::form wire:submit="authenticate">
                 {{ $this->form }}

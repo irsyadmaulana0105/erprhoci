@@ -77,13 +77,13 @@ class Users extends Page implements HasTable
         $password = $team->issueTemporaryPassword($user);
         $path = AppAccess::matches(AppAccess::appsFor($user, Filament::getTenant()), [PortalApp::Attendance]) ? 'absen' : 'portal';
         $message = implode("\n", [
-            "Halo {$user->name}, " . ($isNew ? 'akun Anda di portal ' . PortalTheme::brandName() . ' sudah dibuat.' : 'ini kata sandi sementara yang baru untuk portal ' . PortalTheme::brandName() . '.'),
+            "Halo {$user->name}, " . ($isNew ? 'ini akun Anda untuk portal ' . PortalTheme::brandName() . '.' : 'ini kata sandi sementara yang baru untuk portal ' . PortalTheme::brandName() . '.'),
             '',
             'Alamat: ' . rtrim(config('app.url'), '/') . "/{$path}",
             "Email: {$user->email}",
             "Kata sandi sementara: {$password}",
             '',
-            'Setelah masuk, Anda langsung diminta membuat kata sandi sendiri.',
+            'Begitu masuk, Anda diminta membuat kata sandi sendiri. Jangan teruskan pesan ini ke orang lain.',
         ]);
 
         $this->issued = [
@@ -111,7 +111,7 @@ class Users extends Page implements HasTable
             ->query(static fn () => User::query()->whereKey($company->fresh()->allUsers()->pluck('id')))
             ->defaultSort('name')
             ->columns([
-                Tables\Columns\TextColumn::make('name')->label('Nama')->description(static fn (User $record) => $record->email . ($record->must_change_password ? ' (belum membuat kata sandi sendiri)' : ''))->searchable(['name', 'email'])->weight('medium'),
+                Tables\Columns\TextColumn::make('name')->label('Nama')->description(static fn (User $record) => $record->email . ($record->must_change_password ? ' (masih memakai kata sandi sementara)' : ''))->searchable(['name', 'email'])->weight('medium'),
                 Tables\Columns\TextColumn::make('phone')->label('Telepon')->formatStateUsing(static fn (string $state) => PhoneNumber::display($state))->placeholder('Belum diisi'),
                 Tables\Columns\TextColumn::make('job_title')
                     ->label('Jabatan')
@@ -160,7 +160,7 @@ class Users extends Page implements HasTable
                         ->hidden(static fn (User $record) => $record->ownsCompany($company))
                         ->requiresConfirmation()
                         ->modalHeading(static fn (User $record) => "Beri {$record->name} kata sandi sementara?")
-                        ->modalDescription('Kata sandi lamanya langsung tidak berlaku dan semua perangkatnya keluar. Orangnya membuat kata sandi sendiri saat masuk.')
+                        ->modalDescription(static fn (User $record) => "Kata sandi lamanya langsung tidak berlaku. {$record->name} harus masuk lagi dengan kata sandi sementara, lalu membuat yang baru.")
                         ->modalSubmitActionLabel('Buat kata sandi')
                         ->action(fn (User $record, TeamService $team) => $this->issuePassword($record, $team)),
                     Tables\Actions\Action::make('remove')
@@ -170,7 +170,7 @@ class Users extends Page implements HasTable
                         ->requiresConfirmation()
                         ->modalDescription(static fn (User $record) => "{$record->name} tidak bisa membuka portal lagi. Dokumen yang pernah dibuatnya tetap ada.")
                         ->action(static fn (User $record, TeamService $team) => $team->removeMember($company, $record)),
-                ])->label('Tindakan lain')->tooltip('Tindakan lain'),
+                ])->label('Tindakan lain')->tooltip('Tindakan lain')->extraAttributes(['aria-label' => 'Tindakan lain']),
             ]);
     }
 
@@ -196,7 +196,7 @@ class Users extends Page implements HasTable
             TextInput::make('nik')->label('NIK')->helperText('16 angka di KTP. Hanya terlihat oleh superadmin.')->rule('digits:16')->validationMessages(['digits' => 'NIK harus 16 angka.'])->extraInputAttributes(['inputmode' => 'numeric'])->autocomplete(false)->required($isNew),
             TextInput::make('phone')
                 ->label('Telepon')
-                ->helperText('Nomor WhatsApp, untuk mengirim kata sandi sementara. Bisa juga dipakai masuk.')
+                ->helperText('Pakai nomor WhatsApp, karena kata sandi sementara dikirim ke sini. Karyawan juga bisa masuk dengan nomor ini.')
                 ->placeholder('Misalnya 0812 3456 7890')
                 ->extraInputAttributes(['inputmode' => 'tel'])
                 ->autocomplete(false)
@@ -205,7 +205,7 @@ class Users extends Page implements HasTable
                     $phone = PhoneNumber::normalize($value);
 
                     match (true) {
-                        $phone === null => $fail('Nomor telepon tidak lengkap.'),
+                        $phone === null => $fail('Nomor telepon belum benar. Contohnya 0812 3456 7890.'),
                         User::query()->where('phone', $phone)->when($record, static fn ($query) => $query->whereKeyNot($record->id))->exists() => $fail('Nomor ini sudah dipakai akun lain.'),
                         default => null,
                     };

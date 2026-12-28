@@ -60,8 +60,9 @@ class Login extends BaseLogin
         return Action::make('forgotPassword')
             ->label('Lupa kata sandi?')
             ->link()
+            ->extraAttributes(['class' => 'min-h-11'])
             ->modalHeading('Minta kata sandi baru')
-            ->modalDescription('Permintaan ini masuk ke superadmin. Kata sandi sementara akan dikirim ke Anda, lalu Anda ganti sendiri saat masuk.')
+            ->modalDescription('Superadmin akan menerima permintaan ini dan mengirim kata sandi sementara ke Anda.')
             ->modalSubmitActionLabel('Kirim permintaan')
             ->modalWidth('md')
             ->form([self::loginField('login')])
@@ -77,7 +78,7 @@ class Login extends BaseLogin
                 $this->tellOwner(User::query()->where(self::lookup($data['login']))->first());
 
                 // Jawabannya selalu sama, supaya orang luar tidak bisa menebak akun yang terdaftar.
-                Notification::make()->success()->title('Permintaan dikirim')->body('Kalau akun ini terdaftar, superadmin akan mengirim kata sandi sementara.')->persistent()->send();
+                Notification::make()->success()->title('Permintaan dikirim')->body('Kalau akunnya terdaftar, tunggu kiriman kata sandi sementara dari superadmin.')->persistent()->send();
             });
     }
 
@@ -108,6 +109,6 @@ class Login extends BaseLogin
 
     private static function loginField(string $name): TextInput
     {
-        return TextInput::make($name)->label('Email atau nomor HP')->required()->maxLength(255)->autocomplete('username');
+        return TextInput::make($name)->label('Email atau nomor telepon')->required()->maxLength(255)->autocomplete('username');
     }
 }
