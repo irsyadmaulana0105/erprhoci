@@ -9,6 +9,7 @@ use App\Models\Common\Vendor;
 use App\Models\Rochi\DeliveryNote;
 use App\Models\Rochi\PurchaseOrder;
 use App\Services\CompanySettingsService;
+use App\Services\Rochi\LetterText;
 use App\Services\Rochi\QuotationTax;
 use App\Services\Rochi\Reader\Amount;
 use App\Services\Rochi\Reader\DocumentReader;
@@ -52,13 +53,6 @@ function expectSampleOrder($result): void
         ->and(array_column($result->items, 'unit'))->toBe(['unit', 'set', 'meter'])
         ->and(array_column($result->items, 'unit_price'))->toBe([4_500_000.0, 7_250_000.0, 18_500.0])
         ->and($result->items[0]['description'])->toBe('Servo motor 750 W lengkap dengan driver dan kabel encoder sepanjang 3 meter');
-}
-
-function useRupiah($company): void
-{
-    $company->currencies()->update(['enabled' => false]);
-    $company->currencies()->updateOrCreate(['code' => 'IDR'], ['name' => 'Rupiah', 'rate' => 1, 'precision' => 2, 'symbol' => 'Rp', 'symbol_first' => true, 'decimal_mark' => ',', 'thousands_separator' => '.', 'enabled' => true]);
-    CompanySettingsService::invalidateSettings($company->id);
 }
 
 afterEach(fn () => CompanySettingsService::invalidateSettings($this->testCompany->id));
@@ -228,7 +222,7 @@ it('does not mix two documents when overwriting', function () {
         ->callAction('fillFromDocument', ['text' => "PT Kedua Baru\n1. Kipas 1 unit 50.000", 'overwrite' => true])
         ->assertSet('data.client_id', null)
         ->assertSet('data.reference_number', null)
-        ->assertSet('data.warranty', null);
+        ->assertSet('data.warranty', LetterText::NOTES['warranty'][0]);
 });
 
 it('finds the price columns by their content when a scan misspells the headings', function () {

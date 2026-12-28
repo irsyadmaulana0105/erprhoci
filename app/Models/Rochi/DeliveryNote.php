@@ -22,7 +22,7 @@ class DeliveryNote extends Model
 
     protected $fillable = [
         'company_id', 'client_id', 'estimate_id', 'project_id', 'number', 'date', 'status', 'recipient_name',
-        'recipient_phone', 'department', 'client_po_number', 'shipping_method', 'address', 'driver_name', 'vehicle_number', 'notes', 'sent_at', 'received_at',
+        'recipient_phone', 'department', 'client_po_number', 'shipping_method', 'address', 'driver_name', 'vehicle_number', 'notes', 'letter', 'sent_at', 'received_at',
         'received_by', 'created_by', 'updated_by',
     ];
 
@@ -32,6 +32,7 @@ class DeliveryNote extends Model
 
     protected $casts = [
         'date' => 'date',
+        'letter' => 'array',
         'status' => DeliveryNoteStatus::class,
         'sent_at' => 'datetime',
         'received_at' => 'datetime',
@@ -107,7 +108,7 @@ class DeliveryNote extends Model
             $estimate->lineItems()->with('offering')->get()
                 ->each(static fn (DocumentLineItem $line, int $index) => $note->items()->create([
                     'offering_id' => $line->offering_id,
-                    'description' => mb_substr($line->offering->name ?? $line->description ?? 'Barang', 0, 255),
+                    'description' => mb_substr($line->letterText()['name'] ?: 'Barang', 0, 255),
                     'quantity' => $line->quantity,
                     'unit' => $line->unit ?? $line->offering?->unit,
                     'sort' => $index + 1,

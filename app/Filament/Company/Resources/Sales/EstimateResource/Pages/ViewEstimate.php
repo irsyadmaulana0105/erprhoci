@@ -31,6 +31,12 @@ class ViewEstimate extends ViewRecord
     {
         return [
             Estimate::getPrintDocumentAction(),
+            Actions\Action::make('editLetter')
+                ->label('Ubah di surat')
+                ->color('gray')
+                ->icon('heroicon-m-pencil-square')
+                ->visible(static fn (Estimate $record) => auth()->user()->can('update', $record))
+                ->url(static fn (Estimate $record) => route('rochi.print.quotation', ['id' => $record->id, 'ubah' => 1]), shouldOpenInNewTab: true),
             Actions\EditAction::make()
                 ->label('Ubah penawaran')
                 ->outlined(),
@@ -121,7 +127,7 @@ class ViewEstimate extends ViewRecord
                                     ->label('Disetujui klien')
                                     ->date(),
                             ])->columnSpan(1),
-                        ViewEntry::make('letter')
+                        ViewEntry::make('letter_preview')
                             ->hiddenLabel()
                             ->view('filament.company.rochi.letter-preview')
                             ->columnSpan(3),

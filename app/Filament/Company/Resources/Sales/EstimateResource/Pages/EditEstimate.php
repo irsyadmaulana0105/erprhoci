@@ -4,6 +4,7 @@ namespace App\Filament\Company\Resources\Sales\EstimateResource\Pages;
 
 use App\Concerns\HandlePageRedirect;
 use App\Concerns\ManagesLineItems;
+use App\Concerns\SavesLetterDetails;
 use App\Filament\Company\Resources\Sales\EstimateResource;
 use App\Models\Accounting\Estimate;
 use Filament\Actions;
@@ -15,6 +16,7 @@ class EditEstimate extends EditRecord
 {
     use HandlePageRedirect;
     use ManagesLineItems;
+    use SavesLetterDetails;
 
     protected static string $resource = EstimateResource::class;
 
@@ -25,6 +27,11 @@ class EditEstimate extends EditRecord
         ];
     }
 
+    protected function numberField(): string
+    {
+        return 'estimate_number';
+    }
+
     public function getMaxContentWidth(): MaxWidth | string | null
     {
         return MaxWidth::Full;
@@ -33,6 +40,7 @@ class EditEstimate extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         /** @var Estimate $record */
+        $data = $this->withLetterDetails($data, $record, 'client_id');
         $lineItems = collect($data['lineItems'] ?? []);
 
         $this->deleteRemovedLineItems($record, $lineItems);

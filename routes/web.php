@@ -21,4 +21,5 @@ Route::middleware(['auth'])->group(function () {
         Route::get('cetak/surat-jalan/{id}', [PrintController::class, 'deliveryNote'])->whereNumber('id')->name('rochi.print.delivery-note');
     });
     Route::post('cetak/{type}/{id}/periksa', [PrintController::class, 'markAsChecked'])->whereIn('type', ['penawaran', 'po', 'surat-jalan'])->whereNumber('id')->name('rochi.print.check');
+    Route::post('cetak/{type}/{id}/ubah', [PrintController::class, 'update'])->whereIn('type', ['penawaran', 'po', 'surat-jalan'])->whereNumber('id')->name('rochi.print.update');
 });

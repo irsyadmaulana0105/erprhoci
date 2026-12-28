@@ -1,22 +1,23 @@
 @php
-    $withCode = collect($letter->items)->contains(static fn (array $item) => filled($item['code'] ?? null));
+    $withCode = $letter->type !== 'penawaran' && ($letter->isEditing || collect($letter->items)->contains(static fn (array $item) => filled($item['code'] ?? null)));
     $withPrice = $letter->totals !== [];
+    $withDetail = $letter->type !== 'surat-jalan';
     $span = 5 + ($withCode ? 1 : 0);
 @endphp
 <div class="scroll">
     <table class="items">
         <thead>
             <tr>
-                <th scope="col">No.</th>
-                @if ($withCode)<th scope="col" class="code">{{ $withPrice ? 'Kode / Tipe' : 'Kode / Part No.' }}</th>@endif
-                <th scope="col" class="wide">{{ $withPrice ? 'Deskripsi Barang / Jasa & Spesifikasi' : 'Nama Barang & Spesifikasi' }}</th>
-                <th scope="col" class="center">Qty</th>
-                <th scope="col" class="center">Satuan</th>
+                <th scope="col">{{ $letter->text('col_number') }}</th>
+                @if ($withCode)<th scope="col" class="code">{{ $letter->text('col_code') }}</th>@endif
+                <th scope="col" class="wide">{{ $letter->text('col_item') }}</th>
+                <th scope="col" class="center">{{ $letter->text('col_quantity') }}</th>
+                <th scope="col" class="center">{{ $letter->text('col_unit') }}</th>
                 @if ($withPrice)
-                    <th scope="col" class="number">Harga Satuan</th>
-                    <th scope="col" class="number">Total Harga</th>
+                    <th scope="col" class="number">{{ $letter->text('col_price') }}</th>
+                    <th scope="col" class="number">{{ $letter->text('col_total') }}</th>
                 @else
-                    <th scope="col">Keterangan / Kondisi</th>
+                    <th scope="col">{{ $letter->text('col_condition') }}</th>
                 @endif
             </tr>
         </thead>
@@ -24,18 +25,18 @@
             @foreach ($letter->items as $item)
                 <tr>
                     <td class="center">{{ $loop->iteration }}</td>
-                    @if ($withCode)<td class="code">{{ $item['code'] ?? '' }}</td>@endif
+                    @if ($withCode)<td class="code">{{ $letter->item($loop->index, 'code') }}</td>@endif
                     <td>
-                        @if ($item['detail'] ?? null)<strong>{{ $letter->mark("item-{$loop->iteration}", $item['name']) }}</strong>@else{{ $letter->mark("item-{$loop->iteration}", $item['name']) }}@endif
-                        @if ($item['detail'] ?? null)<small>{{ $item['detail'] }}</small>@endif
+                        <strong>{{ $letter->item($loop->index, 'name') }}</strong>
+                        @if ($withDetail && ($letter->isEditing || filled($item['detail'] ?? null)))<small>{{ $letter->item($loop->index, 'detail') }}</small>@endif
                     </td>
-                    <td class="center">{{ $item['quantity'] }}</td>
-                    <td class="center">{{ $item['unit'] }}</td>
+                    <td class="center">{{ $letter->item($loop->index, 'quantity') }}</td>
+                    <td class="center">{{ $letter->item($loop->index, 'unit') }}</td>
                     @if ($withPrice)
-                        <td class="number">{{ $item['price'] }}</td>
+                        <td class="number">{{ $letter->item($loop->index, 'price') }}</td>
                         <td class="number">{{ $item['total'] }}</td>
                     @else
-                        <td>{{ $item['condition'] ?? '' }}</td>
+                        <td>{{ $letter->item($loop->index, 'condition') }}</td>
                     @endif
                 </tr>
             @endforeach

@@ -19,7 +19,7 @@ class PurchaseOrder extends Model
 
     protected $fillable = [
         'company_id', 'vendor_id', 'attention', 'quote_reference', 'payment_terms', 'project_id', 'number', 'date', 'expected_date', 'status', 'currency_code',
-        'delivery_address', 'tax_rate', 'subtotal', 'tax_total', 'total', 'notes', 'sent_at', 'received_at',
+        'delivery_address', 'tax_rate', 'subtotal', 'discount_total', 'tax_total', 'total', 'notes', 'letter', 'sent_at', 'received_at',
         'created_by', 'updated_by',
     ];
 
@@ -28,6 +28,7 @@ class PurchaseOrder extends Model
     ];
 
     protected $casts = [
+        'letter' => 'array',
         'date' => 'date',
         'expected_date' => 'date',
         'status' => PurchaseOrderStatus::class,
@@ -64,12 +65,13 @@ class PurchaseOrder extends Model
     public function recalculateTotals(): void
     {
         $subtotal = $this->items()->get()->sum(static fn (PurchaseOrderItem $item) => $item->amount());
-        $tax = (int) round($subtotal * (float) $this->tax_rate / 100);
+        $net = max($subtotal - (int) $this->discount_total, 0);
+        $tax = (int) round($net * (float) $this->tax_rate / 100);
 
         $this->update([
             'subtotal' => $subtotal,
             'tax_total' => $tax,
-            'total' => $subtotal + $tax,
+            'total' => $net + $tax,
         ]);
     }
 

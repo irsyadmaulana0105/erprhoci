@@ -4,6 +4,8 @@ namespace App\Filament\Company\Resources\Rochi;
 
 use App\Enums\Rochi\DeliveryNoteStatus;
 use App\Filament\Company\Resources\Rochi\DeliveryNoteResource\Pages;
+use App\Filament\Forms\Components\CreateClientSelect;
+use App\Filament\Forms\Components\LetterNumberInput;
 use App\Models\Common\Client;
 use App\Models\Common\Offering;
 use App\Models\Rochi\DeliveryNote;
@@ -15,7 +17,6 @@ use Filament\Infolists\Infolist;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Validation\Rules\Unique;
 
 class DeliveryNoteResource extends Resource
 {
@@ -37,11 +38,8 @@ class DeliveryNoteResource extends Resource
             Forms\Components\Section::make('Tujuan')
                 ->columns(2)
                 ->schema([
-                    Forms\Components\Select::make('client_id')
+                    CreateClientSelect::make('client_id')
                         ->label('Klien')
-                        ->relationship('client', 'name')
-                        ->searchable()
-                        ->preload()
                         ->required()
                         ->live()
                         ->afterStateUpdated(static function (Forms\Set $set, ?string $state) {
@@ -49,12 +47,8 @@ class DeliveryNoteResource extends Resource
                                 $set($field, $value);
                             }
                         }),
-                    Forms\Components\TextInput::make('number')
-                        ->label('Nomor surat jalan')
-                        ->default(static fn () => DeliveryNote::nextNumber(auth()->user()->current_company_id))
-                        ->required()
-                        ->maxLength(50)
-                        ->unique(ignoreRecord: true, modifyRuleUsing: static fn (Unique $rule) => $rule->where('company_id', auth()->user()->current_company_id)),
+                    LetterNumberInput::make('number')
+                        ->label('Nomor surat jalan'),
                     Forms\Components\TextInput::make('recipient_name')->label('Nama penerima')->required()->maxLength(255),
                     Forms\Components\TextInput::make('recipient_phone')->label('Telepon penerima')->tel()->maxLength(30),
                     Forms\Components\TextInput::make('department')->label('Departemen atau area')->maxLength(120),

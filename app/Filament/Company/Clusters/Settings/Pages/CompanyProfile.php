@@ -7,6 +7,7 @@ use App\Filament\Company\Clusters\Settings;
 use App\Filament\Forms\Components\AddressFields;
 use App\Filament\Forms\Components\Banner;
 use App\Models\Setting\CompanyProfile as CompanyProfileModel;
+use App\Services\Rochi\LetterText;
 use App\Utilities\Localization\Timezone;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -219,6 +220,9 @@ class CompanyProfile extends Page
                     ->prefix('@')
                     ->regex('/^[A-Za-z0-9._]+$/')
                     ->maxLength(60),
+                TextInput::make('facebook')
+                    ->label('Nama Facebook')
+                    ->maxLength(100),
                 FileUpload::make('cover_image')
                     ->label('Foto utama')
                     ->image()
@@ -329,15 +333,45 @@ class CompanyProfile extends Page
                 TextInput::make('letter.footer')
                     ->label('Tulisan kaki surat')
                     ->maxLength(160),
+                Textarea::make('letter.offices')
+                    ->label('Alamat di kop surat')
+                    ->helperText('Satu alamat per baris, misalnya "Main Office: Jl. ...". Kalau kosong, kop memakai alamat kantor di halaman publik.')
+                    ->rows(4)
+                    ->maxLength(2000)
+                    ->columnSpanFull(),
                 ...collect($signatories)->flatMap(static fn (string $label, string $key) => [
                     TextInput::make("letter.{$key}_name")->label($label)->maxLength(120),
                     TextInput::make("letter.{$key}_title")->label('Jabatan')->maxLength(80),
                 ])->all(),
+                TextInput::make('letter.signature_name')
+                    ->label('Pemilik gambar tanda tangan')
+                    ->helperText('Tulis nama yang sama persis dengan nama penanda tangan. Gambar tidak muncul di atas nama lain.')
+                    ->requiredWith('letter.signature_image')
+                    ->maxLength(120),
+                FileUpload::make('letter.signature_image')
+                    ->label('Gambar tanda tangan dan stempel')
+                    ->helperText('PNG berlatar transparan, maksimal 2 MB. Disimpan di server ini dan hanya muncul di surat yang meminta.')
+                    ->image()
+                    ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
+                    ->maxSize(2048)
+                    ->disk('local')
+                    ->directory('signatures')
+                    ->visibility('private'),
+                ...collect(LetterText::NOTE_LABELS)->map(static fn (string $label, string $key) => Textarea::make("letter.note_presets.{$key}")
+                    ->label("Pilihan kalimat: {$label}")
+                    ->helperText('Satu kalimat per baris. Baris pertama terisi otomatis di penawaran baru.')
+                    ->afterStateHydrated(static fn (Textarea $component, ?string $state) => $component->state(filled($state) ? $state : implode("\n", LetterText::NOTES[$key])))
+                    ->rows(5)
+                    ->maxLength(3000))->values()->all(),
             ])->columns();
     }
 
     protected function handleRecordUpdate(CompanyProfileModel $record, array $data): CompanyProfileModel
     {
+        if (isset($data['letter'])) {
+            $data['letter'] = [...($record->letter ?? []), ...$data['letter']];
+        }
+
         $record->fill($data);
 
         $keysToWatch = [

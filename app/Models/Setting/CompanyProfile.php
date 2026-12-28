@@ -41,6 +41,7 @@ class CompanyProfile extends Model
         'certifications',
         'offices',
         'instagram',
+        'facebook',
         'whatsapp',
         'cover_image',
         'letter',
@@ -76,13 +77,38 @@ class CompanyProfile extends Model
      */
     public function lines(string $attribute): array
     {
-        $lines = array_filter(array_map(trim(...), explode("\n", (string) $this->getAttribute($attribute))));
+        return self::splitLines((string) $this->getAttribute($attribute));
+    }
+
+    /**
+     * @return list<array{title: string, text: ?string}>
+     */
+    private static function splitLines(string $text): array
+    {
+        $lines = array_filter(array_map(trim(...), explode("\n", $text)));
 
         return array_values(array_map(static function (string $line): array {
             [$title, $text] = [...explode(': ', $line, 2), null];
 
             return ['title' => $title, 'text' => $text];
         }, $lines));
+    }
+
+    /**
+     * Alamat di kop surat memakai sebutan seperti di template: Main Office, Branch Office, Workshop.
+     *
+     * @return list<array{title: string, text: ?string}>
+     */
+    public function letterOffices(): array
+    {
+        if (filled($this->letter['offices'] ?? null)) {
+            return self::splitLines($this->letter['offices']);
+        }
+
+        return array_map(static fn (array $office) => [
+            ...$office,
+            'title' => ['kantor utama' => 'Main Office', 'kantor cabang' => 'Branch Office'][mb_strtolower($office['title'])] ?? $office['title'],
+        ], $this->lines('offices'));
     }
 
     /**

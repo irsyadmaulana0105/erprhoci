@@ -4,25 +4,17 @@ use App\Enums\Accounting\DocumentType;
 use App\Filament\Company\Resources\Common\OfferingResource\Pages\CreateOffering;
 use App\Filament\Company\Resources\Common\OfferingResource\Pages\EditOffering;
 use App\Models\Common\Offering;
-use App\Models\Setting\Currency;
 use App\Services\CompanySettingsService;
 use App\Utilities\Currency\CurrencyAccessor;
 use App\View\Models\DocumentTotalViewModel;
 
 use function Pest\Livewire\livewire;
 
-function useRupiah(int $companyId): void
-{
-    Currency::query()->where('company_id', $companyId)->update(['enabled' => false]);
-    Currency::factory()->forCurrency('IDR')->createQuietly(['company_id' => $companyId, 'enabled' => true]);
-    CompanySettingsService::invalidateSettings($companyId);
-}
-
 // Setelan perusahaan disimpan di memori selama proses, jadi harus dibersihkan antartes.
 afterEach(fn () => CompanySettingsService::invalidateSettings($this->testCompany->id));
 
 it('reads and shows rupiah with dots for thousands', function (string $typed, int $cents, string $shown) {
-    useRupiah($this->testCompany->id);
+    useRupiah($this->testCompany);
     expect(CurrencyAccessor::getFormCurrency())->toBe('IDR');
 
     livewire(CreateOffering::class)
@@ -43,7 +35,7 @@ it('reads and shows rupiah with dots for thousands', function (string $typed, in
 ]);
 
 it('totals a rupiah quotation from the typed unit price', function () {
-    useRupiah($this->testCompany->id);
+    useRupiah($this->testCompany);
 
     $totals = (new DocumentTotalViewModel([
         'lineItems' => [['quantity' => 2, 'unit_price' => '1.250.000']],

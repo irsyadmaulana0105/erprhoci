@@ -2,7 +2,6 @@
 
 namespace App\Filament\Company\Resources\Sales\EstimateResource\Pages;
 
-use App\Enums\Accounting\EstimateStatus;
 use App\Filament\Company\Resources\Sales\EstimateResource;
 use App\Filament\Company\Resources\Sales\EstimateResource\Widgets;
 use Filament\Actions;
@@ -52,7 +51,13 @@ class ListEstimates extends ListRecords
             'draft' => Tab::make()
                 ->label('Draf')
                 ->modifyQueryUsing(function (Builder $query) {
-                    $query->where('status', EstimateStatus::Draft);
+                    $query->whereNull('last_sent_at');
+                }),
+
+            'sent' => Tab::make()
+                ->label('Terkirim')
+                ->modifyQueryUsing(function (Builder $query) {
+                    $query->whereNotNull('last_sent_at');
                 }),
         ];
     }

@@ -24,6 +24,7 @@ trait ManagesLineItems
 
             $lineItem->fill([
                 'offering_id' => $itemData['offering_id'],
+                'name' => $itemData['name'] ?? null,
                 'description' => $itemData['description'],
                 'quantity' => $itemData['quantity'],
                 'unit' => $itemData['unit'] ?? null,

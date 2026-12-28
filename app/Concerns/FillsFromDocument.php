@@ -256,7 +256,7 @@ trait FillsFromDocument
             return;
         }
 
-        $hasItems = collect($this->data[$field] ?? [])->contains(static fn (array $row) => filled($row['offering_id'] ?? null) || filled($row['description'] ?? null));
+        $hasItems = collect($this->data[$field] ?? [])->contains(static fn (array $row) => filled($row['offering_id'] ?? null) || filled($row['name'] ?? null) || filled($row['description'] ?? null));
 
         if ($hasItems && ! $overwrite) {
             $summary['kept'][] = 'Daftar barang';
@@ -269,7 +269,7 @@ trait FillsFromDocument
         $this->data[$field] = collect($result->items)
             ->mapWithKeys(fn (array $item) => [
                 (string) Str::uuid() => $this->mapItem(
-                    [...$item, 'description' => mb_substr($item['description'], 0, 255)],
+                    [...$item, 'description' => mb_substr($item['description'], 0, 2000)],
                     $offerings[self::comparable($item['description'])] ?? $offerings[self::comparable(Str::before($item['description'], "\n"))] ?? null,
                     $result,
                 ),
@@ -283,6 +283,18 @@ trait FillsFromDocument
             'label' => 'Daftar barang',
             'value' => count($result->items) . ' baris' . ($problems ? ", {$problems} perlu dicek" : '') . ($withoutPrice ? ", {$withoutPrice} belum ada harganya" : ''),
         ];
+    }
+
+    /**
+     * Baris pertama menjadi nama barang, sisanya menjadi spesifikasi.
+     *
+     * @return array{0: string, 1: ?string}
+     */
+    protected static function splitItem(string $text): array
+    {
+        [$name, $detail] = [...explode("\n", trim($text), 2), ''];
+
+        return mb_strlen($name) > 255 ? [mb_substr($name, 0, 255), trim($text)] : [trim($name), trim($detail) ?: null];
     }
 
     private static function comparable(string $name): string

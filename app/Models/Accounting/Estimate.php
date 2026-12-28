@@ -49,6 +49,7 @@ class Estimate extends Document
         'payment_scheme',
         'delivery_terms',
         'warranty',
+        'letter',
         'date',
         'expiration_date',
         'approved_at',
@@ -74,6 +75,7 @@ class Estimate extends Document
 
     protected $casts = [
         'date' => 'date',
+        'letter' => 'array',
         'expiration_date' => 'date',
         'approved_at' => 'datetime',
         'accepted_at' => 'datetime',

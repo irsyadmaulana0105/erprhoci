@@ -3,6 +3,7 @@
 namespace App\Filament\Company\Resources\Rochi\PurchaseOrderResource\Pages;
 
 use App\Concerns\FillsFromDocument;
+use App\Concerns\SavesLetterDetails;
 use App\Filament\Company\Resources\Rochi\PurchaseOrderResource;
 use App\Models\Common\Offering;
 use App\Models\Rochi\PurchaseOrder;
@@ -15,6 +16,7 @@ use Livewire\Attributes\Url;
 class CreatePurchaseOrder extends CreateRecord
 {
     use FillsFromDocument;
+    use SavesLetterDetails;
 
     protected static string $resource = PurchaseOrderResource::class;
 
@@ -30,6 +32,11 @@ class CreatePurchaseOrder extends CreateRecord
         if ($this->projectId) {
             $this->data['project_id'] = $this->projectId;
         }
+    }
+
+    protected function numberField(): string
+    {
+        return 'number';
     }
 
     protected function partyField(): string
@@ -64,10 +71,13 @@ class CreatePurchaseOrder extends CreateRecord
 
     protected function mapItem(array $item, ?Offering $offering, ReadResult $result): array
     {
+        [$name, $detail] = self::splitItem($item['description']);
+
         return [
             'offering_id' => $offering?->id,
             'code' => $item['code'],
-            'description' => str_replace("\n", ', ', $item['description']),
+            'description' => $name,
+            'specification' => $detail,
             'quantity' => self::formatQuantity($item['quantity']),
             'unit' => $item['unit'] ?? $offering?->unit,
             'unit_price' => self::formatPrice($item['unit_price']),
@@ -78,7 +88,7 @@ class CreatePurchaseOrder extends CreateRecord
     {
         $data['currency_code'] = CurrencyAccessor::getDefaultCurrency();
 
-        return $data;
+        return $this->withLetterDetails($data);
     }
 
     protected function afterCreate(): void

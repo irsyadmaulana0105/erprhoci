@@ -20,7 +20,16 @@ class CreateClientSelect extends Select
             ->searchable()
             ->preload()
             ->createOptionForm(fn (Form $form) => $this->createClientForm($form))
-            ->createOptionAction(fn (Action $action) => $this->createClientAction($action));
+            ->createOptionAction(fn (Action $action) => $this->createClientAction($action))
+            ->editOptionForm(fn (Form $form) => $this->createClientForm($form))
+            ->editOptionAction(fn (Action $action) => $action
+                ->label('Ubah data klien')
+                ->tooltip('Ubah data klien')
+                ->slideOver()
+                ->modalWidth(MaxWidth::ThreeExtraLarge)
+                ->modalHeading('Ubah data klien')
+                ->modalDescription('Perubahan dipakai juga di surat lain yang memakai klien ini.')
+                ->authorize(fn () => auth()->user()->can('update', $this->getSelectedRecord() ?? Client::class)));
 
         $this->relationship('client', 'name');
 
@@ -30,6 +39,10 @@ class CreateClientSelect extends Select
 
                 return $client->getKey();
             });
+        });
+
+        $this->updateOptionUsing(static function (array $data, Form $form) {
+            DB::transaction(static fn () => $form->getRecord()?->updateWithRelations($data));
         });
     }
 

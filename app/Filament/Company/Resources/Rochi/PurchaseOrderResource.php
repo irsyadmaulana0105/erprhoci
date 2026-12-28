@@ -4,6 +4,10 @@ namespace App\Filament\Company\Resources\Rochi;
 
 use App\Enums\Rochi\PurchaseOrderStatus;
 use App\Filament\Company\Resources\Rochi\PurchaseOrderResource\Pages;
+use App\Filament\Forms\Components\CreateOfferingSelect;
+use App\Filament\Forms\Components\CreateVendorSelect;
+use App\Filament\Forms\Components\LetterNumberInput;
+use App\Filament\Forms\Components\LetterSignatory;
 use App\Models\Common\Offering;
 use App\Models\Rochi\Project;
 use App\Models\Rochi\PurchaseOrder;
@@ -15,7 +19,6 @@ use Filament\Infolists\Infolist;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Validation\Rules\Unique;
 
 class PurchaseOrderResource extends Resource
 {
@@ -37,18 +40,11 @@ class PurchaseOrderResource extends Resource
             Forms\Components\Section::make('Data PO')
                 ->columns(2)
                 ->schema([
-                    Forms\Components\Select::make('vendor_id')
+                    CreateVendorSelect::make('vendor_id')
                         ->label('Pemasok')
-                        ->relationship('vendor', 'name')
-                        ->searchable()
-                        ->preload()
                         ->required(),
-                    Forms\Components\TextInput::make('number')
-                        ->label('Nomor PO')
-                        ->default(static fn () => PurchaseOrder::nextNumber(auth()->user()->current_company_id))
-                        ->required()
-                        ->maxLength(50)
-                        ->unique(ignoreRecord: true, modifyRuleUsing: static fn (Unique $rule) => $rule->where('company_id', auth()->user()->current_company_id)),
+                    LetterNumberInput::make('number')
+                        ->label('Nomor PO'),
                     Forms\Components\TextInput::make('attention')
                         ->label('PIC pemasok')
                         ->maxLength(120),
@@ -99,15 +95,14 @@ class PurchaseOrderResource extends Resource
                         ->addActionLabel('Tambah barang')
                         ->columns(12)
                         ->schema([
-                            Forms\Components\Select::make('offering_id')
+                            CreateOfferingSelect::make('offering_id')
                                 ->label('Dari katalog')
-                                ->relationship('offering', 'name')
-                                ->searchable()
-                                ->preload()
                                 ->live()
                                 ->afterStateUpdated(static function (Forms\Set $set, ?string $state) {
                                     if ($offering = Offering::find($state)) {
+                                        $summary = $offering->summary();
                                         $set('description', $offering->name);
+                                        $set('specification', $summary === $offering->name ? null : $summary);
                                         $set('unit', $offering->unit);
                                     }
                                 })
@@ -121,6 +116,12 @@ class PurchaseOrderResource extends Resource
                                 ->required()
                                 ->maxLength(255)
                                 ->columnSpan(['default' => 12, 'lg' => 7]),
+                            Forms\Components\Textarea::make('specification')
+                                ->label('Spesifikasi')
+                                ->rows(2)
+                                ->autosize()
+                                ->maxLength(2000)
+                                ->columnSpan(12),
                             Forms\Components\TextInput::make('quantity')
                                 ->label('Jumlah')
                                 ->numeric()
@@ -140,6 +141,11 @@ class PurchaseOrderResource extends Resource
                                 ->required()
                                 ->columnSpan(['default' => 12, 'lg' => 6]),
                         ]),
+                    Forms\Components\TextInput::make('discount_total')
+                        ->label('Diskon')
+                        ->money()
+                        ->default(0)
+                        ->helperText('Dikurangkan sebelum PPN. Biarkan 0 kalau tidak ada.'),
                 ]),
             Forms\Components\Section::make('Catatan')
                 ->schema([
@@ -148,6 +154,9 @@ class PurchaseOrderResource extends Resource
                         ->rows(3)
                         ->maxLength(2000),
                 ]),
+            Forms\Components\Section::make('Penanda tangan')
+                ->columns(2)
+                ->schema(LetterSignatory::fields(['po_maker' => 'Dibuat oleh', 'po_approver' => 'Disetujui oleh'])),
         ]);
     }
 
@@ -174,8 +183,9 @@ class PurchaseOrderResource extends Resource
                     Infolists\Components\ViewEntry::make('items')
                         ->hiddenLabel()
                         ->view('filament.company.rochi.document-items', ['withPrice' => true]),
-                    Infolists\Components\Grid::make(['default' => 1, 'sm' => 3])->schema([
+                    Infolists\Components\Grid::make(['default' => 1, 'sm' => 4])->schema([
                         Infolists\Components\TextEntry::make('subtotal')->formatStateUsing($money),
+                        Infolists\Components\TextEntry::make('discount_total')->label('Diskon')->formatStateUsing($money),
                         Infolists\Components\TextEntry::make('tax_total')->label(static fn (PurchaseOrder $record) => 'PPN ' . (float) $record->tax_rate . '%')->formatStateUsing($money),
                         Infolists\Components\TextEntry::make('total')->formatStateUsing($money)->weight('bold')->size('lg'),
                     ]),

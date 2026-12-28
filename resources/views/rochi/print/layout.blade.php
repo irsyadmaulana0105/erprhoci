@@ -6,7 +6,10 @@
     $isChecked = $letter->isChecked();
     $missing = $letter->missing();
     $checklist = $letter->checklist();
-    $offices = $profile?->lines('offices') ?: [];
+    $offices = $profile?->letterOffices() ?? [];
+    $isEditing = $letter->isEditing;
+    $socials = array_filter(['Instagram' => $profile?->instagram ? '@' . $profile->instagram : null, 'Facebook' => $profile?->facebook]);
+    $canEdit = ! $isPreview && $letter->canBeEdited();
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -18,7 +21,7 @@
     <link rel="stylesheet" href="{{ asset('fonts/fonts.css') }}">
     @vite('resources/css/surat.css')
 </head>
-<body @class(['checked' => $isChecked, 'preview' => $isPreview])>
+<body @class(['checked' => $isChecked && ! $isEditing, 'preview' => $isPreview, 'editing' => $isEditing])>
     <div class="workspace">
         <main class="paper">
             <p class="draft-stamp">DRAF, belum diperiksa</p>
@@ -48,8 +51,8 @@
                                         @if ($profile?->email)<b>Email:</b> {{ $profile->email }}@endif
                                     </span>
                                 @endif
-                                @if ($profile?->instagram)
-                                    <span><b>Instagram:</b> {{ '@' . $profile->instagram }}</span>
+                                @if ($socials)
+                                    <span>@foreach ($socials as $name => $account)@unless ($loop->first) | @endunless<b>{{ $name }}:</b> {{ $account }}@endforeach</span>
                                 @endif
                             </div>
                         </header>
@@ -60,15 +63,34 @@
                 </tbody>
                 <tfoot>
                     <tr><td>
-                        <footer class="letterfoot">{{ implode('  •  ', array_filter([mb_strtoupper($company->name), $setting['footer'] ?? null])) }}</footer>
+                        <footer class="letterfoot"><b>{{ mb_strtoupper($company->name) }}</b>@if (filled($setting['footer'] ?? null)) • {{ $setting['footer'] }}@endif</footer>
                     </td></tr>
                 </tfoot>
             </table>
         </main>
 
-        @unless ($isPreview)
+        @if ($isEditing)
+            <aside class="panel" aria-labelledby="panel-title">
+                <h2 id="panel-title">Ubah isi surat</h2>
+                <p>Tekan teks bergaris biru di surat lalu ketik. Isian yang dikosongkan tidak ikut dicetak.</p>
+                <ul class="hints">
+                    <li>Total dan PPN dihitung ulang setelah disimpan.</li>
+                    @if ($letter->type === 'penawaran')<li>Angka hari di masa berlaku ikut mengubah tanggal berakhirnya.</li>@endif
+                    @if ($letter->hasLockedNumber())<li>Nomor terkunci karena surat sudah dikirim.</li>@endif
+                    <li>Nama PT dan alamat yang diubah di sini hanya berlaku untuk surat ini.</li>
+                    <li>Tambah atau hapus baris barang lewat <a href="{{ $letter->editUrl() }}">formulir lengkap</a>.</li>
+                </ul>
+                <p id="status" role="status">Belum ada yang diubah.</p>
+                <div id="errors" class="alert" role="alert" hidden></div>
+                <div class="actions">
+                    <button type="button" class="primary" id="save" disabled>Simpan perubahan</button>
+                    <a class="secondary" id="cancel" href="{{ $letter->printUrl() }}">Batal</a>
+                </div>
+            </aside>
+        @elseif (! $isPreview)
             <aside class="panel" aria-labelledby="panel-title">
                 <h2 id="panel-title">Periksa sebelum cetak</h2>
+                <p class="state"><span @class(['chip', 'sent' => $letter->isSent()])>{{ $letter->isSent() ? 'Terkirim' : 'Draf' }}</span> {{ $letter->value('number') }}</p>
                 <p>Cocokkan tiap isian lalu centang. Tekan isinya untuk melihat letaknya di surat.</p>
                 @if ($missing)
                     <div class="alert" role="alert">
@@ -94,15 +116,91 @@
                 <p id="status" role="status"></p>
                 <div class="actions">
                     <button type="button" class="primary" id="print" disabled>Cetak atau simpan PDF</button>
-                    @if ($letter->editUrl())
-                        <a class="secondary" href="{{ $letter->editUrl() }}">Ubah isinya</a>
+                    @if ($canEdit)
+                        <a class="secondary" href="{{ $letter->printUrl(['ubah' => 1]) }}">Ubah langsung di surat</a>
+                        <a class="secondary" href="{{ $letter->editUrl() }}">Buka formulir</a>
                     @endif
                 </div>
             </aside>
-        @endunless
+        @endif
     </div>
 
-    @unless ($isPreview)
+    @if ($isEditing)
+        <script>
+            (() => {
+                const fields = [...document.querySelectorAll('[data-edit]')]
+                const read = (field) => (field.value ?? field.innerText).replace(/\u00a0/g, ' ').replace(/\r/g, '').trim()
+                const original = new Map(fields.map((field) => [field, read(field)]))
+                const save = document.getElementById('save')
+                const status = document.getElementById('status')
+                const errors = document.getElementById('errors')
+                const changed = () => fields.filter((field) => read(field) !== original.get(field))
+                let isLeaving = false
+
+                const refresh = () => {
+                    const count = changed().length
+                    save.disabled = count === 0
+                    status.textContent = count ? `${count} bagian diubah, belum disimpan.` : 'Belum ada yang diubah.'
+                }
+
+                const showErrors = (messages) => {
+                    errors.replaceChildren(...messages.map((message) => Object.assign(document.createElement('p'), { textContent: message })))
+                    errors.hidden = messages.length === 0
+                }
+
+                fields.forEach((field) => field.addEventListener('input', () => {
+                    field.removeAttribute('aria-invalid')
+                    // Browser meninggalkan <br> di isian yang sudah kosong, sehingga petunjuknya tidak muncul.
+                    if (field.isContentEditable && read(field) === '') field.replaceChildren()
+                    refresh()
+                }))
+
+                document.addEventListener('keydown', (event) => {
+                    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+                        event.preventDefault()
+                        if (! save.disabled) save.click()
+                    }
+                })
+
+                addEventListener('beforeunload', (event) => {
+                    if (! isLeaving && changed().length) event.preventDefault()
+                })
+
+                document.getElementById('cancel').addEventListener('click', () => { isLeaving = true })
+
+                save.addEventListener('click', async () => {
+                    save.disabled = true
+                    showErrors([])
+                    status.textContent = 'Menyimpan…'
+
+                    try {
+                        const response = await fetch(@js(route('rochi.print.update', ['type' => $letter->type, 'id' => $letter->record->id])), {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                            body: JSON.stringify({ hash: @js($letter->hash()), changes: changed().map((field) => ({ key: field.dataset.edit, value: read(field) })) }),
+                        })
+                        const result = await response.json().catch(() => ({}))
+
+                        if (response.ok) {
+                            isLeaving = true
+                            location.href = result.url
+
+                            return
+                        }
+
+                        refresh()
+                        showErrors(result.errors ? Object.values(result.errors).flat() : [response.status === 419 ? 'Sesi sudah habis. Salin perubahan Anda, lalu muat ulang halaman ini.' : result.message || 'Perubahan gagal disimpan. Coba lagi.'])
+                        const wrong = fields.filter((field) => result.errors?.[field.dataset.edit])
+                        wrong.forEach((field) => field.setAttribute('aria-invalid', 'true'))
+                        wrong[0]?.focus()
+                    } catch {
+                        refresh()
+                        showErrors(['Server tidak bisa dihubungi. Coba lagi sebentar.'])
+                    }
+                })
+            })()
+        </script>
+    @elseif (! $isPreview)
         <script>
             (() => {
                 const boxes = [...document.querySelectorAll('[data-check]')]
@@ -164,6 +262,6 @@
                 refresh()
             })()
         </script>
-    @endunless
+    @endif
 </body>
 </html>

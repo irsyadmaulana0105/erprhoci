@@ -8,7 +8,6 @@ use App\Enums\Accounting\AdjustmentType;
 use App\Enums\Accounting\DocumentDiscountMethod;
 use App\Enums\Accounting\DocumentType;
 use App\Enums\Accounting\EstimateStatus;
-use App\Enums\Setting\PaymentTerms;
 use App\Filament\Company\Resources\Sales\ClientResource\RelationManagers\EstimatesRelationManager;
 use App\Filament\Company\Resources\Sales\EstimateResource\Pages;
 use App\Filament\Company\Resources\Sales\EstimateResource\Widgets;
@@ -19,6 +18,9 @@ use App\Filament\Forms\Components\CreateCurrencySelect;
 use App\Filament\Forms\Components\CreateOfferingSelect;
 use App\Filament\Forms\Components\CustomTableRepeater;
 use App\Filament\Forms\Components\DocumentTotals;
+use App\Filament\Forms\Components\LetterNote;
+use App\Filament\Forms\Components\LetterNumberInput;
+use App\Filament\Forms\Components\LetterSignatory;
 use App\Filament\Tables\Actions\ReplicateBulkAction;
 use App\Filament\Tables\Columns;
 use App\Filament\Tables\Filters\DateRangeFilter;
@@ -27,6 +29,7 @@ use App\Models\Accounting\DocumentLineItem;
 use App\Models\Accounting\Estimate;
 use App\Models\Common\Client;
 use App\Models\Common\Offering;
+use App\Services\Rochi\LetterText;
 use App\Services\Rochi\QuotationTax;
 use App\Utilities\Currency\CurrencyAccessor;
 use App\Utilities\Currency\CurrencyConverter;
@@ -46,6 +49,8 @@ use Illuminate\Support\Facades\Auth;
 
 class EstimateResource extends Resource
 {
+    private const VALIDITY_DAYS = [7, 14, 21, 30, 45, 60];
+
     protected static ?string $model = Estimate::class;
 
     protected static ?string $modelLabel = 'penawaran';
@@ -87,14 +92,18 @@ class EstimateResource extends Resource
                                     ->maxLength(120),
                                 Forms\Components\TextInput::make('subject')
                                     ->label('Perihal')
-                                    ->default('Surat Penawaran Harga Barang / Jasa')
+                                    ->default(LetterText::SUBJECT)
                                     ->maxLength(255),
+                                Forms\Components\TextInput::make('letter.attachment')
+                                    ->label('Lampiran')
+                                    ->datalist(['1 (Satu) Berkas', 'Brosur', '-'])
+                                    ->default('-')
+                                    ->maxLength(120),
                                 CreateCurrencySelect::make('currency_code'),
                             ]),
                             Forms\Components\Group::make([
-                                Forms\Components\TextInput::make('estimate_number')
-                                    ->label('Nomor penawaran')
-                                    ->default(static fn () => Estimate::getNextDocumentNumber()),
+                                LetterNumberInput::make('estimate_number')
+                                    ->label('Nomor penawaran'),
                                 Forms\Components\TextInput::make('reference_number')
                                     ->label('Nomor referensi'),
                                 Cluster::make([
@@ -111,34 +120,28 @@ class EstimateResource extends Resource
                                                 $set('expiration_date', $date);
                                             }
 
-                                            $paymentTerms = $get('payment_terms');
-                                            if ($date && $paymentTerms && $paymentTerms !== 'custom') {
-                                                $terms = PaymentTerms::parse($paymentTerms);
-                                                $set('expiration_date', Carbon::parse($date)->addDays($terms->getDays())->toDateString());
+                                            $days = (int) $get('validity_days');
+
+                                            if ($date && $days > 0) {
+                                                $set('expiration_date', Carbon::parse($date)->addDays($days)->toDateString());
                                             }
                                         }),
-                                    Forms\Components\Select::make('payment_terms')
-                                        ->label('Tempo')
-                                        ->options(function () {
-                                            return collect(PaymentTerms::cases())
-                                                ->mapWithKeys(function (PaymentTerms $paymentTerm) {
-                                                    return [$paymentTerm->value => $paymentTerm->getLabel()];
-                                                })
-                                                ->put('custom', 'Atur sendiri')
-                                                ->toArray();
-                                        })
+                                    Forms\Components\Select::make('validity_days')
+                                        ->label('Berlaku selama')
+                                        ->options(collect(self::VALIDITY_DAYS)->mapWithKeys(static fn (int $days) => [$days => "{$days} hari"])->put('custom', 'Atur sendiri')->all())
                                         ->selectablePlaceholder(false)
-                                        ->default($settings->payment_terms->value)
+                                        ->default(self::VALIDITY_DAYS[1])
+                                        ->dehydrated(false)
                                         ->live()
-                                        ->afterStateUpdated(function (Forms\Set $set, Forms\Get $get, $state) {
-                                            if (! $state || $state === 'custom') {
-                                                return;
+                                        ->afterStateHydrated(static function (Forms\Components\Select $component, ?Estimate $record) {
+                                            if ($record?->date && $record->expiration_date) {
+                                                $days = (int) $record->date->diffInDays($record->expiration_date);
+                                                $component->state(in_array($days, self::VALIDITY_DAYS, true) ? $days : 'custom');
                                             }
-
-                                            $date = $get('date');
-                                            if ($date) {
-                                                $terms = PaymentTerms::parse($state);
-                                                $set('expiration_date', Carbon::parse($date)->addDays($terms->getDays())->toDateString());
+                                        })
+                                        ->afterStateUpdated(function (Forms\Set $set, Forms\Get $get, $state) {
+                                            if ((int) $state > 0 && $get('date')) {
+                                                $set('expiration_date', Carbon::parse($get('date'))->addDays((int) $state)->toDateString());
                                             }
                                         }),
                                 ])
@@ -146,9 +149,7 @@ class EstimateResource extends Resource
                                     ->columns(3),
                                 Forms\Components\DatePicker::make('expiration_date')
                                     ->label('Berlaku sampai')
-                                    ->default(function () use ($settings) {
-                                        return company_today()->addDays($settings->payment_terms->getDays())->toDateString();
-                                    })
+                                    ->default(static fn () => company_today()->addDays(self::VALIDITY_DAYS[1])->toDateString())
                                     ->minDate(static function (Forms\Get $get) {
                                         return Carbon::parse($get('date'))->toDateString() ?? company_today()->toDateString();
                                     })
@@ -159,18 +160,8 @@ class EstimateResource extends Resource
                                         }
 
                                         $date = $get('date');
-                                        $paymentTerms = $get('payment_terms');
-
-                                        if (! $date || $paymentTerms === 'custom') {
-                                            return;
-                                        }
-
-                                        $term = PaymentTerms::parse($paymentTerms);
-                                        $expected = Carbon::parse($date)->addDays($term->getDays());
-
-                                        if (! Carbon::parse($state)->isSameDay($expected)) {
-                                            $set('payment_terms', 'custom');
-                                        }
+                                        $days = $date ? (int) Carbon::parse($date)->diffInDays(Carbon::parse($state)) : 0;
+                                        $set('validity_days', in_array($days, self::VALIDITY_DAYS, true) ? $days : 'custom');
                                     }),
                                 Forms\Components\Select::make('discount_method')
                                     ->label('Cara diskon')
@@ -190,6 +181,11 @@ class EstimateResource extends Resource
                         CustomTableRepeater::make('lineItems')
                             ->hiddenLabel()
                             ->relationship()
+                            ->mutateRelationshipDataBeforeFillUsing(static function (array $data): array {
+                                ['name' => $name, 'detail' => $detail] = (new DocumentLineItem($data))->letterText();
+
+                                return [...$data, 'name' => $name, 'description' => $detail];
+                            })
                             ->saveRelationshipsUsing(null)
                             ->dehydrated(true)
                             ->reorderable()
@@ -202,21 +198,21 @@ class EstimateResource extends Resource
 
                                 $headers = [
                                     Header::make($settings->resolveColumnLabel('item_name', 'Barang atau jasa'))
-                                        ->width('29%'),
+                                        ->width('37%'),
                                     Header::make($settings->resolveColumnLabel('unit_name', 'Jumlah'))
                                         ->width('10%'),
                                     Header::make($settings->resolveColumnLabel('price_name', 'Harga'))
-                                        ->width('22%'),
+                                        ->width('18%'),
                                 ];
 
                                 if ($hasDiscounts) {
-                                    $headers[] = Header::make('Pajak dan diskon')->width('20%');
+                                    $headers[] = Header::make('Pajak dan diskon')->width('17%');
                                 } else {
-                                    $headers[] = Header::make('Pajak')->width('20%');
+                                    $headers[] = Header::make('Pajak')->width('17%');
                                 }
 
                                 $headers[] = Header::make($settings->resolveColumnLabel('amount_name', 'Jumlah harga'))
-                                    ->width('19%')
+                                    ->width('18%')
                                     ->align('right');
 
                                 return $headers;
@@ -271,7 +267,9 @@ class EstimateResource extends Resource
 
                                             $unitPrice = CurrencyConverter::convertCentsToFormatSimple($offeringRecord->price, CurrencyAccessor::getFormCurrency());
 
-                                            $set('description', $offeringRecord->summary());
+                                            $summary = $offeringRecord->summary();
+                                            $set('name', $offeringRecord->name);
+                                            $set('description', $summary === $offeringRecord->name ? null : $summary);
                                             $set('unit', $offeringRecord->unit);
                                             $set('unit_price', $unitPrice);
                                             $set('salesTaxes', $offeringRecord->salesTaxes->pluck('id')->toArray() ?: QuotationTax::ids());
@@ -280,14 +278,19 @@ class EstimateResource extends Resource
                                                 $set('salesDiscounts', $offeringRecord->salesDiscounts->pluck('id')->toArray());
                                             }
                                         }),
-                                    Forms\Components\Textarea::make('description')
-                                        ->rows(1)
-                                        ->autosize()
-                                        ->label('Keterangan')
-                                        ->placeholder('Nama barang atau keterangan')
+                                    Forms\Components\TextInput::make('name')
+                                        ->label('Nama barang atau jasa')
+                                        ->hiddenLabel()
+                                        ->placeholder('Nama barang atau jasa')
                                         ->maxLength(255)
-                                        ->required(static fn (Forms\Get $get) => blank($get('offering_id')))
-                                        ->validationMessages(['required' => 'Pilih barang dari katalog atau tulis namanya di sini.'])
+                                        ->required()
+                                        ->validationMessages(['required' => 'Pilih barang dari katalog atau tulis namanya di sini.']),
+                                    Forms\Components\Textarea::make('description')
+                                        ->rows(2)
+                                        ->autosize()
+                                        ->label('Spesifikasi')
+                                        ->placeholder('Spesifikasi, merek, atau tipe')
+                                        ->maxLength(2000)
                                         ->hiddenLabel(),
                                 ])->columnSpan(1),
                                 Forms\Components\Group::make([
@@ -394,31 +397,14 @@ class EstimateResource extends Resource
                             ->type(DocumentType::Estimate),
                         Forms\Components\Fieldset::make('Catatan di surat')
                             ->schema([
-                                Forms\Components\Textarea::make('lead_time')
-                                    ->label('Waktu pengerjaan atau pengiriman')
-                                    ->placeholder('Misalnya 14 hari kerja setelah PO dan DP kami terima.')
-                                    ->rows(2)
-                                    ->maxLength(500),
-                                Forms\Components\Textarea::make('payment_scheme')
-                                    ->label('Skema pembayaran')
-                                    ->placeholder('Misalnya DP 50% saat penerbitan PO, pelunasan 50% setelah barang diterima.')
-                                    ->rows(2)
-                                    ->maxLength(500),
-                                Forms\Components\Textarea::make('delivery_terms')
-                                    ->label('Kondisi pengiriman dan pajak')
-                                    ->placeholder('Misalnya harga satuan belum termasuk PPN. Biaya pengiriman ditanggung RHOCI.')
-                                    ->rows(2)
-                                    ->maxLength(500),
-                                Forms\Components\Textarea::make('warranty')
-                                    ->label('Garansi')
-                                    ->placeholder('Misalnya 12 bulan sejak serah terima pekerjaan.')
-                                    ->rows(2)
-                                    ->maxLength(500),
+                                ...array_map(LetterNote::make(...), array_keys(LetterText::NOTE_LABELS)),
                             ]),
                         Forms\Components\Textarea::make('terms')
                             ->label('Syarat tambahan')
                             ->default($settings->terms)
                             ->columnSpanFull(),
+                        Forms\Components\Fieldset::make('Penanda tangan')
+                            ->schema(LetterSignatory::fields(['quotation' => 'Penanda tangan'])),
                     ]),
             ]);
     }

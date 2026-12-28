@@ -30,6 +30,7 @@ class DocumentLineItem extends Model
     protected $fillable = [
         'company_id',
         'offering_id',
+        'name',
         'description',
         'quantity',
         'unit',
@@ -49,6 +50,25 @@ class DocumentLineItem extends Model
     public function offering(): BelongsTo
     {
         return $this->belongsTo(Offering::class);
+    }
+
+    /**
+     * Baris lama belum punya nama sendiri: namanya dari katalog, atau dari baris pertama keterangan.
+     *
+     * @return array{name: string, detail: ?string}
+     */
+    public function letterText(): array
+    {
+        $description = trim((string) $this->description);
+
+        if (filled($this->name)) {
+            return ['name' => $this->name, 'detail' => $description ?: null];
+        }
+
+        [$firstLine, $rest] = [...explode("\n", $description, 2), ''];
+        $name = $this->offering->name ?? $firstLine;
+
+        return ['name' => $name, 'detail' => ($firstLine === $name ? trim($rest) : $description) ?: null];
     }
 
     public function sellableOffering(): BelongsTo

@@ -40,7 +40,15 @@ class CreateOfferingSelect extends Select
             ->searchable()
             ->preload()
             ->createOptionForm(fn (Form $form) => $this->createOfferingForm($form))
-            ->createOptionAction(fn (Action $action) => $this->createOfferingAction($action));
+            ->createOptionAction(fn (Action $action) => $this->createOfferingAction($action))
+            ->editOptionForm(fn (Form $form) => $this->createOfferingForm($form))
+            ->editOptionAction(fn (Action $action) => $action
+                ->label('Ubah di katalog')
+                ->tooltip('Ubah di katalog')
+                ->slideOver()
+                ->modalWidth(MaxWidth::ThreeExtraLarge)
+                ->modalHeading('Ubah barang atau jasa di katalog')
+                ->modalDescription('Isi baris di surat ini tidak ikut berubah. Pilih ulang barangnya untuk memakai data baru.'));
 
         $this->relationship(
             name: fn () => $this->isPurchasable() && ! $this->isSellable() ? 'purchasableOffering' : ($this->isSellable() && ! $this->isPurchasable() ? 'sellableOffering' : 'offering'),
@@ -65,6 +73,27 @@ class CreateOfferingSelect extends Select
             $form->model($offering)->saveRelationships();
 
             return $offering->getKey();
+        });
+
+        $this->fillEditOptionActionFormUsing(static function (self $component): ?array {
+            $offering = $component->getSelectedRecord();
+
+            return $offering ? [
+                ...$offering->attributesToArray(),
+                'attributes' => array_values(array_filter([$offering->sellable ? 'Sellable' : null, $offering->purchasable ? 'Purchasable' : null])),
+            ] : null;
+        });
+
+        $this->updateOptionUsing(function (array $data, Form $form) {
+            if ($this->isSellableAndPurchasable()) {
+                $data['sellable'] = in_array('Sellable', $data['attributes'] ?? [], true);
+                $data['purchasable'] = in_array('Purchasable', $data['attributes'] ?? [], true);
+            }
+
+            unset($data['attributes']);
+
+            $form->getRecord()?->update($data);
+            $form->saveRelationships();
         });
     }
 

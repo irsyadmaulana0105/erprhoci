@@ -74,7 +74,7 @@ it('adds PPN 11% to a quotation typed by hand and prints it', function () {
     $page = livewire(CreateEstimate::class)->set('data.client_id', $client->id);
     $row = array_key_first($page->get('data.lineItems'));
 
-    $page->set("data.lineItems.{$row}.description", 'Pompa')
+    $page->set("data.lineItems.{$row}.name", 'Pompa')
         ->set("data.lineItems.{$row}.quantity", 2)
         ->set("data.lineItems.{$row}.unit_price", '100.00')
         ->call('create')
@@ -92,7 +92,7 @@ it('takes the discount off before adding PPN', function (string $method) {
     $page = livewire(CreateEstimate::class)->set('data.client_id', $client->id)->set('data.discount_method', $method);
     $row = array_key_first($page->get('data.lineItems'));
 
-    $page->set("data.lineItems.{$row}.description", 'Pompa')
+    $page->set("data.lineItems.{$row}.name", 'Pompa')
         ->set("data.lineItems.{$row}.quantity", 2)
         ->set("data.lineItems.{$row}.unit_price", '100.00');
 
@@ -105,5 +105,5 @@ it('takes the discount off before adding PPN', function (string $method) {
     $estimate = Estimate::sole();
 
     expect([(int) $estimate->subtotal, (int) $estimate->discount_total, (int) $estimate->tax_total, (int) $estimate->total])->toBe([200_00, 20_00, 19_80, 199_80]);
-    $this->get(route('rochi.print.quotation', $estimate->id))->assertOk()->assertSeeInOrder(['Subtotal', 'Diskon', 'Total biaya (belum termasuk PPN)', 'PPN 11%', 'Grand total']);
+    $this->get(route('rochi.print.quotation', $estimate->id))->assertOk()->assertSeeInOrder(['Subtotal', 'Diskon', 'PPN 11%', 'GRAND TOTAL']);
 })->with(['per_document', 'per_line_item']);

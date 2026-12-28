@@ -3,64 +3,55 @@
 @section('title', 'Penawaran')
 
 @php
-    $city = preg_replace('/^(?:kab\.|kabupaten|kota(?:\s+adm(?:\.|inistrasi))?)\s+/i', '', (string) $letter->company->profile?->address?->city);
-    $party = $letter->value('party');
-    $brand = $letter->company->name;
-    $signatory = $letter->signatory('quotation');
-    $profile = $letter->company->profile;
-    $contacts = array_filter([$profile?->email ? "email {$profile->email}" : null, $profile?->whatsapp ? "WhatsApp {$profile->whatsapp}" : null]);
-    $notes = [
-        'validity' => 'Masa Berlaku Penawaran',
-        'lead_time' => 'Waktu Pengerjaan / Pengiriman (Lead Time)',
-        'payment_scheme' => 'Skema Pembayaran (Term of Payment)',
-        'delivery_terms' => 'Kondisi Pengiriman & Pajak',
-        'warranty' => 'Garansi & Layanan Purna Jual',
-    ];
+    $notes = ['validity', 'lead_time', 'payment_scheme', 'delivery_terms', 'warranty'];
 @endphp
 
 @section('content')
     <h1 class="sr-only">Surat penawaran {{ $letter->value('number') }}</h1>
-    <p class="right">{{ $city ? "{$city}, " : '' }}{{ $letter->mark('date') }}</p>
+    <p class="right">@if ($letter->shows('city')){{ $letter->mark('city') }}, @endif{{ $letter->mark('date') }}</p>
     <dl class="meta">
         <dt>Nomor</dt><dd>: {{ $letter->mark('number') }}</dd>
-        @if ($letter->value('reference'))
+        @if ($letter->shows('reference'))
             <dt>Referensi</dt><dd>: {{ $letter->mark('reference') }}</dd>
         @endif
-        <dt>Perihal</dt><dd>: {{ $letter->mark('subject') }}</dd>
+        @if ($letter->shows('attachment'))
+            <dt>Lampiran</dt><dd>: {{ $letter->mark('attachment') }}</dd>
+        @endif
+        <dt>Perihal</dt><dd class="subject">: {{ $letter->mark('subject') }}</dd>
     </dl>
     <div class="recipient">
-        <p>Kepada Yth.</p>
-        @if ($letter->value('attention'))<p>{{ $letter->mark('attention') }}</p>@endif
+        <p>{{ $letter->text('to') }}</p>
+        @if ($letter->shows('attention'))<p><strong>{{ $letter->mark('attention') }}</strong></p>@endif
         <p><strong>{{ $letter->mark('party') }}</strong></p>
-        @if ($letter->value('address'))<p>{{ $letter->mark('address') }}</p>@endif
-        <p>di Tempat</p>
+        @if ($letter->shows('address'))<p>{{ $letter->mark('address') }}</p>@endif
+        <p>{{ $letter->text('place') }}</p>
     </div>
-    <p>Dengan hormat,</p>
-    <p class="justify">Menindaklanjuti permintaan penawaran dari {{ $party ?? 'Bapak/Ibu' }}, bersama ini kami dari {{ $brand }} mengajukan penawaran harga dengan rincian sebagai berikut:</p>
+    <p>{{ $letter->text('greeting') }}</p>
+    <p class="justify">{{ $letter->text('opening') }}</p>
 
     @include('rochi.print.items')
 
-    @if (collect(array_keys($notes))->contains(fn ($key) => $letter->value($key)) || $letter->value('terms'))
+    @if (collect([...$notes, 'terms'])->contains(fn (string $key) => $letter->shows($key)))
         <div class="notes">
-            <h2>Note:</h2>
+            <h2>{{ $letter->text('notes_title') }}</h2>
             <ul>
-                @foreach ($notes as $key => $label)
-                    @if ($letter->value($key))
-                        <li><b>{{ $label }}:</b> {{ $letter->mark($key) }}</li>
+                @foreach ($notes as $key)
+                    @if ($letter->shows($key))
+                        <li><b>{{ $letter->text("label_{$key}") }}</b> {{ $letter->mark($key) }}</li>
                     @endif
                 @endforeach
-                @if ($letter->value('terms'))
+                @if ($letter->shows('terms'))
                     <li>{{ $letter->mark('terms') }}</li>
                 @endif
             </ul>
         </div>
     @endif
     <div class="closing">
-        <p class="justify">Demikian surat penawaran harga ini kami sampaikan. @if ($contacts) Apabila Bapak/Ibu memerlukan informasi teknis lebih lanjut atau diskusi penyesuaian spesifikasi, silakan menghubungi tim kami melalui {{ implode(' atau ', $contacts) }}. @endif Atas perhatian dan kepercayaan Bapak/Ibu, kami ucapkan terima kasih.</p>
+        <p class="justify contacts">{{ $letter->text('closing') }}</p>
         <div class="signatures single">
             <div>
-                <p>Hormat kami,<br><strong>{{ mb_strtoupper($brand) }}</strong></p>
-                <p class="signature"><strong>@if ($signatory['name']){{ $letter->mark('quotation', $signatory['name']) }}@endif</strong>{{ $signatory['title'] }}</p>
+                <p>{{ $letter->text('regards') }}<br><strong>{{ mb_strtoupper($letter->company->name) }}</strong></p>
+                @include('rochi.print.signature', ['key' => 'quotation'])
             </div>
         </div>
     </div>

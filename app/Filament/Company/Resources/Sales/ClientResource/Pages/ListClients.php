@@ -2,7 +2,9 @@
 
 namespace App\Filament\Company\Resources\Sales\ClientResource\Pages;
 
+use App\Filament\Actions\ImportPartiesAction;
 use App\Filament\Company\Resources\Sales\ClientResource;
+use App\Models\Common\Client;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Enums\MaxWidth;
@@ -15,6 +17,7 @@ class ListClients extends ListRecords
     {
         return [
             Actions\CreateAction::make(),
+            ImportPartiesAction::make(Client::class),
         ];
     }
 

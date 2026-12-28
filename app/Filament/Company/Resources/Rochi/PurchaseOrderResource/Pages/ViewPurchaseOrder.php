@@ -39,6 +39,12 @@ class ViewPurchaseOrder extends ViewRecord
                 ->color('gray')
                 ->icon('heroicon-m-printer')
                 ->url(static fn (PurchaseOrder $record) => route('rochi.print.purchase-order', $record), shouldOpenInNewTab: true),
+            Actions\Action::make('editLetter')
+                ->label('Ubah di surat')
+                ->color('gray')
+                ->icon('heroicon-m-pencil-square')
+                ->visible(static fn (PurchaseOrder $record) => auth()->user()->can('update', $record))
+                ->url(static fn (PurchaseOrder $record) => route('rochi.print.purchase-order', ['id' => $record->id, 'ubah' => 1]), shouldOpenInNewTab: true),
             // Closure dipakai supaya tombol ikut berubah begitu status diganti, tanpa muat ulang.
             Actions\EditAction::make()
                 ->color('gray')

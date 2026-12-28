@@ -1,5 +1,9 @@
 <?php
 
+use App\Models\Company;
+use App\Models\Setting\Currency;
+use App\Services\CompanySettingsService;
+
 uses(Tests\TestCase::class)
     ->in('Feature', 'Unit');
 
@@ -29,7 +33,9 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+function useRupiah(Company $company): void
 {
-    // ..
+    Currency::query()->where('company_id', $company->id)->update(['enabled' => false]);
+    Currency::factory()->forCurrency('IDR')->createQuietly(['company_id' => $company->id, 'enabled' => true]);
+    CompanySettingsService::invalidateSettings($company->id);
 }

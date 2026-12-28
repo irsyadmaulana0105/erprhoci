@@ -7,6 +7,7 @@ use App\Models\Accounting\Estimate;
 use App\Models\Rochi\DeliveryNote;
 use App\Models\Rochi\PurchaseOrder;
 use App\Services\Rochi\Letter;
+use App\Services\Rochi\LetterEditor;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,10 +41,31 @@ class PrintController extends Controller
         return response()->json(['checked' => true]);
     }
 
+    public function update(Request $request, LetterEditor $editor, string $type, int $id): JsonResponse
+    {
+        $letter = $this->letter($type, $id);
+
+        abort_unless($letter->canBeEdited(), 403, 'Surat ini sudah dikirim, jadi isinya tidak bisa diubah lagi.');
+        abort_unless(hash_equals($letter->hash(), (string) $request->input('hash')), 409, 'Isi surat sudah diubah orang lain. Muat ulang halaman ini lalu ulangi perubahannya.');
+
+        $data = $request->validate([
+            'changes' => ['required', 'array', 'max:300'],
+            'changes.*.key' => ['required', 'string', 'max:60'],
+            'changes.*.value' => ['present', 'nullable', 'string', 'max:3000'],
+        ]);
+
+        $editor->apply($letter, array_column($data['changes'], 'value', 'key'));
+
+        return response()->json(['url' => $letter->printUrl()]);
+    }
+
     private function show(Request $request, string $type, int $id): View
     {
+        $letter = $this->letter($type, $id);
+        $letter->isEditing = $request->boolean('ubah') && ! $request->boolean('pratinjau') && $letter->canBeEdited();
+
         return view("rochi.print.{$type}", [
-            'letter' => $this->letter($type, $id),
+            'letter' => $letter,
             'isPreview' => $request->boolean('pratinjau'),
         ]);
     }

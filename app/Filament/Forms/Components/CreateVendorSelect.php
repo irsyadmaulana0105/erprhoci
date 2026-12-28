@@ -20,7 +20,16 @@ class CreateVendorSelect extends Select
             ->searchable()
             ->preload()
             ->createOptionForm(fn (Form $form) => $this->createVendorForm($form))
-            ->createOptionAction(fn (Action $action) => $this->createVendorAction($action));
+            ->createOptionAction(fn (Action $action) => $this->createVendorAction($action))
+            ->editOptionForm(fn (Form $form) => $this->createVendorForm($form))
+            ->editOptionAction(fn (Action $action) => $action
+                ->label('Ubah data pemasok')
+                ->tooltip('Ubah data pemasok')
+                ->slideOver()
+                ->modalWidth(MaxWidth::ThreeExtraLarge)
+                ->modalHeading('Ubah data pemasok')
+                ->modalDescription('Perubahan dipakai juga di surat lain yang memakai pemasok ini.')
+                ->authorize(fn () => auth()->user()->can('update', $this->getSelectedRecord() ?? Vendor::class)));
 
         $this->relationship('vendor', 'name');
 
@@ -30,6 +39,10 @@ class CreateVendorSelect extends Select
 
                 return $vendor->getKey();
             });
+        });
+
+        $this->updateOptionUsing(static function (array $data, Form $form) {
+            DB::transaction(static fn () => $form->getRecord()?->updateWithRelations($data));
         });
     }
 

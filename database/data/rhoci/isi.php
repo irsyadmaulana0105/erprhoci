@@ -67,14 +67,15 @@ return [
         'phone_number' => '+62 889-9605-7481',
         'email' => 'rhocicompany@gmail.com',
         'instagram' => 'RHOCI.Tech',
+        'facebook' => 'RHOCI Company',
     ],
 
     // Dari template surat RHOCI V.1.
     'letter' => [
         'legal_name' => 'PT. Omega Engineering Indonesia',
         'footer' => 'AUTOMATE | INTEGRATE | ELEVATE',
-        'quotation_name' => 'Ammara Putri Ainayah',
-        'quotation_title' => 'Purchasing',
+        'quotation_name' => 'Omega Dwi Pranata',
+        'quotation_title' => 'Direktur',
         'po_maker_name' => 'Ammara Putri Ainayah',
         'po_maker_title' => 'Purchasing',
         'po_approver_name' => 'Omega Dwi Pranata',

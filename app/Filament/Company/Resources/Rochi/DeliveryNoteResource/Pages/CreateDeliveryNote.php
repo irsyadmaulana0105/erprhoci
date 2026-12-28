@@ -3,6 +3,7 @@
 namespace App\Filament\Company\Resources\Rochi\DeliveryNoteResource\Pages;
 
 use App\Concerns\FillsFromDocument;
+use App\Concerns\SavesLetterDetails;
 use App\Filament\Company\Resources\Rochi\DeliveryNoteResource;
 use App\Models\Common\Offering;
 use App\Models\Rochi\DeliveryNote;
@@ -14,6 +15,7 @@ use Livewire\Attributes\Url;
 class CreateDeliveryNote extends CreateRecord
 {
     use FillsFromDocument;
+    use SavesLetterDetails;
 
     protected static string $resource = DeliveryNoteResource::class;
 
@@ -34,6 +36,16 @@ class CreateDeliveryNote extends CreateRecord
                 ...DeliveryNote::addressFor($project->client),
             ];
         }
+    }
+
+    protected function numberField(): string
+    {
+        return 'number';
+    }
+
+    protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        return $this->withLetterDetails($data);
     }
 
     protected function partyField(): string
@@ -68,7 +80,7 @@ class CreateDeliveryNote extends CreateRecord
         return [
             'offering_id' => $offering?->id,
             'code' => $item['code'],
-            'description' => str_replace("\n", ', ', $item['description']),
+            'description' => mb_substr(str_replace("\n", ', ', $item['description']), 0, 255),
             'quantity' => self::formatQuantity($item['quantity']),
             'unit' => $item['unit'] ?? $offering?->unit,
             'condition' => $item['remark'],
