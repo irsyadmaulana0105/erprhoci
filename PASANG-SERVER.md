@@ -17,7 +17,7 @@ sudo -u www-data php artisan rochi:content
 
 Beri server alamat IP tetap lebih dulu. Skrip memakai alamat IP server saat itu. Kalau ingin menentukan sendiri, tulis di belakangnya: `sudo bash deploy/pasang-ubuntu.sh 192.168.1.10`. `rochi:install` menanyakan nama perusahaan, nama admin, email, dan kata sandi. Email itulah yang dipakai untuk masuk.
 
-Buka `http://ALAMAT-SERVER/company` dari komputer lain di jaringan yang sama. Kalau tidak terbuka dan firewall Ubuntu aktif, izinkan jaringan kantor saja, misalnya `sudo ufw allow from 192.168.1.0/24 to any port 80 proto tcp`.
+Buka `https://ALAMAT-SERVER/portal` dari komputer lain di jaringan yang sama. Kalau tidak terbuka dan firewall Ubuntu aktif, izinkan jaringan kantor saja, misalnya `sudo ufw allow from 192.168.1.0/24 to any port 80,443 proto tcp`. Alamat `http` otomatis pindah ke `https`, karena absen dengan lokasi hanya jalan di `https`. Browser memberi peringatan sertifikat saat pertama dibuka: pilih **Lanjutan**, lalu **Lanjutkan**.
 
 Untuk memperbarui, cadangkan dulu, lalu:
 
@@ -40,7 +40,7 @@ sudo ufw allow in on tailscale0 to any port 80 proto tcp
 tailscale ip -4
 ```
 
-`tailscale up` menampilkan tautan untuk masuk. Setelah itu buka `http://ALAMAT-TAILSCALE/company` dari perangkat yang Tailscale-nya menyala. Di halaman admin Tailscale, pilih **Disable key expiry** untuk server ini supaya koneksinya tidak putus setelah beberapa bulan. Jangan pakai Tailscale Funnel, karena itu membuka portal ke internet.
+`tailscale up` menampilkan tautan untuk masuk. Setelah itu buka `https://ALAMAT-TAILSCALE/portal` dari perangkat yang Tailscale-nya menyala. Di halaman admin Tailscale, pilih **Disable key expiry** untuk server ini supaya koneksinya tidak putus setelah beberapa bulan. Jangan pakai Tailscale Funnel, karena itu membuka portal ke internet.
 
 ## Yang harus ada di server
 
@@ -61,7 +61,7 @@ Di Windows Server, Laragon sudah berisi PHP, MySQL, dan Apache. Internet diperlu
    ```
    APP_ENV=production
    APP_DEBUG=false
-   APP_URL=http://192.168.1.10
+   APP_URL=https://192.168.1.10
    DB_DATABASE=rochi
    DB_USERNAME=...
    DB_PASSWORD=...
@@ -134,7 +134,7 @@ Untuk mencoba tanpa menunggu: `php artisan rochi:send-reminders`.
 
 ## Setelah terpasang
 
-1. Buka `http://192.168.1.10/company` dan masuk.
+1. Buka `https://192.168.1.10/portal` dan masuk.
 2. **Pengaturan > Pengaturan perusahaan > Profil perusahaan**: isi alamat, teks, dan foto, lalu aktifkan halaman publik.
 3. **Pengaturan perusahaan > Pajak dan diskon**: tarif bawaannya contoh dari aplikasi asal (8%). Ganti sebelum membuat penawaran.
 4. **Katalog**: tambahkan barang dan fotonya, lalu nyalakan "Tampil di publik".

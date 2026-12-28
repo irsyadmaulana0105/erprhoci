@@ -42,7 +42,7 @@ SQL
     env_set APP_ENV production
     env_set APP_DEBUG false
 fi
-env_set APP_URL "http://$ADDRESS"
+env_set APP_URL "https://$ADDRESS"
 # Aplikasi menulis teks baru ke file bahasa, jadi salinannya disimpan di storage dan file git tidak berubah.
 env_set TRANSMATIC_FILE_PATH storage/app/lang
 chown root:www-data .env
@@ -84,6 +84,11 @@ fi
 cat > /etc/nginx/sites-available/rochi <<NGINX
 server {
     listen 80 default_server;
+    server_name _;
+    return 307 https://\$host\$request_uri;
+}
+
+server {
     listen 443 ssl default_server;
     ssl_certificate $CERT/portal.crt;
     ssl_certificate_key $CERT/portal.key;
@@ -120,15 +125,16 @@ echo "* * * * * www-data cd $APP && php artisan schedule:run >> /dev/null 2>&1" 
 step "Memeriksa"
 READY=
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-    if curl -fs -o /dev/null "http://127.0.0.1/company/login"; then READY=1; break; fi
+    if curl -fsk -o /dev/null "https://127.0.0.1/company/login"; then READY=1; break; fi
     sleep 1
 done
 [ -n "$READY" ] || { echo "Halaman login belum terbuka. Lihat $APP/storage/logs/laravel.log dan /var/log/nginx/error.log."; exit 1; }
-curl -fsk -o /dev/null "https://127.0.0.1/company/login" || { echo "Alamat https belum terbuka. Lihat /var/log/nginx/error.log."; exit 1; }
-echo "Halaman login terbuka, http dan https."
+[ "$(curl -s -o /dev/null -w '%{redirect_url}' "http://127.0.0.1/company/login")" = "https://127.0.0.1/company/login" ] || { echo "Alamat http belum pindah ke https. Lihat /var/log/nginx/error.log."; exit 1; }
+echo "Halaman login terbuka. Alamat http otomatis pindah ke https."
 echo
-echo "Portal: http://$ADDRESS/company"
-echo "Untuk absensi: https://$ADDRESS/company (browser memberi peringatan sertifikat sekali, pilih Lanjutkan)"
+echo "Portal: https://$ADDRESS/portal"
+echo "Absen: https://$ADDRESS/absensi"
+echo "Browser memberi peringatan sertifikat saat pertama dibuka. Pilih Lanjutan, lalu Lanjutkan."
 echo "Kalau ini pemasangan pertama, buat akun admin lalu isi profil dan katalog:"
 echo "  sudo -u www-data php artisan rochi:install"
 echo "  sudo -u www-data php artisan rochi:content"
