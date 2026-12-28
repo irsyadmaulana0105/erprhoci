@@ -68,9 +68,25 @@ post_max_size = 20M
 max_execution_time = 120
 memory_limit = 512M
 INI
+# Absensi membaca lokasi, dan browser hanya mengizinkannya lewat https.
+CERT=/etc/ssl/rochi
+if ! openssl x509 -in "$CERT/portal.crt" -noout -checkend 2592000 -ext subjectAltName 2>/dev/null | grep -qwF -- "$ADDRESS"; then
+    NAMES=""
+    for name in $(printf '%s\n' "$ADDRESS" $(hostname -I) "$(hostname).local" | sort -u); do
+        case "$name" in *:*) continue ;; *[!0-9.]*) kind=DNS ;; *) kind=IP ;; esac
+        NAMES="$NAMES,$kind:$name"
+    done
+    install -d -m 700 "$CERT"
+    openssl req -x509 -newkey rsa:2048 -nodes -days 820 -subj "/CN=Portal" -addext "subjectAltName=${NAMES#,}" \
+        -addext "extendedKeyUsage=serverAuth" -keyout "$CERT/portal.key" -out "$CERT/portal.crt" 2>/dev/null
+    chmod 600 "$CERT/portal.key"
+fi
 cat > /etc/nginx/sites-available/rochi <<NGINX
 server {
     listen 80 default_server;
+    listen 443 ssl default_server;
+    ssl_certificate $CERT/portal.crt;
+    ssl_certificate_key $CERT/portal.key;
     server_name $ADDRESS _;
     root $APP/public;
     index index.php;
@@ -108,9 +124,11 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
     sleep 1
 done
 [ -n "$READY" ] || { echo "Halaman login belum terbuka. Lihat $APP/storage/logs/laravel.log dan /var/log/nginx/error.log."; exit 1; }
-echo "Halaman login terbuka."
+curl -fsk -o /dev/null "https://127.0.0.1/company/login" || { echo "Alamat https belum terbuka. Lihat /var/log/nginx/error.log."; exit 1; }
+echo "Halaman login terbuka, http dan https."
 echo
 echo "Portal: http://$ADDRESS/company"
+echo "Untuk absensi: https://$ADDRESS/company (browser memberi peringatan sertifikat sekali, pilih Lanjutkan)"
 echo "Kalau ini pemasangan pertama, buat akun admin lalu isi profil dan katalog:"
 echo "  sudo -u www-data php artisan rochi:install"
 echo "  sudo -u www-data php artisan rochi:content"

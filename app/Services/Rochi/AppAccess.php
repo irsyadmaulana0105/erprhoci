@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Services\Rochi;
+
+use App\Enums\Rochi\PortalApp;
+use App\Filament\Company\Pages\Rochi\AttendancePage;
+use App\Filament\Company\Pages\Rochi\Overview;
+use App\Filament\Company\Pages\Rochi\Users;
+use App\Filament\Company\Resources\Rochi\CashEntryResource;
+use App\Filament\Company\Resources\Rochi\ProjectResource;
+use App\Filament\Company\Resources\Rochi\ReminderResource;
+use App\Models\Company;
+use App\Models\Employeeship;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Filament\Http\Controllers\RedirectToHomeController;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Str;
+
+class AppAccess
+{
+    /**
+     * @return array<PortalApp>
+     */
+    public static function appsFor(User $user, Company $company): array
+    {
+        if ($user->ownsCompany($company)) {
+            return PortalApp::cases();
+        }
+
+        $apps = Employeeship::query()->whereBelongsTo($company)->whereBelongsTo($user)->first()?->apps ?? [];
+
+        return array_values(array_filter(PortalApp::cases(), static fn (PortalApp $app) => in_array($app->value, $apps, true)));
+    }
+
+    /**
+     * Cukup punya salah satu aplikasi yang disebut.
+     */
+    public static function allows(PortalApp ...$anyOf): bool
+    {
+        $user = auth()->user();
+        $company = Filament::getTenant() ?? $user?->currentCompany;
+
+        return $company instanceof Company && self::matches(self::appsFor($user, $company), $anyOf);
+    }
+
+    /**
+     * @param  array<PortalApp>  $owned
+     * @param  array<PortalApp>  $anyOf
+     */
+    public static function matches(array $owned, array $anyOf): bool
+    {
+        return array_filter($anyOf, static fn (PortalApp $app) => in_array($app, $owned, true)) !== [];
+    }
+
+    /**
+     * Aplikasi yang membuka sebuah halaman. Kosong berarti terbuka untuk semua anggota.
+     * Halaman yang tidak disebut masuk Dokumen, supaya halaman baru tidak terbuka tanpa sengaja.
+     *
+     * @return array<PortalApp>
+     */
+    public static function appsForRoute(?Route $route): array
+    {
+        $page = Str::before((string) $route?->getActionName(), '@');
+
+        return match (true) {
+            in_array($page, [Overview::class, Users::class, RedirectToHomeController::class], true) => [],
+            $page === AttendancePage::class => [PortalApp::Attendance],
+            str_starts_with($page, ProjectResource::class . '\\') => [PortalApp::Projects],
+            str_starts_with($page, CashEntryResource::class . '\\') => [PortalApp::Cash],
+            str_starts_with($page, ReminderResource::class . '\\') => [PortalApp::Documents, PortalApp::Projects],
+            default => [PortalApp::Documents],
+        };
+    }
+}

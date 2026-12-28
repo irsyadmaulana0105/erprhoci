@@ -6,6 +6,7 @@ use App\Actions\FilamentCompanies\AddCompanyEmployee;
 use App\Enums\Common\AddressType;
 use App\Enums\Setting\DateFormat;
 use App\Models\Company;
+use App\Models\Employeeship;
 use App\Models\User;
 use App\Services\CompanyDefaultService;
 use App\Services\CompanySettingsService;
@@ -17,7 +18,7 @@ use Illuminate\Support\Str;
 class TeamService
 {
     /**
-     * @param  array{name: string, email: string, password: string, role: string}  $data
+     * @param  array{name: string, email: string, password: string, role: string, apps: array<string>}  $data
      */
     public function addMember(User $owner, Company $company, array $data): User
     {
@@ -31,11 +32,23 @@ class TeamService
             ]);
 
             app(AddCompanyEmployee::class)->add($owner, $company, $user->email, $data['role']);
+            self::changeAccess($company, $user, $data['role'], $data['apps']);
 
             $user->unsetRelations()->switchCompany($company);
 
             return $user;
         });
+    }
+
+    /**
+     * @param  array<string>  $apps
+     */
+    public static function changeAccess(Company $company, User $user, string $role, array $apps): void
+    {
+        Employeeship::query()->whereBelongsTo($company)->whereBelongsTo($user)->sole()->update([
+            'role' => $role,
+            'apps' => array_values($apps),
+        ]);
     }
 
     public function changePassword(User $user, string $password): void

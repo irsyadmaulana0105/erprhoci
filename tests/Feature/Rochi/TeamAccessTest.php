@@ -13,7 +13,7 @@ use function Pest\Livewire\livewire;
 function addMember(string $role = 'editor'): User
 {
     livewire(Users::class)
-        ->callAction('createUser', ['name' => 'Rina Uji', 'email' => 'rina@example.com', 'password' => 'rahasia-123', 'password_confirmation' => 'rahasia-123', 'role' => $role])
+        ->callAction('createUser', ['name' => 'Rina Uji', 'email' => 'rina@example.com', 'password' => 'rahasia-123', 'password_confirmation' => 'rahasia-123', 'role' => $role, 'apps' => ['dokumen', 'proyek']])
         ->assertHasNoActionErrors();
 
     return User::where('email', 'rina@example.com')->sole();

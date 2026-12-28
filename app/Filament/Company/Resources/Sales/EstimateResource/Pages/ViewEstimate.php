@@ -2,6 +2,7 @@
 
 namespace App\Filament\Company\Resources\Sales\EstimateResource\Pages;
 
+use App\Enums\Rochi\PortalApp;
 use App\Filament\Company\Resources\Rochi\DeliveryNoteResource;
 use App\Filament\Company\Resources\Rochi\ProjectResource;
 use App\Filament\Company\Resources\Sales\ClientResource;
@@ -9,6 +10,7 @@ use App\Filament\Company\Resources\Sales\EstimateResource;
 use App\Filament\Infolists\Components\BannerEntry;
 use App\Models\Accounting\Estimate;
 use App\Models\Rochi\DeliveryNote;
+use App\Services\Rochi\AppAccess;
 use Filament\Actions;
 use Filament\Infolists\Components\Grid;
 use Filament\Infolists\Components\Section;
@@ -58,7 +60,7 @@ class ViewEstimate extends ViewRecord
                     Actions\Action::make('createProject')
                         ->label('Buat proyek')
                         ->icon('heroicon-m-calendar-days')
-                        ->visible(static fn (Estimate $record) => $record->wasAccepted())
+                        ->visible(static fn (Estimate $record) => $record->wasAccepted() && AppAccess::allows(PortalApp::Projects))
                         ->url(static fn (Estimate $record) => ProjectResource::getUrl('create', ['estimate' => $record->id])),
                 ])->dropdown(false),
                 Actions\DeleteAction::make(),

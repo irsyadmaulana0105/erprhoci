@@ -31,6 +31,7 @@
     </div>
 </li>
 
+@if (\App\Services\Rochi\AppAccess::allows(\App\Enums\Rochi\PortalApp::Documents))
 <x-panel-shift-dropdown.item
     :url="\App\Filament\Company\Clusters\Settings::getUrl()"
     label="All Settings"
@@ -42,6 +43,7 @@
     :label="$profileItem?->getLabel() ?? filament()->getTenantProfilePage()::getLabel()"
     icon="heroicon-m-briefcase"
 />
+@endif
 
 <x-panel-shift-dropdown.toggle
     label="Switch Company"

@@ -1,0 +1,275 @@
+<?php
+
+namespace App\Filament\Company\Resources\Rochi;
+
+use App\Enums\Rochi\CashType;
+use App\Enums\Rochi\PortalApp;
+use App\Enums\Rochi\PurchaseOrderStatus;
+use App\Filament\Company\Resources\Rochi\CashEntryResource\Pages;
+use App\Models\Rochi\CashEntry;
+use App\Models\Rochi\Project;
+use App\Models\Rochi\PurchaseOrder;
+use App\Services\Rochi\AppAccess;
+use App\Utilities\Currency\CurrencyAccessor;
+use App\Utilities\Currency\CurrencyConverter;
+use Closure;
+use Filament\Facades\Filament;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
+
+class CashEntryResource extends Resource
+{
+    protected static ?string $model = CashEntry::class;
+
+    protected static ?string $slug = 'opex-capex';
+
+    protected static ?string $modelLabel = 'transaksi';
+
+    protected static ?string $pluralModelLabel = 'Opex & capex';
+
+    protected static ?string $navigationIcon = 'heroicon-o-banknotes';
+
+    protected static ?string $navigationLabel = 'Opex & capex';
+
+    protected static ?string $recordTitleAttribute = 'description';
+
+    public static function form(Form $form): Form
+    {
+        return $form->columns(2)->schema([
+            Forms\Components\Radio::make('type')
+                ->label('Jenis')
+                ->options(CashType::class)
+                ->default(CashType::Operational->value)
+                ->columns(['default' => 1, 'sm' => 2])
+                ->live()
+                ->afterStateUpdated(static function (mixed $state, Forms\Get $get, Forms\Set $set) {
+                    if (self::type($state) === CashType::Salary && blank($get('description'))) {
+                        $set('description', 'Gaji ' . company_today()->locale('id')->translatedFormat('F Y'));
+                    }
+                })
+                ->required()
+                ->columnSpanFull(),
+            // Daftar PO hanya untuk yang boleh membuka Dokumen.
+            Forms\Components\Select::make('purchase_order_id')
+                ->label('Ambil dari PO')
+                ->visible(static fn (Forms\Get $get) => self::type($get('type'))->canComeFromOrder() && AppAccess::allows(PortalApp::Documents))
+                ->relationship('purchaseOrder', 'number', static fn (Builder $query) => $query
+                    ->with('vendor')
+                    ->where('currency_code', CurrencyAccessor::getDefaultCurrency())
+                    ->whereIn('status', [PurchaseOrderStatus::Sent, PurchaseOrderStatus::Received])
+                    ->latest('date'))
+                ->getOptionLabelFromRecordUsing(static fn (PurchaseOrder $record) => trim("{$record->number} {$record->vendor?->name}"))
+                ->searchable()
+                ->preload()
+                ->live()
+                ->afterStateUpdated(static fn (?string $state, Forms\Set $set, ?CashEntry $record) => self::fillFromOrder($state, $set, $record))
+                ->helperText('Opsional. Nama, penerima, proyek, dan sisa nilai PO yang belum dicatat akan terisi.')
+                ->columnSpanFull(),
+            Forms\Components\TextInput::make('description')->label('Untuk apa')->required()->maxLength(255)->columnSpanFull(),
+            Forms\Components\TextInput::make('amount')
+                ->label('Jumlah')
+                ->money()
+                ->required()
+                ->rule(static fn () => static function (string $attribute, mixed $value, Closure $fail) {
+                    if (CurrencyConverter::convertToCents(rtrim((string) $value, '.,') ?: '0', CurrencyAccessor::getFormCurrency()) <= 0) {
+                        $fail('Jumlah harus lebih dari 0.');
+                    }
+                }),
+            Forms\Components\DatePicker::make('date')->label('Tanggal')->default(static fn () => company_today()->toDateString())->required(),
+            Forms\Components\TextInput::make('category')
+                ->label('Kategori')
+                ->required()
+                ->maxLength(100)
+                ->datalist(static fn (Forms\Get $get) => self::categories(self::type($get('type'))))
+                ->helperText('Pilih dari saran atau ketik kategori baru.'),
+            Forms\Components\TextInput::make('paid_to')
+                ->label(static fn (Forms\Get $get) => self::type($get('type'))->personLabel())
+                ->required(static fn (Forms\Get $get) => self::type($get('type'))->isForEmployee())
+                ->datalist(static fn (Forms\Get $get) => self::people(self::type($get('type'))))
+                ->maxLength(255),
+            Forms\Components\Toggle::make('is_paid')
+                ->label('Sudah diganti')
+                ->helperText('Selama belum diganti, jumlahnya tidak dihitung sebagai uang keluar.')
+                ->default(false)
+                ->visible(static fn (Forms\Get $get) => self::type($get('type')) === CashType::Reimbursement)
+                ->columnSpanFull(),
+            Forms\Components\Select::make('project_id')
+                ->label('Untuk proyek')
+                ->relationship('project', 'name')
+                ->getOptionLabelFromRecordUsing(static fn (Project $record) => "{$record->number} {$record->name}")
+                ->searchable(['number', 'name'])
+                ->preload()
+                ->columnSpanFull(),
+            Forms\Components\FileUpload::make('receipt')
+                ->label('Foto atau PDF bukti')
+                ->disk('local')
+                ->directory('bukti')
+                ->visibility('private')
+                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+                ->maxSize(10240)
+                ->openable()
+                ->columnSpanFull(),
+            Forms\Components\Textarea::make('notes')->label('Catatan')->rows(2)->maxLength(2000)->columnSpanFull(),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        $money = static fn (int | float | string | null $state) => CurrencyConverter::formatCentsToMoney((int) $state, CurrencyAccessor::getDefaultCurrency());
+
+        return $table
+            ->description(static fn (HasTable $livewire) => self::totals($livewire->getFilteredTableQuery(), $money))
+            ->modifyQueryUsing(static fn (Builder $query) => $query->with('project'))
+            ->defaultSort('date', 'desc')
+            ->columns([
+                Tables\Columns\TextColumn::make('date')->label('Tanggal')->date('j M Y')->sortable(),
+                Tables\Columns\TextColumn::make('description')->label('Untuk apa')->description(static fn (CashEntry $record) => $record->paid_to)->searchable(['description', 'paid_to'])->wrap()->weight('medium'),
+                Tables\Columns\TextColumn::make('type')->label('Jenis')->description(static fn (CashEntry $record) => $record->is_paid ? null : 'Belum diganti'),
+                Tables\Columns\TextColumn::make('category')->label('Kategori')->searchable(),
+                Tables\Columns\TextColumn::make('project.name')->label('Proyek')->wrap(),
+                Tables\Columns\TextColumn::make('receipt')
+                    ->label('Bukti')
+                    ->formatStateUsing(static fn () => 'Lihat')
+                    ->color('primary')
+                    ->url(static fn (CashEntry $record) => $record->receipt ? Storage::disk('local')->temporaryUrl($record->receipt, now()->addMinutes(30)) : null, shouldOpenInNewTab: true),
+                Tables\Columns\TextColumn::make('amount')
+                    ->label('Jumlah')
+                    ->formatStateUsing(static fn (CashEntry $record) => $money($record->signedAmount()))
+                    ->color(static fn (CashEntry $record) => match (true) {
+                        ! $record->is_paid => 'gray',
+                        $record->type === CashType::Income => 'success',
+                        default => null,
+                    })
+                    ->alignEnd()
+                    ->sortable()
+                    ->summarize(Tables\Columns\Summarizers\Summarizer::make('net')
+                        ->label('Selisih')
+                        ->using(static fn (QueryBuilder $query) => (int) $query->where('is_paid', true)->sum(DB::raw("case when type = '" . CashType::Income->value . "' then amount else -amount end")))
+                        ->formatStateUsing($money)),
+            ])
+            ->groups([
+                Tables\Grouping\Group::make('type')->label('Jenis'),
+                Tables\Grouping\Group::make('category')->label('Kategori'),
+                // Filament tidak menerima kelompok bernilai kosong, jadi yang tanpa proyek memakai kunci 0.
+                Tables\Grouping\Group::make('project_id')
+                    ->label('Proyek')
+                    ->getKeyFromRecordUsing(static fn (CashEntry $record) => (string) ($record->project_id ?? 0))
+                    ->getTitleFromRecordUsing(static fn (CashEntry $record) => $record->project?->name ?? 'Tanpa proyek')
+                    ->scopeQueryByKeyUsing(static fn (Builder $query, string $key) => $query->where('project_id', $key === '0' ? null : $key))
+                    ->groupQueryUsing(static fn (QueryBuilder $query) => $query->groupByRaw('coalesce(project_id, 0)')),
+            ])
+            ->filters([
+                Tables\Filters\Filter::make('period')
+                    ->form([
+                        Forms\Components\DatePicker::make('from')->label('Dari')->default(static fn () => company_today()->startOfMonth()->toDateString()),
+                        Forms\Components\DatePicker::make('until')->label('Sampai')->default(static fn () => company_today()->endOfMonth()->toDateString()),
+                    ])
+                    ->query(static fn (Builder $query, array $data) => $query
+                        ->when($data['from'] ?? null, static fn (Builder $query, string $date) => $query->whereDate('date', '>=', $date))
+                        ->when($data['until'] ?? null, static fn (Builder $query, string $date) => $query->whereDate('date', '<=', $date)))
+                    ->indicateUsing(static fn (array $data) => array_filter([
+                        'from' => ($data['from'] ?? null) ? 'Dari ' . date('d/m/Y', strtotime($data['from'])) : null,
+                        'until' => ($data['until'] ?? null) ? 'Sampai ' . date('d/m/Y', strtotime($data['until'])) : null,
+                    ])),
+                Tables\Filters\SelectFilter::make('project_id')->label('Proyek')->relationship('project', 'name')->searchable()->preload(),
+            ])
+            ->actions([
+                Tables\Actions\Action::make('markAsPaid')
+                    ->label('Sudah diganti')
+                    ->icon('heroicon-m-check')
+                    ->visible(static fn (CashEntry $record) => ! $record->is_paid)
+                    ->requiresConfirmation()
+                    ->modalDescription(static fn (CashEntry $record) => "{$record->paid_to} sudah menerima {$money($record->amount)}? Tanggalnya diganti menjadi hari ini.")
+                    ->action(static fn (CashEntry $record) => $record->update(['is_paid' => true, 'date' => company_today()->toDateString()])),
+                Tables\Actions\EditAction::make()->iconButton(),
+                Tables\Actions\DeleteAction::make()->iconButton(),
+            ])
+            ->emptyStateHeading('Belum ada transaksi pada rentang ini')
+            ->emptyStateDescription('Tekan Catat transaksi, atau ubah tanggal di Filter.');
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ManageCashEntries::route('/'),
+        ];
+    }
+
+    private static function fillFromOrder(?string $id, Forms\Set $set, ?CashEntry $expense): void
+    {
+        $order = $id ? PurchaseOrder::with('vendor')->find($id) : null;
+
+        if (! $order) {
+            return;
+        }
+
+        // PO bisa dibayar bertahap, jadi yang ditawarkan hanya sisanya.
+        $recorded = (int) CashEntry::query()->where('purchase_order_id', $order->id)->when($expense, static fn (Builder $query) => $query->whereKeyNot($expense->id))->sum('amount');
+
+        $set('description', "Pembayaran PO {$order->number}");
+        $set('paid_to', $order->vendor?->name);
+        $set('project_id', $order->project_id);
+        $left = $order->total - $recorded;
+        $set('amount', $left > 0 ? CurrencyConverter::convertCentsToFormatSimple($left, CurrencyAccessor::getFormCurrency()) : null);
+
+        if ($left <= 0) {
+            Notification::make()->warning()->title("PO {$order->number} sudah tercatat penuh")->body('Isi jumlahnya hanya kalau memang ada pembayaran tambahan.')->send();
+        }
+    }
+
+    private static function type(mixed $state): CashType
+    {
+        return $state instanceof CashType ? $state : CashType::tryFrom((string) $state) ?? CashType::Operational;
+    }
+
+    private static function totals(Builder $query, Closure $money): HtmlString
+    {
+        $paid = $query->clone()->reorder()->where('is_paid', true)->toBase()->select('type', DB::raw('sum(amount) as total'))->groupBy('type')->pluck('total', 'type');
+        $income = (int) $paid->pull(CashType::Income->value);
+        $unpaid = (int) $query->clone()->where('is_paid', false)->sum('amount');
+
+        return new HtmlString(view('filament.company.rochi.cash-totals', [
+            'totals' => array_filter([
+                'Masuk' => $money($income),
+                'Keluar' => $money($paid->sum()),
+                'Selisih' => $money($income - $paid->sum()),
+                'Reimburse belum diganti' => $unpaid ? $money($unpaid) : null,
+            ]),
+        ])->render());
+    }
+
+    /**
+     * @return array<string>
+     */
+    private static function categories(CashType $type): array
+    {
+        return CashEntry::query()->where('type', $type)->distinct()->orderBy('category')->pluck('category')
+            ->concat($type->suggestedCategories())
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<string>
+     */
+    private static function people(CashType $type): array
+    {
+        return CashEntry::query()->where('type', $type)->whereNotNull('paid_to')->distinct()->pluck('paid_to')
+            ->concat($type->isForEmployee() ? Filament::getTenant()->allUsers()->pluck('name') : [])
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+    }
+}

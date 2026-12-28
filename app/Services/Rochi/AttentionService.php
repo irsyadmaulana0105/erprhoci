@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * Satu sumber untuk halaman Ringkasan dan notifikasi, supaya isinya selalu sama.
+ * Satu sumber untuk Menu portal dan notifikasi, supaya isinya selalu sama.
  */
 class AttentionService
 {

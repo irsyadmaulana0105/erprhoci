@@ -2,6 +2,7 @@
 
 namespace App\Services\Rochi;
 
+use App\Enums\Rochi\PortalApp;
 use Carbon\CarbonImmutable;
 
 readonly class AttentionItem
@@ -17,6 +18,18 @@ readonly class AttentionItem
         public string $url,
         public ?int $userId = null,
     ) {}
+
+    /**
+     * @return array<PortalApp>
+     */
+    public function apps(): array
+    {
+        return match ($this->type) {
+            'project_task' => [PortalApp::Projects],
+            'reminder' => [PortalApp::Documents, PortalApp::Projects],
+            default => [PortalApp::Documents],
+        };
+    }
 
     /**
      * Tanggal ikut menjadi kunci supaya jadwal yang diubah diingatkan lagi.

@@ -4,13 +4,15 @@ use App\Http\Controllers\DocumentPrintController;
 use App\Http\Controllers\Rochi\PrintController;
 use App\Http\Controllers\Rochi\PublicPortalController;
 use App\Http\Middleware\AllowSameOriginFrame;
+use App\Http\Middleware\EnsureAppAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicPortalController::class, 'home'])->name('portal.home');
 Route::get('katalog', [PublicPortalController::class, 'catalog'])->name('portal.catalog');
 Route::get('katalog/{offering}', [PublicPortalController::class, 'show'])->whereNumber('offering')->name('portal.offering');
 
-Route::middleware(['auth'])->group(function () {
+// Hanya untuk yang diberi aplikasi Dokumen.
+Route::middleware(['auth', EnsureAppAccess::class])->group(function () {
     Route::get('documents/{documentType}/{id}/print', [DocumentPrintController::class, 'show'])
         ->middleware(AllowSameOriginFrame::class)
         ->name('documents.print');

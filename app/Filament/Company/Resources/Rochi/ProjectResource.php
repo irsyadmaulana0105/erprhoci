@@ -27,6 +27,8 @@ class ProjectResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Proyek';
 
+    protected static ?string $navigationIcon = 'heroicon-o-calendar-days';
+
     protected static ?string $navigationLabel = 'Tracking proyek';
 
     protected static ?string $recordTitleAttribute = 'name';

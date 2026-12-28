@@ -3,6 +3,7 @@
 namespace App\Filament\Company\Resources\Rochi;
 
 use App\Enums\Rochi\DeliveryNoteStatus;
+use App\Enums\Rochi\PortalApp;
 use App\Filament\Company\Resources\Rochi\DeliveryNoteResource\Pages;
 use App\Filament\Forms\Components\CreateClientSelect;
 use App\Filament\Forms\Components\CreateOfferingSelect;
@@ -11,6 +12,7 @@ use App\Models\Common\Client;
 use App\Models\Common\Offering;
 use App\Models\Rochi\DeliveryNote;
 use App\Models\Rochi\Project;
+use App\Services\Rochi\AppAccess;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Infolists;
@@ -127,7 +129,7 @@ class DeliveryNoteResource extends Resource
                     Infolists\Components\TextEntry::make('project.name')
                         ->label('Untuk proyek')
                         ->placeholder('Tidak terkait proyek')
-                        ->url(static fn (DeliveryNote $record) => $record->project_id ? ProjectResource::getUrl('view', ['record' => $record->project_id]) : null),
+                        ->url(static fn (DeliveryNote $record) => $record->project_id && AppAccess::allows(PortalApp::Projects) ? ProjectResource::getUrl('view', ['record' => $record->project_id]) : null),
                 ]),
             Infolists\Components\Section::make('Surat')
                 ->schema([

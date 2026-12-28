@@ -2,6 +2,7 @@
 
 namespace App\Filament\Company\Resources\Rochi;
 
+use App\Enums\Rochi\PortalApp;
 use App\Enums\Rochi\PurchaseOrderStatus;
 use App\Filament\Company\Resources\Rochi\PurchaseOrderResource\Pages;
 use App\Filament\Forms\Components\CreateOfferingSelect;
@@ -11,6 +12,7 @@ use App\Filament\Forms\Components\LetterSignatory;
 use App\Models\Common\Offering;
 use App\Models\Rochi\Project;
 use App\Models\Rochi\PurchaseOrder;
+use App\Services\Rochi\AppAccess;
 use App\Utilities\Currency\CurrencyConverter;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -175,7 +177,7 @@ class PurchaseOrderResource extends Resource
                     Infolists\Components\TextEntry::make('project.name')
                         ->label('Untuk proyek')
                         ->placeholder('Tidak terkait proyek')
-                        ->url(static fn (PurchaseOrder $record) => $record->project_id ? ProjectResource::getUrl('view', ['record' => $record->project_id]) : null),
+                        ->url(static fn (PurchaseOrder $record) => $record->project_id && AppAccess::allows(PortalApp::Projects) ? ProjectResource::getUrl('view', ['record' => $record->project_id]) : null),
                     Infolists\Components\TextEntry::make('delivery_address')->label('Alamat pengiriman')->placeholder('Belum diisi')->columnSpan(['sm' => 2]),
                 ]),
             Infolists\Components\Section::make('Surat')

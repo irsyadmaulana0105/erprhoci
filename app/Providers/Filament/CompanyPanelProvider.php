@@ -17,11 +17,13 @@ use App\Actions\FilamentCompanies\UpdateCompanyName;
 use App\Actions\FilamentCompanies\UpdateConnectedAccount;
 use App\Actions\FilamentCompanies\UpdateUserPassword;
 use App\Actions\FilamentCompanies\UpdateUserProfileInformation;
+use App\Enums\Rochi\PortalApp;
 use App\Filament\Company\Clusters\Settings;
 use App\Filament\Company\Pages\Accounting\AccountChart;
 use App\Filament\Company\Pages\CreateCompany;
 use App\Filament\Company\Pages\ManageCompany;
 use App\Filament\Company\Pages\Reports;
+use App\Filament\Company\Pages\Rochi\AttendancePage;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Users;
 use App\Filament\Company\Pages\Service\ConnectedAccount;
@@ -31,6 +33,7 @@ use App\Filament\Company\Resources\Banking\AccountResource;
 use App\Filament\Company\Resources\Common\OfferingResource;
 use App\Filament\Company\Resources\Purchases\BillResource;
 use App\Filament\Company\Resources\Purchases\VendorResource;
+use App\Filament\Company\Resources\Rochi\CashEntryResource;
 use App\Filament\Company\Resources\Rochi\DeliveryNoteResource;
 use App\Filament\Company\Resources\Rochi\ProjectResource;
 use App\Filament\Company\Resources\Rochi\PurchaseOrderResource;
@@ -43,10 +46,12 @@ use App\Filament\Components\PanelShiftDropdown;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\User\Clusters\Account;
 use App\Http\Middleware\ConfigureCurrentCompany;
+use App\Http\Middleware\EnsureAppAccess;
 use App\Livewire\UpdatePassword;
 use App\Livewire\UpdateProfileInformation;
 use App\Models\Company;
 use App\Services\CompanySettingsService;
+use App\Services\Rochi\AppAccess;
 use App\Support\FilamentComponentConfigurator;
 use App\Support\PortalTheme;
 use Exception;
@@ -114,39 +119,7 @@ class CompanyPanelProvider extends PanelProvider
             ->colors([
                 ...PortalTheme::colors(),
             ])
-            ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $builder
-                ->items([
-                    ...Overview::getNavigationItems(),
-                    ...OfferingResource::getNavigationItems(),
-                ])
-                ->groups([
-                    NavigationGroup::make('Penjualan')
-                        ->icon('heroicon-o-document-text')
-                        ->items([
-                            ...EstimateResource::getNavigationItems(),
-                            ...DeliveryNoteResource::getNavigationItems(),
-                            ...ClientResource::getNavigationItems(),
-                        ]),
-                    NavigationGroup::make('Pembelian')
-                        ->icon('heroicon-o-shopping-cart')
-                        ->items([
-                            ...PurchaseOrderResource::getNavigationItems(),
-                            ...VendorResource::getNavigationItems(),
-                        ]),
-                    NavigationGroup::make('Proyek')
-                        ->icon('heroicon-o-calendar-days')
-                        ->items([
-                            ...ProjectResource::getNavigationItems(),
-                            ...ReminderResource::getNavigationItems(),
-                        ]),
-                    ...(config('portal.show_accounting_menu') ? $this->accountingNavigation() : []),
-                    NavigationGroup::make('Pengaturan')
-                        ->icon('heroicon-o-cog-6-tooth')
-                        ->items([
-                            ...Settings::getNavigationItems(),
-                            ...(Users::canAccess() ? Users::getNavigationItems() : []),
-                        ]),
-                ]))
+            ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $this->portalNavigation($builder))
             ->globalSearch(false)
             ->sidebarCollapsibleOnDesktop()
             ->databaseNotifications(isLazy: false)
@@ -182,10 +155,61 @@ class CompanyPanelProvider extends PanelProvider
             ])
             ->tenantMiddleware([
                 ConfigureCurrentCompany::class,
+                EnsureAppAccess::class,
             ], isPersistent: true)
             ->authMiddleware([
                 Authenticate::class,
             ]);
+    }
+
+    /**
+     * Tiap aplikasi punya menunya sendiri. Di luar aplikasi hanya tampil menu portal.
+     */
+    protected function portalNavigation(NavigationBuilder $builder): NavigationBuilder
+    {
+        $apps = AppAccess::appsForRoute(request()->route());
+
+        return $builder
+            ->items([
+                ...Overview::getNavigationItems(),
+                ...match ($apps) {
+                    [PortalApp::Documents] => OfferingResource::getNavigationItems(),
+                    [PortalApp::Projects] => [...ProjectResource::getNavigationItems(), ...ReminderResource::getNavigationItems()],
+                    [PortalApp::Attendance] => AttendancePage::getNavigationItems(),
+                    [PortalApp::Cash] => CashEntryResource::getNavigationItems(),
+                    default => [
+                        ...(AppAccess::allows(PortalApp::Documents, PortalApp::Projects) ? ReminderResource::getNavigationItems() : []),
+                        ...(Users::canAccess() ? Users::getNavigationItems() : []),
+                    ],
+                },
+            ])
+            ->groups($apps === [PortalApp::Documents] ? $this->documentNavigation() : []);
+    }
+
+    /**
+     * @return array<NavigationGroup>
+     */
+    protected function documentNavigation(): array
+    {
+        return [
+            NavigationGroup::make('Penjualan')
+                ->icon('heroicon-o-document-text')
+                ->items([
+                    ...EstimateResource::getNavigationItems(),
+                    ...DeliveryNoteResource::getNavigationItems(),
+                    ...ClientResource::getNavigationItems(),
+                ]),
+            NavigationGroup::make('Pembelian')
+                ->icon('heroicon-o-shopping-cart')
+                ->items([
+                    ...PurchaseOrderResource::getNavigationItems(),
+                    ...VendorResource::getNavigationItems(),
+                ]),
+            ...(config('portal.show_accounting_menu') ? $this->accountingNavigation() : []),
+            NavigationGroup::make('Pengaturan')
+                ->icon('heroicon-o-cog-6-tooth')
+                ->items(Settings::getNavigationItems()),
+        ];
     }
 
     /**

@@ -2,9 +2,12 @@
 
 namespace App\Filament\Company\Resources\Rochi;
 
+use App\Enums\Rochi\PortalApp;
 use App\Filament\Company\Resources\Rochi\ReminderResource\Pages;
 use App\Models\Rochi\Reminder;
+use App\Models\User;
 use App\Services\CompanySettingsService;
+use App\Services\Rochi\AppAccess;
 use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -22,13 +25,18 @@ class ReminderResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pengingat';
 
+    protected static ?string $navigationIcon = 'heroicon-o-bell-alert';
+
     protected static ?string $navigationLabel = 'Pengingat';
 
     protected static ?string $recordTitleAttribute = 'title';
 
     public static function form(Form $form): Form
     {
-        $members = Filament::getTenant()->allUsers()->pluck('name', 'id');
+        $company = Filament::getTenant();
+        $members = $company->allUsers()
+            ->filter(static fn (User $user) => AppAccess::matches(AppAccess::appsFor($user, $company), [PortalApp::Documents, PortalApp::Projects]))
+            ->pluck('name', 'id');
 
         return $form->columns(2)->schema([
             Forms\Components\TextInput::make('title')->label('Yang perlu diingat')->required()->maxLength(255)->columnSpanFull(),

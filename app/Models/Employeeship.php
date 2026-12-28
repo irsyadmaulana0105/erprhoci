@@ -23,6 +23,7 @@ class Employeeship extends FilamentCompaniesEmployeeship
         'user_id',
         'contact_id',
         'role',
+        'apps',
         'employment_type',
         'hire_date',
         'start_date',
@@ -43,6 +44,10 @@ class Employeeship extends FilamentCompaniesEmployeeship
         'emergency_contact_name',
         'emergency_contact_phone_number',
         'emergency_contact_email',
+    ];
+
+    protected $casts = [
+        'apps' => 'array',
     ];
 
     public function company(): BelongsTo

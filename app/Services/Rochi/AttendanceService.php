@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Services\Rochi;
+
+use App\Models\Rochi\Attendance;
+use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
+
+/**
+ * Jam selalu diambil dari server, bukan dari HP, supaya tidak bisa dimundurkan.
+ */
+class AttendanceService
+{
+    // Shift malam absen pulang di hari berikutnya, jadi absen yang masih terbuka tetap berlaku selama ini.
+    private const OPEN_HOURS = 18;
+
+    public function current(User $user): ?Attendance
+    {
+        $records = Attendance::query()->whereBelongsTo($user);
+
+        return (clone $records)->whereNull('out_at')->where('in_at', '>=', now()->subHours(self::OPEN_HOURS))->latest('in_at')->first()
+            ?? $records->whereDate('date', company_today()->toDateString())->first();
+    }
+
+    public function clockIn(User $user, float $latitude, float $longitude, int $accuracy): bool
+    {
+        if ($this->current($user)) {
+            return false;
+        }
+
+        try {
+            Attendance::create([
+                'user_id' => $user->id,
+                'date' => company_today()->toDateString(),
+                'in_at' => now(),
+                'in_latitude' => $latitude,
+                'in_longitude' => $longitude,
+                'in_accuracy' => $accuracy,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function clockOut(User $user, float $latitude, float $longitude, int $accuracy): bool
+    {
+        $attendance = $this->current($user);
+
+        return $attendance !== null && Attendance::query()->whereKey($attendance->id)->whereNull('out_at')->update([
+            'out_at' => now(),
+            'out_latitude' => $latitude,
+            'out_longitude' => $longitude,
+            'out_accuracy' => $accuracy,
+        ]) === 1;
+    }
+}

@@ -10,6 +10,7 @@ use App\Models\Common\Client;
 use App\Models\Common\Contact;
 use App\Models\Common\Offering;
 use App\Models\Core\Department;
+use App\Models\Rochi\CashEntry;
 use App\Models\Rochi\DeliveryNote;
 use App\Models\Rochi\Project;
 use App\Models\Rochi\PurchaseOrder;
@@ -225,6 +226,11 @@ class Company extends FilamentCompaniesCompany implements HasAvatar
     public function deliveryNotes(): HasMany
     {
         return $this->hasMany(DeliveryNote::class, 'company_id');
+    }
+
+    public function cashEntries(): HasMany
+    {
+        return $this->hasMany(CashEntry::class, 'company_id');
     }
 
     public function reminders(): HasMany

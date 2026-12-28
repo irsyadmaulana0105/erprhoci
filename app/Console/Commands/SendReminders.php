@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\CompanySettingsService;
+use App\Services\Rochi\AppAccess;
 use App\Services\Rochi\AttentionItem;
 use App\Services\Rochi\AttentionService;
 use Filament\Notifications\Actions\Action;
@@ -68,6 +69,7 @@ class SendReminders extends Command
 
             $company->allUsers()
                 ->when($item->userId, static fn ($users) => $users->where('id', $item->userId))
+                ->filter(static fn (User $user) => AppAccess::matches(AppAccess::appsFor($user, $company), $item->apps()))
                 ->each(static fn (User $user) => $user->notifications()->create([
                     'id' => (string) str()->uuid(),
                     'type' => \Filament\Notifications\DatabaseNotification::class,

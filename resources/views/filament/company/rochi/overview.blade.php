@@ -1,18 +1,57 @@
 @php
+    use App\Enums\Rochi\PortalApp;
+    use App\Filament\Company\Pages\Rochi\AttendancePage;
     use App\Filament\Company\Resources\Rochi\DeliveryNoteResource;
+    use App\Filament\Company\Resources\Rochi\CashEntryResource;
     use App\Filament\Company\Resources\Rochi\ProjectResource;
     use App\Filament\Company\Resources\Rochi\PurchaseOrderResource;
     use App\Filament\Company\Resources\Sales\EstimateResource;
 @endphp
 
 <x-filament-panels::page>
-    <nav aria-label="Buat dokumen baru" class="flex flex-wrap gap-3">
-        <x-filament::button tag="a" :href="EstimateResource::getUrl('create')">Buat penawaran</x-filament::button>
-        <x-filament::button tag="a" color="gray" :href="PurchaseOrderResource::getUrl('create')">Buat PO</x-filament::button>
-        <x-filament::button tag="a" color="gray" :href="DeliveryNoteResource::getUrl('create')">Buat surat jalan</x-filament::button>
-        <x-filament::button tag="a" color="gray" :href="ProjectResource::getUrl('create')">Buat proyek</x-filament::button>
+    @if ($apps === [])
+        <p class="max-w-prose text-gray-700 dark:text-gray-300">Akun Anda belum diberi akses ke aplikasi apa pun. Minta pemilik portal membukanya di menu Pengguna.</p>
+    @endif
+
+    <nav aria-label="Aplikasi" class="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+        @foreach ($apps as $app)
+            <div class="flex flex-col rounded-md border border-gray-300 bg-white p-5 dark:border-gray-700 dark:bg-gray-900">
+                <h2 class="text-lg font-semibold text-gray-950 dark:text-white">{{ $app->getLabel() }}</h2>
+                <p class="mt-1 text-sm text-gray-700 dark:text-gray-300">
+                    @if ($app === PortalApp::Attendance)
+                        @if (! $attendance)
+                            Belum absen masuk hari ini.
+                        @elseif (! $attendance->out_at)
+                            Masuk pukul {{ $attendance->in_at->timezone($timezone)->format('H:i') }}, belum absen pulang.
+                        @else
+                            Absen hari ini sudah lengkap.
+                        @endif
+                    @elseif ($app === PortalApp::Projects)
+                        {{ $projects->isEmpty() ? 'Belum ada proyek berjalan.' : $projects->count() . ' proyek berjalan.' }}
+                    @else
+                        {{ $app->getDescription() }}.
+                    @endif
+                </p>
+                <div class="mt-auto pt-4">
+                    @if ($app === PortalApp::Documents)
+                        <div class="mb-3 flex flex-wrap gap-x-5">
+                        @foreach (['Penawaran baru' => EstimateResource::getUrl('create'), 'PO baru' => PurchaseOrderResource::getUrl('create'), 'Surat jalan baru' => DeliveryNoteResource::getUrl('create')] as $label => $url)
+                            <a href="{{ $url }}" class="inline-flex min-h-11 items-center text-sm font-medium text-primary-600 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600 dark:text-primary-400">{{ $label }}</a>
+                        @endforeach
+                        </div>
+                    @endif
+                    <x-filament::button tag="a" size="lg" :href="match ($app) {
+                        PortalApp::Documents => EstimateResource::getUrl(),
+                        PortalApp::Projects => ProjectResource::getUrl(),
+                        PortalApp::Attendance => AttendancePage::getUrl(),
+                        PortalApp::Cash => CashEntryResource::getUrl(),
+                    }">Buka {{ $app->getLabel() }}</x-filament::button>
+                </div>
+            </div>
+        @endforeach
     </nav>
 
+    @if ($showsAttention)
     <div class="grid grid-cols-1 gap-8 xl:grid-cols-3">
         <section class="xl:col-span-2" aria-labelledby="attention-heading">
             <h2 id="attention-heading" class="text-lg font-semibold text-gray-950 dark:text-white">Perlu ditindaklanjuti</h2>
@@ -45,6 +84,7 @@
             @endforeach
         </section>
 
+        @if (in_array(PortalApp::Projects, $apps, true))
         <section aria-labelledby="projects-heading">
             <h2 id="projects-heading" class="text-lg font-semibold text-gray-950 dark:text-white">Proyek berjalan</h2>
 
@@ -65,5 +105,7 @@
                 <p class="mt-3 text-sm text-gray-700 dark:text-gray-300">Belum ada proyek berstatus Berjalan.</p>
             @endforelse
         </section>
+        @endif
     </div>
+    @endif
 </x-filament-panels::page>

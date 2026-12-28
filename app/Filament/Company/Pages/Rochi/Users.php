@@ -2,11 +2,14 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
+use App\Enums\Rochi\PortalApp;
 use App\Models\Company;
 use App\Models\User;
+use App\Services\Rochi\AppAccess;
 use App\Services\Rochi\TeamService;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -15,6 +18,7 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class Users extends Page implements HasTable
@@ -46,7 +50,7 @@ class Users extends Page implements HasTable
                     TextInput::make('name')->label('Nama')->required()->maxLength(255),
                     TextInput::make('email')->label('Email untuk login')->email()->required()->maxLength(255)->unique(User::class, 'email'),
                     ...self::passwordFields(),
-                    self::roleField(),
+                    ...self::accessFields(),
                 ])
                 ->action(function (array $data, TeamService $team) {
                     $team->addMember(auth()->user(), Filament::getTenant(), $data);
@@ -72,6 +76,11 @@ class Users extends Page implements HasTable
                     ->state(static fn (User $record) => $record->ownsCompany($company)
                         ? 'Pemilik'
                         : self::roles()[$company->users()->whereKey($record->id)->first()?->employeeship->role] ?? 'Belum diatur'),
+                Tables\Columns\TextColumn::make('apps')
+                    ->label('Aplikasi')
+                    ->state(static fn (User $record) => implode(', ', array_map(static fn (PortalApp $app) => $app->getLabel(), AppAccess::appsFor($record, $company))))
+                    ->placeholder('Belum ada')
+                    ->wrap(),
             ])
             ->actions([
                 Tables\Actions\Action::make('changePassword')
@@ -84,12 +93,21 @@ class Users extends Page implements HasTable
 
                         Notification::make()->success()->title("Kata sandi {$record->name} diganti")->send();
                     }),
-                Tables\Actions\Action::make('changeRole')
-                    ->label('Ubah peran')
+                Tables\Actions\Action::make('changeAccess')
+                    ->label('Ubah akses')
+                    ->modalHeading(static fn (User $record) => "Akses {$record->name}")
                     ->hidden(static fn (User $record) => $record->ownsCompany($company))
                     ->modalSubmitActionLabel('Simpan')
-                    ->form([self::roleField()])
-                    ->action(static fn (User $record, array $data) => $company->users()->updateExistingPivot($record->id, ['role' => $data['role']])),
+                    ->fillForm(static fn (User $record) => [
+                        'role' => $company->users()->whereKey($record->id)->first()?->employeeship->role,
+                        'apps' => array_column(AppAccess::appsFor($record, $company), 'value'),
+                    ])
+                    ->form(self::accessFields())
+                    ->action(static function (User $record, array $data, TeamService $team) use ($company) {
+                        $team->changeAccess($company, $record, $data['role'], $data['apps']);
+
+                        Notification::make()->success()->title("Akses {$record->name} diubah")->send();
+                    }),
                 Tables\Actions\Action::make('remove')
                     ->label('Cabut akses')
                     ->color('danger')
@@ -105,14 +123,27 @@ class Users extends Page implements HasTable
         return ['admin' => 'Administrator', 'editor' => 'Editor'];
     }
 
+    private static function accessFields(): array
+    {
+        return [
+            CheckboxList::make('apps')
+                ->label('Aplikasi yang boleh dibuka')
+                ->options(PortalApp::class)
+                ->descriptions(array_combine(array_column(PortalApp::cases(), 'value'), array_map(static fn (PortalApp $app) => $app->getDescription(), PortalApp::cases())))
+                ->nestedRecursiveRules([Rule::enum(PortalApp::class)])
+                ->required(),
+            self::roleField(),
+        ];
+    }
+
     private static function roleField(): Radio
     {
         return Radio::make('role')
             ->label('Peran')
             ->options(self::roles())
             ->descriptions([
-                'admin' => 'Bisa membuat, mengubah, dan menghapus.',
-                'editor' => 'Bisa membuat dan mengubah. Tidak bisa menghapus PO, surat jalan, proyek, dan pengingat.',
+                'admin' => 'Bisa membuat, mengubah, dan menghapus. Di Absensi melihat rekap semua orang.',
+                'editor' => 'Bisa membuat dan mengubah. Tidak bisa menghapus PO, surat jalan, proyek, transaksi keuangan, dan pengingat. Di Absensi hanya melihat absennya sendiri.',
             ])
             ->default('editor')
             ->required();
