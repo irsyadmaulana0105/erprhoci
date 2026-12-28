@@ -2,7 +2,10 @@
 
 use App\Models\Company;
 use App\Models\Setting\Currency;
+use App\Models\User;
 use App\Services\CompanySettingsService;
+use App\Services\Rochi\TeamService;
+use Filament\Facades\Filament;
 
 uses(Tests\TestCase::class)
     ->in('Feature', 'Unit');
@@ -38,4 +41,11 @@ function useRupiah(Company $company): void
     Currency::query()->where('company_id', $company->id)->update(['enabled' => false]);
     Currency::factory()->forCurrency('IDR')->createQuietly(['company_id' => $company->id, 'enabled' => true]);
     CompanySettingsService::invalidateSettings($company->id);
+}
+
+function memberWith(array $apps, string $role = 'editor', string $email = 'anggota@example.com', string $type = 'karyawan'): User
+{
+    return app(TeamService::class)->addMember(User::query()->oldest('id')->first(), Filament::getTenant()->fresh(), [
+        'name' => 'Anggota', 'email' => $email, 'password' => 'rahasia-123', 'role' => $role, 'apps' => $apps, 'member_type' => $type,
+    ]);
 }

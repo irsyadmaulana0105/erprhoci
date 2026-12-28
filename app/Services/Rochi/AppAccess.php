@@ -4,9 +4,12 @@ namespace App\Services\Rochi;
 
 use App\Enums\Rochi\PortalApp;
 use App\Filament\Company\Pages\Rochi\AttendanceRecap;
+use App\Filament\Company\Pages\Rochi\CompanyProfilePage;
 use App\Filament\Company\Pages\Rochi\EmployeePage;
+use App\Filament\Company\Pages\Rochi\NewPassword;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Users;
+use App\Filament\Company\Pages\Rochi\WorkPlaces;
 use App\Filament\Company\Resources\Common\OfferingResource;
 use App\Filament\Company\Resources\Rochi\CashEntryResource;
 use App\Filament\Company\Resources\Rochi\ProjectResource;
@@ -67,10 +70,10 @@ class AppAccess
         $page = Str::before((string) $route?->getActionName(), '@');
 
         return match (true) {
-            in_array($page, [Overview::class, Users::class, RedirectToHomeController::class, RedirectToTenantController::class], true),
+            in_array($page, [Overview::class, NewPassword::class, Users::class, CompanyProfilePage::class, RedirectToHomeController::class, RedirectToTenantController::class], true),
             // Dibatasi untuk superadmin di halamannya sendiri.
             str_starts_with($page, OfferingResource::class . '\\') => [],
-            is_subclass_of($page, EmployeePage::class) || is_subclass_of($page, AttendanceRecap::class) => [PortalApp::Attendance],
+            is_subclass_of($page, EmployeePage::class) || is_subclass_of($page, AttendanceRecap::class) || $page === WorkPlaces::class => [PortalApp::Attendance],
             str_starts_with($page, ProjectResource::class . '\\') => [PortalApp::Projects],
             str_starts_with($page, CashEntryResource::class . '\\') => [PortalApp::Cash],
             str_starts_with($page, ReminderResource::class . '\\') => [PortalApp::Documents, PortalApp::Projects],

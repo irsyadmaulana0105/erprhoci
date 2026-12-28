@@ -119,7 +119,7 @@ class CashEntryResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('date')->label('Tanggal')->date('j M Y')->sortable(),
                 Tables\Columns\TextColumn::make('description')->label('Untuk apa')->description(static fn (CashEntry $record) => $record->paid_to)->searchable(['description', 'paid_to'])->wrap()->weight('medium'),
-                Tables\Columns\TextColumn::make('type')->label('Jenis')->description(static fn (CashEntry $record) => $record->is_paid ? null : ($record->rejected_reason ? "Ditolak: {$record->rejected_reason}" : 'Belum diganti'))->wrap(),
+                Tables\Columns\TextColumn::make('type')->label('Jenis')->description(static fn (CashEntry $record) => $record->is_paid ? null : ($record->rejected_reason ? "Ditolak: {$record->rejected_reason}" : $record->paymentStatus()))->wrap(),
                 Tables\Columns\TextColumn::make('category')->label('Kategori')->searchable(),
                 Tables\Columns\TextColumn::make('project.name')->label('Proyek')->wrap(),
                 self::receiptColumn(),
@@ -165,13 +165,35 @@ class CashEntryResource extends Resource
                 Tables\Filters\SelectFilter::make('project_id')->label('Proyek')->relationship('project', 'name')->searchable()->preload(),
             ])
             ->actions([
+                Tables\Actions\Action::make('approve')
+                    ->label('Setujui')
+                    ->visible(static fn (CashEntry $record) => $record->needsApproval())
+                    ->modalHeading(static fn (CashEntry $record) => "Setujui reimburse {$record->paid_to}")
+                    ->modalDescription(static fn (CashEntry $record) => "{$record->description}. Diajukan {$money($record->amount)}.")
+                    ->modalSubmitActionLabel('Setujui')
+                    ->fillForm(static fn (CashEntry $record) => ['amount' => $record->amount])
+                    ->form([
+                        self::amountField()
+                            ->label('Jumlah yang disetujui')
+                            ->helperText('Boleh lebih kecil dari yang diajukan.')
+                            ->rule(static fn (CashEntry $record) => static function (string $attribute, mixed $value, Closure $fail) use ($record) {
+                                if (CurrencyConverter::convertToCents(rtrim((string) $value, '.,') ?: '0', CurrencyAccessor::getFormCurrency()) > $record->amount) {
+                                    $fail('Tidak boleh lebih besar dari yang diajukan.');
+                                }
+                            }),
+                    ])
+                    ->action(static fn (CashEntry $record, array $data, ReimbursementService $service) => $service->approve(auth()->user(), $record, $data['amount'])),
                 Tables\Actions\Action::make('markAsPaid')
-                    ->label('Sudah diganti')
+                    ->label('Sudah dibayar')
                     ->icon('heroicon-m-check')
-                    ->visible(static fn (CashEntry $record) => $record->isAwaitingPayment())
-                    ->requiresConfirmation()
-                    ->modalDescription(static fn (CashEntry $record) => "{$record->paid_to} sudah menerima {$money($record->amount)}? Tanggalnya diganti menjadi hari ini.")
-                    ->action(static fn (CashEntry $record, ReimbursementService $service) => $service->pay($record)),
+                    ->visible(static fn (CashEntry $record) => $record->isAwaitingPayment() && ! $record->needsApproval())
+                    ->modalHeading(static fn (CashEntry $record) => "Bayar {$record->paid_to}")
+                    ->modalDescription(static fn (CashEntry $record) => "{$money($record->amount)}" . ($record->bank_account ? " ke {$record->bank_account}" : '') . '. Tanggalnya diganti menjadi hari ini.')
+                    ->modalSubmitActionLabel('Catat sudah dibayar')
+                    ->form([
+                        self::receiptField('transfer_proof')->label('Bukti transfer')->helperText('Opsional. Terlihat oleh yang mengajukan.'),
+                    ])
+                    ->action(static fn (CashEntry $record, array $data, ReimbursementService $service) => $service->pay($record, $data['transfer_proof'] ?? null)),
                 Tables\Actions\Action::make('reject')
                     ->label('Tolak')
                     ->color('danger')
@@ -182,6 +204,7 @@ class CashEntryResource extends Resource
                         Forms\Components\TextInput::make('reason')->label('Alasan')->helperText('Terlihat oleh yang mengajukan.')->required()->maxLength(300),
                     ])
                     ->action(static fn (CashEntry $record, array $data, ReimbursementService $service) => $service->reject($record, $data['reason'])),
+                self::kwitansiAction(),
                 Tables\Actions\EditAction::make()->iconButton(),
                 Tables\Actions\DeleteAction::make()->iconButton(),
             ])
@@ -202,9 +225,9 @@ class CashEntryResource extends Resource
             });
     }
 
-    public static function receiptField(): Forms\Components\FileUpload
+    public static function receiptField(string $name = 'receipt'): Forms\Components\FileUpload
     {
-        return Forms\Components\FileUpload::make('receipt')
+        return Forms\Components\FileUpload::make($name)
             ->label('Foto atau PDF bukti')
             ->disk('local')
             ->directory('bukti')
@@ -214,13 +237,21 @@ class CashEntryResource extends Resource
             ->openable();
     }
 
-    public static function receiptColumn(): Tables\Columns\TextColumn
+    public static function kwitansiAction(): Tables\Actions\Action
     {
-        return Tables\Columns\TextColumn::make('receipt')
-            ->label('Bukti')
+        return Tables\Actions\Action::make('kwitansi')
+            ->label('Kwitansi')
+            ->visible(static fn (CashEntry $record) => $record->is_paid && $record->type === CashType::Reimbursement)
+            ->url(static fn (CashEntry $record) => route('rochi.print.receipt', $record->id), shouldOpenInNewTab: true);
+    }
+
+    public static function receiptColumn(string $name = 'receipt', string $label = 'Bukti'): Tables\Columns\TextColumn
+    {
+        return Tables\Columns\TextColumn::make($name)
+            ->label($label)
             ->formatStateUsing(static fn () => 'Lihat')
             ->color('primary')
-            ->url(static fn (CashEntry $record) => $record->receipt ? Storage::disk('local')->temporaryUrl($record->receipt, now()->addMinutes(30)) : null, shouldOpenInNewTab: true);
+            ->url(static fn (CashEntry $record) => $record->{$name} ? Storage::disk('local')->temporaryUrl($record->{$name}, now()->addMinutes(30)) : null, shouldOpenInNewTab: true);
     }
 
     public static function getPages(): array

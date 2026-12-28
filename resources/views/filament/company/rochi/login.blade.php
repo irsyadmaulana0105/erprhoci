@@ -23,7 +23,7 @@
     <main class="login-main">
         <div class="login-card">
             <h1>{{ $this->getHeading() }}</h1>
-            <p>Pakai email dan kata sandi dari superadmin.</p>
+            <p>Akun dibuatkan oleh superadmin.</p>
 
             <x-filament-panels::form wire:submit="authenticate">
                 {{ $this->form }}
@@ -31,7 +31,7 @@
                 <x-filament-panels::form.actions :actions="$this->getCachedFormActions()" :full-width="$this->hasFullWidthFormActions()" />
             </x-filament-panels::form>
 
-            <p class="login-help">Lupa kata sandi? Minta superadmin menggantinya di menu Data karyawan.</p>
+            <div class="login-help">{{ $this->forgotPasswordAction }}</div>
         </div>
 
         <x-filament-actions::modals />

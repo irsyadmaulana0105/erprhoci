@@ -4,14 +4,18 @@ namespace App\Filament\Company\Pages\Rochi;
 
 use App\Enums\Rochi\MemberType;
 use App\Models\Rochi\Attendance;
+use App\Models\Rochi\EmployeeSetting;
+use App\Models\Rochi\WorkPlace;
 use App\Services\CompanySettingsService;
 use App\Services\Rochi\AttendanceService;
 use App\Services\Rochi\AttendanceTable;
 use App\Services\Rochi\TaskService;
+use App\Services\Rochi\WorkPlaceService;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class AttendancePage extends EmployeePage
 {
@@ -25,7 +29,7 @@ class AttendancePage extends EmployeePage
 
     protected static string $view = 'filament.company.rochi.attendance';
 
-    public function clock(AttendanceService $service, string $side, mixed $latitude, mixed $longitude, mixed $accuracy): void
+    public function clock(AttendanceService $service, WorkPlaceService $places, string $side, mixed $latitude, mixed $longitude, mixed $accuracy): void
     {
         $place = Validator::make(compact('side', 'latitude', 'longitude', 'accuracy'), [
             'side' => ['required', 'in:in,out'],
@@ -35,11 +39,20 @@ class AttendancePage extends EmployeePage
         ])->validate();
 
         $arguments = [auth()->user(), (float) $place['latitude'], (float) $place['longitude'], (int) round($place['accuracy'])];
+
+        try {
+            $arguments[] = $places->verify(...array_slice($arguments, 1));
+        } catch (ValidationException $exception) {
+            Notification::make()->danger()->title('Absen belum tercatat')->body($exception->getMessage())->persistent()->send();
+
+            return;
+        }
+
         $saved = $side === 'in' ? $service->clockIn(...$arguments) : $service->clockOut(...$arguments);
         $word = $side === 'in' ? 'masuk' : 'pulang';
 
         $saved
-            ? Notification::make()->success()->title("Absen {$word} tercatat pukul " . company_now()->format('H:i'))->send()
+            ? Notification::make()->success()->title("Absen {$word} tercatat pukul " . company_now()->format('H:i'))->body($side === 'in' ? $service->day(auth()->user())['late'] : null)->send()
             : Notification::make()->warning()->title("Absen {$word} hari ini sudah tercatat sebelumnya")->send();
     }
 
@@ -103,6 +116,7 @@ class AttendancePage extends EmployeePage
     {
         $attendance = app(AttendanceService::class)->current(auth()->user());
         $timezone = CompanySettingsService::getDefaultTimezone();
+        $type = $attendance?->member_type ?? AttendanceService::typeOf(auth()->user());
 
         return [
             'next' => match (true) {
@@ -113,9 +127,11 @@ class AttendancePage extends EmployeePage
             'inAt' => $attendance?->in_at->timezone($timezone)->format('H:i'),
             'outAt' => $attendance?->out_at?->timezone($timezone)->format('H:i'),
             'now' => company_now(),
+            'hours' => array_filter([EmployeeSetting::current()->inTimeFor($type), EmployeeSetting::current()->outTimeFor($type)]),
+            'places' => WorkPlace::query()->orderBy('name')->pluck('name'),
             'day' => app(AttendanceService::class)->day(auth()->user()),
             'week' => $this->week($timezone),
-            'type' => $attendance?->member_type ?? AttendanceService::typeOf(auth()->user()),
+            'type' => $type,
             'journal' => filled($attendance?->activity) ? [
                 'Uraian aktivitas' => $attendance->activity,
                 'Pembelajaran yang diperoleh' => $attendance->learning,

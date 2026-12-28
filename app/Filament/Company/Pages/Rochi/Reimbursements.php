@@ -3,6 +3,7 @@
 namespace App\Filament\Company\Pages\Rochi;
 
 use App\Enums\Rochi\CashType;
+use App\Enums\Rochi\EmployeeFeature;
 use App\Filament\Company\Resources\Rochi\CashEntryResource;
 use App\Models\Rochi\CashEntry;
 use App\Services\Rochi\ReimbursementService;
@@ -28,6 +29,11 @@ class Reimbursements extends EmployeePage implements HasTable
 
     protected static string $view = 'filament.company.rochi.reimbursements';
 
+    public static function feature(): EmployeeFeature
+    {
+        return EmployeeFeature::Reimbursement;
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -41,6 +47,7 @@ class Reimbursements extends EmployeePage implements HasTable
                     DatePicker::make('date')->label('Tanggal pengeluaran')->default(static fn () => company_today()->toDateString())->maxDate(static fn () => company_today()->toDateString())->required(),
                     TextInput::make('category')->label('Kategori')->required()->maxLength(100)->datalist(CashType::Reimbursement->suggestedCategories())->helperText('Pilih dari saran atau ketik kategori lain.'),
                     CashEntryResource::receiptField()->helperText('Kalau tidak ada bukti, jelaskan di catatan.'),
+                    TextInput::make('bank_account')->label('Rekening tujuan')->placeholder('Bank, nomor rekening, nama pemilik')->default(static fn () => CashEntry::query()->where('requested_by', auth()->id())->whereNotNull('bank_account')->latest('id')->value('bank_account'))->helperText('Diisi otomatis dari pengajuan terakhir. Kosongkan kalau dibayar tunai.')->maxLength(200),
                     Textarea::make('notes')->label('Catatan')->rows(2)->maxLength(2000),
                 ])
                 ->action(static function (array $data, ReimbursementService $service) {
@@ -59,19 +66,21 @@ class Reimbursements extends EmployeePage implements HasTable
             ->columns([
                 Tables\Columns\TextColumn::make('date')->label('Tanggal')->date('j M Y'),
                 Tables\Columns\TextColumn::make('description')->label('Untuk apa')->description(static fn (CashEntry $record) => $record->category)->wrap()->weight('medium'),
-                Tables\Columns\TextColumn::make('amount')->label('Jumlah')->formatStateUsing(static fn (int $state) => Overview::money($state)),
+                Tables\Columns\TextColumn::make('amount')->label('Jumlah')->formatStateUsing(static fn (int $state) => Overview::money($state))->description(static fn (CashEntry $record) => $record->requested_amount > $record->amount ? 'Diajukan ' . Overview::money($record->requested_amount) : null),
                 Tables\Columns\TextColumn::make('state')
                     ->label('Status')
                     ->state(static fn (CashEntry $record) => $record->paymentStatus())
                     ->description(static fn (CashEntry $record) => $record->rejected_reason)
                     ->wrap(),
                 CashEntryResource::receiptColumn(),
+                CashEntryResource::receiptColumn('transfer_proof', 'Bukti bayar'),
             ])
             ->actions([
+                CashEntryResource::kwitansiAction(),
                 Tables\Actions\Action::make('cancel')
                     ->label('Batalkan')
                     ->color('danger')
-                    ->visible(static fn (CashEntry $record) => $record->isAwaitingPayment())
+                    ->visible(static fn (CashEntry $record) => $record->needsApproval())
                     ->requiresConfirmation()
                     ->modalHeading('Batalkan pengajuan ini?')
                     ->modalDescription(static fn (CashEntry $record) => "{$record->description} akan dihapus dari daftar.")

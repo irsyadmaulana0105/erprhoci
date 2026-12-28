@@ -38,7 +38,7 @@ class OfferingResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-square-3-stack-3d';
 
     /**
-     * Hanya mengisi halaman publik. Barang dan jasa di dokumen diketik langsung.
+     * Hanya dipakai invoice dan tagihan di menu Keuangan. Barang dan jasa di dokumen diketik langsung.
      */
     public static function canAccess(): bool
     {

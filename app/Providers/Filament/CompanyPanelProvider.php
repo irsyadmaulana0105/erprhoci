@@ -25,16 +25,26 @@ use App\Filament\Company\Pages\ManageCompany;
 use App\Filament\Company\Pages\Reports;
 use App\Filament\Company\Pages\Rochi\AttendanceHistory;
 use App\Filament\Company\Pages\Rochi\AttendancePage;
+use App\Filament\Company\Pages\Rochi\AttendanceRecap;
+use App\Filament\Company\Pages\Rochi\CompanyProfilePage;
 use App\Filament\Company\Pages\Rochi\EmployeeAttendance;
 use App\Filament\Company\Pages\Rochi\EmployeeHome;
+use App\Filament\Company\Pages\Rochi\EmployeePage;
 use App\Filament\Company\Pages\Rochi\EmployeeProfile;
+use App\Filament\Company\Pages\Rochi\EmployeeSettings;
+use App\Filament\Company\Pages\Rochi\Holidays;
 use App\Filament\Company\Pages\Rochi\IdentityCard;
 use App\Filament\Company\Pages\Rochi\InternAttendance;
+use App\Filament\Company\Pages\Rochi\LeaveApprovals;
+use App\Filament\Company\Pages\Rochi\LeaveRequests;
+use App\Filament\Company\Pages\Rochi\MonthlyRecap;
 use App\Filament\Company\Pages\Rochi\MyTasks;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Reimbursements;
 use App\Filament\Company\Pages\Rochi\TeamTasks;
 use App\Filament\Company\Pages\Rochi\Users;
+use App\Filament\Company\Pages\Rochi\WorkCertificates;
+use App\Filament\Company\Pages\Rochi\WorkPlaces;
 use App\Filament\Company\Pages\Service\ConnectedAccount;
 use App\Filament\Company\Pages\Service\LiveCurrency;
 use App\Filament\Company\Resources\Accounting\TransactionResource;
@@ -56,6 +66,7 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\User\Clusters\Account;
 use App\Http\Middleware\ConfigureCurrentCompany;
 use App\Http\Middleware\EnsureAppAccess;
+use App\Http\Middleware\EnsureOwnPassword;
 use App\Livewire\UpdatePassword;
 use App\Livewire\UpdateProfileInformation;
 use App\Models\Company;
@@ -75,6 +86,7 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Infolist;
 use Filament\Navigation\NavigationBuilder;
 use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
 use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -168,6 +180,7 @@ class CompanyPanelProvider extends PanelProvider
             ])
             ->tenantMiddleware([
                 ConfigureCurrentCompany::class,
+                EnsureOwnPassword::class,
                 EnsureAppAccess::class,
             ], isPersistent: true)
             ->authMiddleware([
@@ -187,30 +200,44 @@ class CompanyPanelProvider extends PanelProvider
                 [PortalApp::Documents] => [],
                 [PortalApp::Projects] => [...ProjectResource::getNavigationItems(), ...ReminderResource::getNavigationItems()],
                 [PortalApp::Attendance] => [
-                    ...EmployeeHome::getNavigationItems(),
-                    ...AttendancePage::getNavigationItems(),
-                    ...MyTasks::getNavigationItems(),
-                    ...(TeamTasks::canAccess() ? TeamTasks::getNavigationItems() : []),
-                    ...AttendanceHistory::getNavigationItems(),
-                    ...Reimbursements::getNavigationItems(),
-                    ...IdentityCard::getNavigationItems(),
-                    ...EmployeeProfile::getNavigationItems(),
+                    ...self::menuOf(
+                        EmployeeHome::class,
+                        AttendancePage::class,
+                        MyTasks::class,
+                        AttendanceHistory::class,
+                        LeaveRequests::class,
+                        Reimbursements::class,
+                        IdentityCard::class,
+                        WorkCertificates::class,
+                        EmployeeProfile::class,
+                    ),
                 ],
                 [PortalApp::Cash] => CashEntryResource::getNavigationItems(),
                 default => [
                     ...Overview::getNavigationItems(),
                     ...(AppAccess::allows(PortalApp::Documents, PortalApp::Projects) ? ReminderResource::getNavigationItems() : []),
-                    ...(Users::canAccess() ? [...Users::getNavigationItems(), ...OfferingResource::getNavigationItems()] : []),
+                    ...(Users::canAccess() ? [...Users::getNavigationItems(), ...CompanyProfilePage::getNavigationItems()] : []),
                 ],
             })
             ->groups(match (true) {
                 $apps === [PortalApp::Documents] => $this->documentNavigation(),
                 $apps === [PortalApp::Attendance] && EmployeeAttendance::canAccess() => [
-                    NavigationGroup::make('Rekap absen')
-                        ->items([...EmployeeAttendance::getNavigationItems(), ...InternAttendance::getNavigationItems()]),
+                    NavigationGroup::make('Kelola tim')->items(self::menuOf(TeamTasks::class, LeaveApprovals::class, EmployeeAttendance::class, InternAttendance::class, MonthlyRecap::class)),
+                    ...(WorkPlaces::canAccess() ? [NavigationGroup::make('Aturan absen')->items(self::menuOf(WorkPlaces::class, Holidays::class, EmployeeSettings::class))] : []),
                 ],
                 default => [],
             });
+    }
+
+    /**
+     * Halaman yang tidak boleh dibuka atau fiturnya dimatikan tidak ikut tampil.
+     *
+     * @param  class-string<EmployeePage>|class-string<WorkPlaces>|class-string<AttendanceRecap>  ...$pages
+     * @return array<NavigationItem>
+     */
+    private static function menuOf(string ...$pages): array
+    {
+        return array_merge(...array_map(static fn (string $page) => $page::canAccess() ? $page::getNavigationItems() : [], $pages));
     }
 
     /**
@@ -252,6 +279,7 @@ class CompanyPanelProvider extends PanelProvider
                     ...InvoiceResource::getNavigationItems(),
                     ...RecurringInvoiceResource::getNavigationItems(),
                     ...BillResource::getNavigationItems(),
+                    ...OfferingResource::getNavigationItems(),
                     ...AccountChart::getNavigationItems(),
                     ...TransactionResource::getNavigationItems(),
                     ...AccountResource::getNavigationItems(),

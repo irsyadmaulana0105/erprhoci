@@ -20,7 +20,8 @@ class ReimbursementService
     public function submit(User $user, array $data): CashEntry
     {
         $entry = CashEntry::create([
-            ...Arr::only($data, ['description', 'amount', 'date', 'category', 'receipt', 'notes']),
+            ...Arr::only($data, ['description', 'amount', 'date', 'category', 'receipt', 'notes', 'bank_account']),
+            'requested_amount' => $data['amount'],
             'type' => CashType::Reimbursement,
             'paid_to' => $user->name,
             'requested_by' => $user->id,
@@ -38,7 +39,7 @@ class ReimbursementService
 
     public function cancel(User $user, CashEntry $entry): void
     {
-        abort_unless($entry->requested_by === $user->id && $entry->fresh()?->isAwaitingPayment(), 403);
+        abort_unless($entry->requested_by === $user->id && $entry->fresh()?->needsApproval(), 403);
 
         $entry->delete();
 
@@ -47,9 +48,19 @@ class ReimbursementService
         }
     }
 
-    public function pay(CashEntry $entry): void
+    public function approve(User $user, CashEntry $entry, int $amount): void
     {
-        $entry->update(['is_paid' => true, 'date' => company_today()->toDateString()]);
+        abort_unless($entry->fresh()?->needsApproval() && $amount > 0 && $amount <= $entry->amount, 422);
+
+        $entry->update(['amount' => $amount, 'approved_at' => now(), 'approved_by' => $user->id]);
+        $this->tellRequester($entry, 'Reimburse disetujui', "{$entry->description}, " . Overview::money($amount) . '. Menunggu dibayar.');
+    }
+
+    public function pay(CashEntry $entry, ?string $proof = null): void
+    {
+        abort_if($entry->needsApproval(), 422);
+
+        $entry->update(['is_paid' => true, 'transfer_proof' => $proof, 'date' => company_today()->toDateString()]);
         $this->tellRequester($entry, 'Reimburse sudah diganti', "{$entry->description}, " . Overview::money($entry->amount));
     }
 

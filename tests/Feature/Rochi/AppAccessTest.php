@@ -16,7 +16,6 @@ use App\Models\User;
 use App\Services\CompanySettingsService;
 use App\Services\Rochi\AppAccess;
 use App\Services\Rochi\TeamService;
-use Filament\Facades\Filament;
 use Illuminate\Support\Carbon;
 
 use function Pest\Livewire\livewire;
@@ -29,13 +28,6 @@ beforeEach(function () {
 
 afterEach(fn () => Carbon::setTestNow());
 
-function memberWith(array $apps, string $role = 'editor', string $email = 'anggota@example.com', string $type = 'karyawan'): User
-{
-    return app(TeamService::class)->addMember(User::query()->oldest('id')->first(), Filament::getTenant()->fresh(), [
-        'name' => 'Anggota', 'email' => $email, 'password' => 'rahasia-123', 'role' => $role, 'apps' => $apps, 'member_type' => $type,
-    ]);
-}
-
 it('opens only the pages of the apps a member was given', function (array $apps, array $open, array $closed) {
     $this->actingAs(memberWith($apps));
 
@@ -43,7 +35,7 @@ it('opens only the pages of the apps a member was given', function (array $apps,
         $this->get("{$this->base}/{$path}")->assertOk();
     }
 
-    foreach (['pengguna', ...$closed] as $path) {
+    foreach (['pengguna', 'company-profile', ...$closed] as $path) {
         $this->get("{$this->base}/{$path}")->assertForbidden();
     }
 })->with([
@@ -74,9 +66,14 @@ it('sends addresses from before the split to the new ones', function () {
     }
 });
 
-it('keeps the website catalog out of the document menu', function () {
-    $this->get("{$this->base}/dokumen/penawaran")->assertOk()->assertDontSee('katalog-website');
-    $this->get("{$this->base}/portal")->assertOk()->assertSee('katalog-website');
+it('offers the company profile editor to the superadmin, and no catalog', function () {
+    $this->get("{$this->base}/portal")->assertOk()->assertSee('/company-profile')->assertDontSee('katalog-website');
+    $this->get("{$this->base}/company-profile")->assertOk();
+});
+
+it('hides the company profile editor from members', function () {
+    $this->actingAs(memberWith(['dokumen']));
+    $this->get("{$this->base}/portal")->assertOk()->assertDontSee("{$this->base}/company-profile");
 });
 
 it('shows live figures of each app on the portal', function () {

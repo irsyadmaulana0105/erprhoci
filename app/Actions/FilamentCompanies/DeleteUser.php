@@ -3,8 +3,10 @@
 namespace App\Actions\FilamentCompanies;
 
 use App\Models\Company;
+use App\Models\Rochi\Attendance;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Wallo\FilamentCompanies\Contracts\DeletesCompanies;
 use Wallo\FilamentCompanies\Contracts\DeletesUsers;
 
@@ -28,6 +30,11 @@ class DeleteUser implements DeletesUsers
      */
     public function delete(User $user): void
     {
+        // Rekap absen harus tetap utuh. Cabut akses di Data karyawan sudah cukup untuk menutup akunnya.
+        if (Attendance::withoutGlobalScopes()->whereBelongsTo($user)->exists()) {
+            throw ValidationException::withMessages(['password' => 'Akun ini punya catatan absen, jadi tidak bisa dihapus. Minta superadmin mencabut aksesnya di Data karyawan.'])->errorBag('deleteUser');
+        }
+
         DB::transaction(function () use ($user) {
             $this->deleteCompanies($user);
             $user->deleteProfilePhoto();

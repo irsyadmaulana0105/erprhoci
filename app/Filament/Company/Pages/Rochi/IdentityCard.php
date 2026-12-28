@@ -2,6 +2,7 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
+use App\Enums\Rochi\EmployeeFeature;
 use App\Models\Employeeship;
 use App\Services\Rochi\AttendanceService;
 use Filament\Facades\Filament;
@@ -15,6 +16,11 @@ class IdentityCard extends EmployeePage
     protected static ?string $navigationIcon = 'heroicon-o-identification';
 
     protected static string $view = 'filament.company.rochi.identity-card';
+
+    public static function feature(): EmployeeFeature
+    {
+        return EmployeeFeature::IdentityCard;
+    }
 
     protected function getViewData(): array
     {

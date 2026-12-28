@@ -13,9 +13,9 @@ class Attendance extends Model
     use CompanyOwned;
 
     protected $fillable = [
-        'company_id', 'user_id', 'member_type', 'date', 'activity', 'learning', 'obstacle', 'correction',
-        'in_at', 'in_latitude', 'in_longitude', 'in_accuracy',
-        'out_at', 'out_latitude', 'out_longitude', 'out_accuracy',
+        'company_id', 'user_id', 'member_type', 'date', 'activity', 'learning', 'obstacle', 'correction', 'late_minutes',
+        'in_at', 'in_latitude', 'in_longitude', 'in_accuracy', 'in_place',
+        'out_at', 'out_latitude', 'out_longitude', 'out_accuracy', 'out_place',
     ];
 
     protected $attributes = [
@@ -27,6 +27,7 @@ class Attendance extends Model
         'date' => 'date',
         'in_at' => 'datetime',
         'out_at' => 'datetime',
+        'late_minutes' => 'integer',
     ];
 
     public function user(): BelongsTo
@@ -43,6 +44,15 @@ class Attendance extends Model
         $minutes = (int) $this->in_at->diffInMinutes($this->out_at);
 
         return intdiv($minutes, 60) . ' jam ' . ($minutes % 60) . ' menit';
+    }
+
+    public function lateText(): ?string
+    {
+        if (! $this->late_minutes) {
+            return null;
+        }
+
+        return 'Terlambat ' . ($this->late_minutes < 60 ? '' : intdiv($this->late_minutes, 60) . ' jam ') . ($this->late_minutes % 60) . ' menit';
     }
 
     public function mapUrl(string $side): ?string

@@ -32,6 +32,7 @@ class Employeeship extends FilamentCompaniesEmployeeship
         'department_id',
         'job_title',
         'employee_number',
+        'nik',
         'photo',
         'date_of_birth',
         'gender',
@@ -49,7 +50,10 @@ class Employeeship extends FilamentCompaniesEmployeeship
         'emergency_contact_email',
     ];
 
+    protected $hidden = ['nik'];
+
     protected $casts = [
+        'nik' => 'encrypted',
         'apps' => 'array',
         'member_type' => MemberType::class,
     ];

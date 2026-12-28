@@ -563,7 +563,7 @@ class Letter
         return number_format($amount, fmod($amount, 1) ? $precision : 0, ',', '.');
     }
 
-    private static function city(?string $city): string
+    public static function city(?string $city): string
     {
         return trim((string) preg_replace('/^(?:kab\.|kabupaten|kota(?:\s+adm(?:\.|inistrasi))?)\s+/i', '', (string) $city));
     }

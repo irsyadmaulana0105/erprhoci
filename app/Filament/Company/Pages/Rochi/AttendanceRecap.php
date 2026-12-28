@@ -2,10 +2,12 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
+use App\Enums\Rochi\LeaveStatus;
 use App\Enums\Rochi\MemberType;
 use App\Enums\Rochi\PortalApp;
 use App\Models\Employeeship;
 use App\Models\Rochi\Attendance;
+use App\Models\Rochi\LeaveRequest;
 use App\Services\Rochi\AppAccess;
 use App\Services\Rochi\AttendanceTable;
 use Filament\Facades\Filament;
@@ -63,10 +65,14 @@ abstract class AttendanceRecap extends Page implements HasTable
 
         $present = Attendance::query()->whereDate('date', company_today()->toDateString())->pluck('user_id');
 
+        $today = company_today()->toDateString();
+        $away = LeaveRequest::query()->where('status', LeaveStatus::Approved)->touching($today, $today)->pluck('user_id');
+
         return [
+            'away' => $members->except($present->all())->only($away->all())->sort()->values(),
             'label' => static::memberType()->getLabel(),
             'total' => $members->count(),
-            'missing' => $members->except($present->all())->sort()->values(),
+            'missing' => $members->except([...$present->all(), ...$away->all()])->sort()->values(),
         ];
     }
 }

@@ -35,13 +35,17 @@
             <div class="clock-now">
                 <h2 id="clock-heading">{{ $now->locale('id')->translatedFormat('l, j F Y') }}</h2>
                 <p class="clock-time" wire:ignore x-text="clock">{{ $now->format('H:i') }}</p>
-                <p>{{ $type->getLabel() }}</p>
+                <p>{{ $type->getLabel() }}@if ($hours), jam kerja {{ implode(' sampai ', $hours) }}@endif</p>
             </div>
 
             <dl class="clock-pair">
                 <div @class(['is-set' => $inAt])><dt>Masuk</dt><dd>{{ $inAt ?? 'Belum' }}</dd></div>
                 <div @class(['is-set' => $outAt])><dt>Pulang</dt><dd>{{ $outAt ?? 'Belum' }}</dd></div>
             </dl>
+
+            @if ($day['late'])
+                <p class="clock-late">{{ $day['late'] }}</p>
+            @endif
 
             <div>@include('filament.company.rochi.day-line')</div>
 
@@ -63,7 +67,7 @@
                             <button type="button" class="clock-cancel" x-on:click="asking = false" x-bind:disabled="busy">Belum, kembali</button>
                         </div>
                     @endif
-                    <p class="clock-note">Lokasi Anda dicatat hanya saat tombol ditekan.</p>
+                    <p class="clock-note">@if ($places->isNotEmpty())Absen hanya bisa di {{ $places->join(', ', ' atau ') }}. @endif Lokasi Anda dicatat hanya saat tombol ditekan.</p>
                 </div>
                 <div x-show="! secure" x-cloak class="clock-actions">
                     <p>Lokasi hanya bisa dibaca di alamat https.</p>

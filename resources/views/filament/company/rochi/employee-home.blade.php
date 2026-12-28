@@ -2,6 +2,7 @@
     use App\Enums\Rochi\MemberType;
     use App\Filament\Company\Pages\Rochi\AttendanceHistory;
     use App\Filament\Company\Pages\Rochi\IdentityCard;
+    use App\Filament\Company\Pages\Rochi\LeaveRequests;
     use App\Filament\Company\Pages\Rochi\MyTasks;
     use App\Filament\Company\Pages\Rochi\Reimbursements;
 @endphp
@@ -19,15 +20,17 @@
         @include('filament.company.rochi.shift-card')
 
         <div class="portal-tiles">
-            <a class="portal-tile" href="{{ MyTasks::getUrl() }}">
-                <span class="portal-icon"><x-filament::icon icon="heroicon-o-clipboard-document-check" class="h-6 w-6" /></span>
-                <span class="portal-tile-text">
-                    <span class="portal-tile-name">Tugas saya</span>
-                    <strong>{{ $taskCount }}</strong>
-                    <span class="portal-small">{{ $lateTaskCount ? "belum selesai, {$lateTaskCount} terlambat" : 'belum selesai' }}</span>
-                </span>
-                <span class="portal-open">Buka tugas</span>
-            </a>
+            @if (MyTasks::canAccess())
+                <a class="portal-tile" href="{{ MyTasks::getUrl() }}">
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-o-clipboard-document-check" class="h-6 w-6" /></span>
+                    <span class="portal-tile-text">
+                        <span class="portal-tile-name">Tugas saya</span>
+                        <strong>{{ $taskCount }}</strong>
+                        <span class="portal-small">{{ $lateTaskCount ? "belum selesai, {$lateTaskCount} terlambat" : 'belum selesai' }}</span>
+                    </span>
+                    <span class="portal-open">Buka tugas</span>
+                </a>
+            @endif
             <a class="portal-tile" href="{{ AttendanceHistory::getUrl() }}">
                 <span class="portal-icon"><x-filament::icon icon="heroicon-o-calendar-days" class="h-6 w-6" /></span>
                 <span class="portal-tile-text">
@@ -37,23 +40,38 @@
                 </span>
                 <span class="portal-open">Buka riwayat</span>
             </a>
-            <a class="portal-tile" href="{{ Reimbursements::getUrl() }}">
-                <span class="portal-icon"><x-filament::icon icon="heroicon-o-receipt-percent" class="h-6 w-6" /></span>
-                <span class="portal-tile-text">
-                    <span class="portal-tile-name">Reimburse</span>
-                    <strong>{{ $waitingCount }}</strong>
-                    <span class="portal-small">{{ $waitingCount ? "menunggu diganti, {$waitingTotal}" : 'menunggu diganti' }}</span>
-                </span>
-                <span class="portal-open">Buka reimburse</span>
-            </a>
-            <a class="portal-tile" href="{{ IdentityCard::getUrl() }}">
-                <span class="portal-icon"><x-filament::icon icon="heroicon-o-identification" class="h-6 w-6" /></span>
-                <span class="portal-tile-text">
-                    <span class="portal-tile-name">Kartu identitas</span>
-                    <span class="portal-small">Lihat atau cetak</span>
-                </span>
-                <span class="portal-open">Buka kartu</span>
-            </a>
+            @if (LeaveRequests::canAccess())
+                <a class="portal-tile" href="{{ LeaveRequests::getUrl() }}">
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-o-calendar" class="h-6 w-6" /></span>
+                    <span class="portal-tile-text">
+                        <span class="portal-tile-name">Sakit, izin, dan cuti</span>
+                        <strong>{{ $pendingLeaves }}</strong>
+                        <span class="portal-small">menunggu persetujuan</span>
+                    </span>
+                    <span class="portal-open">Buka pengajuan</span>
+                </a>
+            @endif
+            @if (Reimbursements::canAccess())
+                <a class="portal-tile" href="{{ Reimbursements::getUrl() }}">
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-o-receipt-percent" class="h-6 w-6" /></span>
+                    <span class="portal-tile-text">
+                        <span class="portal-tile-name">Reimburse</span>
+                        <strong>{{ $waitingCount }}</strong>
+                        <span class="portal-small">{{ $waitingCount ? "menunggu dibayar, {$waitingTotal}" : 'menunggu dibayar' }}</span>
+                    </span>
+                    <span class="portal-open">Buka reimburse</span>
+                </a>
+            @endif
+            @if (IdentityCard::canAccess())
+                <a class="portal-tile" href="{{ IdentityCard::getUrl() }}">
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-o-identification" class="h-6 w-6" /></span>
+                    <span class="portal-tile-text">
+                        <span class="portal-tile-name">Kartu identitas</span>
+                        <span class="portal-small">Lihat, unduh, atau cetak</span>
+                    </span>
+                    <span class="portal-open">Buka kartu</span>
+                </a>
+            @endif
         </div>
     </div>
 </x-filament-panels::page>

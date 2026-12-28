@@ -2,9 +2,12 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
+use App\Enums\Rochi\LeaveStatus;
 use App\Models\Rochi\Attendance;
 use App\Models\Rochi\CashEntry;
+use App\Models\Rochi\LeaveRequest;
 use App\Models\Rochi\ProjectTask;
+use App\Services\Rochi\AttendanceCalendar;
 use App\Services\Rochi\AttendanceService;
 
 class EmployeeHome extends EmployeePage
@@ -42,7 +45,8 @@ class EmployeeHome extends EmployeePage
             'type' => AttendanceService::typeOf($user),
             'day' => app(AttendanceService::class)->day($user),
             'daysPresent' => $month->count(),
-            'hours' => intdiv($minutes, 60) . ' jam ' . $minutes % 60 . ' menit',
+            'hours' => AttendanceCalendar::hours($minutes),
+            'pendingLeaves' => LeaveRequest::query()->whereBelongsTo($user)->where('status', LeaveStatus::Pending)->count(),
             'waitingCount' => (clone $waiting)->count(),
             'waitingTotal' => Overview::money((int) $waiting->sum('amount')),
         ];

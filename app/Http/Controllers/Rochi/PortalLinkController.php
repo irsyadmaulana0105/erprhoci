@@ -41,7 +41,7 @@ class PortalLinkController extends Controller
             return redirect('company');
         }
 
-        if ($app === 'absensi') {
+        if (in_array($app, ['absen', 'absensi'], true)) {
             return redirect(AttendancePage::getUrl(panel: 'company', tenant: $company));
         }
 

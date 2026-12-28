@@ -4,8 +4,11 @@ namespace App\Filament\Company\Pages\Rochi;
 
 use App\Enums\Rochi\MemberType;
 use App\Models\Rochi\Attendance;
+use App\Models\Rochi\EmployeeSetting;
+use App\Services\Rochi\AttendanceCalendar;
 use App\Services\Rochi\AttendanceService;
 use App\Services\Rochi\AttendanceTable;
+use Filament\Facades\Filament;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
@@ -76,19 +79,26 @@ class AttendanceHistory extends EmployeePage implements HasTable
     {
         $first = $this->firstDay();
         $timezone = company_now()->timezone;
-        $records = $this->records()->get()->keyBy(static fn (Attendance $record) => $record->date->day);
+        $calendar = app(AttendanceCalendar::class);
+        $user = auth()->user();
+        $statuses = $calendar->month(Filament::getTenant(), collect([$user]), $first)[$user->id];
 
         return [
+            'user' => $user,
+            'totals' => $calendar->summary($statuses),
+            'hasSchedule' => EmployeeSetting::current()->hasSchedule(),
             'monthName' => $first->locale('id')->translatedFormat('F Y'),
             'hasNext' => $this->month < company_today()->format('Y-m'),
             // Minggu dimulai hari Senin.
             'blanks' => $first->dayOfWeekIso - 1,
-            'days' => collect(range(1, $first->daysInMonth))->map(function (int $number) use ($first, $records, $timezone) {
-                $record = $records->get($number);
+            'days' => collect(range(1, $first->daysInMonth))->map(function (int $number) use ($first, $statuses, $timezone) {
                 $date = $first->copy()->setDay($number)->toDateString();
+                ['record' => $record, 'status' => $status, 'note' => $note] = $statuses[$date];
 
                 return [
                     'number' => $number,
+                    'status' => $status,
+                    'note' => $note,
                     'name' => Carbon::parse($date)->locale('id')->translatedFormat('l, j F'),
                     'in' => $record?->in_at->timezone($timezone)->format('H:i'),
                     'out' => $record?->out_at?->timezone($timezone)->format('H:i'),

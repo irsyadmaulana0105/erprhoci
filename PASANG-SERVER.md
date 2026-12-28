@@ -82,7 +82,7 @@ Di Windows Server, Laragon sudah berisi PHP, MySQL, dan Apache. Internet diperlu
    php artisan rochi:content
    ```
 
-   Di Windows, `storage:link` perlu terminal yang dibuka sebagai administrator. `rochi:install` menanyakan nama perusahaan, nama admin, email, dan kata sandi. `rochi:content` mengisi profil dan katalog dari PDF RHOCI 2026, tanpa menimpa isian yang sudah ada.
+   Di Windows, `storage:link` perlu terminal yang dibuka sebagai administrator. `rochi:install` menanyakan nama perusahaan, nama admin, email, dan kata sandi. `rochi:content` mengisi company profile dari PDF RHOCI 2026, tanpa menimpa isian yang sudah ada.
 
    Simpan salinan `.env` di tempat aman. `APP_KEY` di dalamnya tidak boleh diganti setelah portal dipakai.
 
@@ -112,7 +112,7 @@ PDF yang teksnya bisa disorot langsung terbaca. Scan dan foto perlu Tesseract:
 
 Dokumen dibaca di server ini dan berkasnya langsung dihapus.
 
-Kode di nomor surat (`001/PO/RHOCI/XII/2026`) diatur lewat `PORTAL_LETTER_CODE`. PPN yang ditambahkan ke setiap penawaran diatur lewat `PORTAL_QUOTATION_TAX_RATE` (11 persen). Nama penanda tangan dan kop ada di **Pengaturan perusahaan > Profil perusahaan**.
+Kode di nomor surat (`001/PO/RHOCI/XII/2026`) diatur lewat `PORTAL_LETTER_CODE`. PPN yang ditambahkan ke setiap penawaran diatur lewat `PORTAL_QUOTATION_TAX_RATE` (11 persen). Nama penanda tangan dan kop ada di **Pengaturan > Identitas dan kop surat**.
 
 ## Pengingat otomatis
 
@@ -135,14 +135,18 @@ Untuk mencoba tanpa menunggu: `php artisan rochi:send-reminders`.
 ## Setelah terpasang
 
 1. Buka `https://192.168.1.10/portal` dan masuk.
-2. **Pengaturan > Pengaturan perusahaan > Profil perusahaan**: isi alamat, teks, dan foto, lalu aktifkan halaman publik.
+2. **Company profile** di menu utama: periksa isi dan foto lewat **Pratinjau**, lalu nyalakan **Tampilkan tanpa login**. Alamat dan kop surat ada di **Dokumen > Pengaturan > Identitas dan kop surat**.
 3. **Pengaturan perusahaan > Pajak dan diskon**: tarif bawaannya contoh dari aplikasi asal (8%). Ganti sebelum membuat penawaran.
-4. **Katalog**: tambahkan barang dan fotonya, lalu nyalakan "Tampil di publik".
-5. **Pengguna**: buat akun untuk tim.
+4. **Data karyawan > Tambah karyawan**: isi nama, NIK, telepon, dan email. Portal membuat kata sandi sementara yang hanya tampil sekali. Kirim lewat WhatsApp atau salin pesannya. Karyawan wajib menggantinya saat pertama masuk.
+5. **Aplikasi karyawan > Lokasi absen**: buka dari HP di kantor, lalu tambahkan lokasinya. Selama kosong, absen diterima dari mana saja. Tombol **Cetak QR absen** di halaman yang sama membuat lembar untuk ditempel di kantor. QR memakai `APP_URL` di `.env`, jadi cetak ulang kalau alamat portal berubah.
+
+## Karyawan lupa kata sandi
+
+Karyawan menekan **Lupa kata sandi?** di halaman masuk, lalu superadmin menerima notifikasi di portal. Pastikan dulu orangnya memang meminta. Buka **Data karyawan**, pilih **Tindakan lain > Beri kata sandi sementara**, lalu kirim pesannya. Kata sandi lama langsung tidak berlaku.
 
 ## Cadangan
 
-Yang harus dicadangkan setiap hari ke perangkat lain: database, folder `storage/app`, dan `.env`.
+Yang harus dicadangkan setiap hari ke perangkat lain: database, folder `storage/app`, dan `.env`. NIK disimpan terenkripsi dengan `APP_KEY` di `.env`, jadi tanpa berkas itu NIK tidak bisa dibaca lagi.
 
 ```
 mysqldump -u root -p --single-transaction rochi > rochi.sql

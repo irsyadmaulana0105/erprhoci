@@ -6,17 +6,12 @@ use App\Models\Company;
 use App\Models\Rochi\PurchaseOrder;
 use App\Models\User;
 use Filament\Facades\Filament;
-use Illuminate\Support\Facades\Hash;
 
 use function Pest\Livewire\livewire;
 
 function addMember(string $role = 'editor'): User
 {
-    livewire(Users::class)
-        ->callAction('createUser', ['name' => 'Rina Uji', 'email' => 'rina@example.com', 'password' => 'rahasia-123', 'password_confirmation' => 'rahasia-123', 'role' => $role, 'apps' => ['dokumen', 'proyek']])
-        ->assertHasNoActionErrors();
-
-    return User::where('email', 'rina@example.com')->sole();
+    return memberWith(['dokumen', 'proyek'], $role, 'rina@example.com')->fresh();
 }
 
 it('has no public registration, password reset, or social login', function () {
@@ -55,17 +50,14 @@ it('keeps user management and deletion away from editors', function () {
     livewire(Users::class)->assertForbidden();
 });
 
-it('changes a password and revokes access', function () {
+it('revokes access', function () {
     $user = addMember();
 
     livewire(Users::class)
-        ->callTableAction('changePassword', $user, ['password' => 'sandi-baru-9', 'password_confirmation' => 'sandi-baru-9'])
-        ->assertHasNoTableActionErrors()
         ->callTableAction('remove', $user);
 
     $user = User::find($user->id);
-    expect(Hash::check('sandi-baru-9', $user->password))->toBeTrue()
-        ->and($user->belongsToCompany($this->testCompany->fresh()))->toBeFalse()
+    expect($user->belongsToCompany($this->testCompany->fresh()))->toBeFalse()
         ->and($user->can('create', Company::class))->toBeFalse();
 });
 

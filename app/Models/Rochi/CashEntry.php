@@ -16,7 +16,7 @@ class CashEntry extends Model
 
     protected $fillable = [
         'company_id', 'project_id', 'purchase_order_id', 'type', 'date', 'description', 'category', 'paid_to', 'amount',
-        'is_paid', 'receipt', 'notes', 'requested_by', 'rejected_reason', 'created_by', 'updated_by',
+        'is_paid', 'receipt', 'notes', 'requested_by', 'rejected_reason', 'requested_amount', 'bank_account', 'approved_at', 'approved_by', 'transfer_proof', 'created_by', 'updated_by',
     ];
 
     protected $casts = [
@@ -24,6 +24,8 @@ class CashEntry extends Model
         'date' => 'date',
         'amount' => 'integer',
         'is_paid' => 'boolean',
+        'requested_amount' => 'integer',
+        'approved_at' => 'datetime',
     ];
 
     protected $attributes = [
@@ -69,11 +71,26 @@ class CashEntry extends Model
         return ! $this->is_paid && $this->rejected_reason === null;
     }
 
+    /**
+     * Hanya pengajuan dari karyawan yang perlu disetujui. Reimburse yang dicatat pengelola kas langsung bisa dibayar.
+     */
+    public function needsApproval(): bool
+    {
+        return $this->isAwaitingPayment() && $this->requested_by !== null && $this->approved_at === null;
+    }
+
+    public function receiptNumber(): string
+    {
+        return 'KWT-' . $this->date->year . '-' . str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
+    }
+
     public function paymentStatus(): string
     {
         return match (true) {
             $this->is_paid => 'Sudah diganti',
             $this->rejected_reason !== null => 'Ditolak',
+            $this->needsApproval() => 'Menunggu persetujuan',
+            $this->approved_at !== null => 'Disetujui, menunggu dibayar',
             default => 'Menunggu diganti',
         };
     }

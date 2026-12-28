@@ -2,9 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Enums\Common\OfferingType;
 use App\Enums\Setting\EntityType;
-use App\Models\Common\Offering;
 use App\Models\Company;
 use App\Models\Locale\State;
 use App\Models\Setting\CompanyProfile;
@@ -19,7 +17,7 @@ class FillPortalContent extends Command
     protected $signature = 'rochi:content
         {--company= : ID perusahaan, kosongkan untuk perusahaan pertama}';
 
-    protected $description = 'Isi profil perusahaan dan katalog dari company profile dan katalog RHOCI 2026';
+    protected $description = 'Isi company profile dari dokumen RHOCI 2026';
 
     private const SOURCE = 'data/rhoci';
 
@@ -38,14 +36,10 @@ class FillPortalContent extends Command
 
         $content = require database_path(self::SOURCE . '/isi.php');
 
-        [$filled, $added] = DB::transaction(fn (): array => [
-            $this->fillProfile($company, $content),
-            $this->addOfferings($company, $content),
-        ]);
+        $filled = DB::transaction(fn (): array => $this->fillProfile($company, $content));
 
         $this->info($filled ? 'Profil: ' . count($filled) . ' isian ditambahkan.' : 'Profil sudah terisi, tidak ada yang diubah.');
-        $this->info("Katalog: {$added} barang dan jasa ditambahkan.");
-        $this->line('Isian yang sudah ada tidak ditimpa. Halaman publik diaktifkan dari Pengaturan, Profil perusahaan.');
+        $this->line('Isian yang sudah ada tidak ditimpa. Tampilkan tanpa login dari menu Company profile.');
 
         return self::SUCCESS;
     }
@@ -88,53 +82,6 @@ class FillPortalContent extends Command
         }
 
         return array_keys($empty);
-    }
-
-    private function addOfferings(Company $company, array $content): int
-    {
-        $existing = Offering::query()->withoutGlobalScope(CurrentCompanyScope::class)->where('company_id', $company->id)->pluck('name')->all();
-        $added = 0;
-
-        foreach ($content['catalog'] as $category => $line) {
-            foreach ($line['items'] as $file => $item) {
-                [$name, $summary] = $item;
-
-                if (in_array($name, $existing, true)) {
-                    continue;
-                }
-
-                Offering::create([
-                    'company_id' => $company->id,
-                    'name' => $name,
-                    'description' => $this->describe($summary, $line, in_array($file, $content['illustrations'], true)),
-                    'type' => OfferingType::from($item[2] ?? 'product'),
-                    'price' => 0,
-                    'category' => $category,
-                    'unit' => ($item[2] ?? 'product') === 'service' ? 'paket' : 'unit',
-                    'image' => $this->copyImage("{$file}.webp", 'catalog'),
-                    'is_published' => true,
-                    'show_price' => false,
-                    'sellable' => true,
-                    'purchasable' => false,
-                ]);
-
-                $added++;
-            }
-        }
-
-        return $added;
-    }
-
-    private function describe(string $summary, array $line, bool $isIllustration): string
-    {
-        $specs = collect($line['specs'])->map(static fn (string $value, string $label) => "{$label}: {$value}")->implode("\n");
-
-        return collect([
-            $summary,
-            $line['intro'],
-            $specs === '' ? null : "Spesifikasi umum lini ini, berbeda tiap model:\n{$specs}",
-            $isIllustration ? 'Gambar layar hanya ilustrasi.' : null,
-        ])->filter()->implode("\n\n");
     }
 
     private function copyImage(string $file, string $directory): string

@@ -14,26 +14,23 @@ function portalProfile(int $companyId): CompanyProfile
 
 it('fills empty fields only and can run twice', function () {
     portalProfile($this->testCompany->id)->update(['tagline' => 'Tulisan pemilik', 'about' => null]);
-    Offering::factory()->for($this->testCompany)->create(['name' => 'SCARA Robot', 'price' => 5_000_00]);
+    $count = Offering::query()->count();
 
     $this->artisan('rochi:content', ['--company' => $this->testCompany->id])->assertSuccessful();
 
     $profile = portalProfile($this->testCompany->id);
-    $count = Offering::query()->count();
 
     expect($profile->tagline)->toBe('Tulisan pemilik')
         ->and($profile->about)->toContain('PT. Omega Engineering Indonesia')
         ->and($profile->is_public)->toBeFalsy()
         ->and($profile->hasWideLogo())->toBeTrue()
-        ->and(Offering::query()->where('name', 'SCARA Robot')->sole()->price)->toBe(5_000_00);
-
-    Offering::query()->whereNotNull('image')->pluck('image')->each(fn (string $path) => Storage::disk('public')->assertExists($path));
+        ->and(Offering::query()->count())->toBe($count);
 
     $this->artisan('rochi:content', ['--company' => $this->testCompany->id])->assertSuccessful();
-    expect(Offering::query()->count())->toBe($count);
+    expect(portalProfile($this->testCompany->id)->only(['tagline', 'about', 'logo']))->toBe($profile->only(['tagline', 'about', 'logo']));
 });
 
-it('shows the profile and product lines on the public page', function () {
+it('shows the imported profile on the public page', function () {
     $this->artisan('rochi:content', ['--company' => $this->testCompany->id])->assertSuccessful();
     portalProfile($this->testCompany->id)->update(['is_public' => true]);
 
@@ -41,9 +38,8 @@ it('shows the profile and product lines on the public page', function () {
     session()->flush();
 
     $this->get('/')->assertOk()
-        ->assertSee('Lini produk')->assertSee('AGV dan AMR')->assertSee('4 pilihan')
+        ->assertDontSee('Lini produk')
         ->assertSee('QMS-PQS-0002-2025')->assertSee('Gedung PIDI 4.0')->assertSee('Sampoerna');
-    $this->get('/katalog?kategori=Conveyor')->assertOk()->assertSee('Belt Conveyor')->assertDontSee('SCARA Robot');
 });
 
 it('copies only the first line of a description into documents', function () {

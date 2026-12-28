@@ -2,6 +2,7 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
+use App\Enums\Rochi\EmployeeFeature;
 use App\Models\Rochi\ProjectTask;
 use App\Services\Rochi\TaskService;
 use Filament\Actions\Action;
@@ -26,6 +27,11 @@ class MyTasks extends EmployeePage implements HasTable
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-check';
 
     protected static string $view = 'filament.company.rochi.tasks';
+
+    public static function feature(): EmployeeFeature
+    {
+        return EmployeeFeature::Tasks;
+    }
 
     protected function getHeaderActions(): array
     {

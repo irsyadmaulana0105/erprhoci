@@ -12,6 +12,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -29,7 +30,7 @@ class AttendanceTable
             ->description(static fn (Attendance $record) => match (true) {
                 $record->{"{$side}_at"} === null => null,
                 $record->{"{$side}_latitude"} === null => 'Diisi superadmin',
-                default => "Lihat lokasi (± {$record->{"{$side}_accuracy"}} m)",
+                default => $record->{"{$side}_place"} ?? "Lihat lokasi (± {$record->{"{$side}_accuracy"}} m)",
             })
             ->url(static fn (Attendance $record) => $record->mapUrl($side), shouldOpenInNewTab: true);
 
@@ -40,7 +41,7 @@ class AttendanceTable
                 Tables\Columns\TextColumn::make('user.name')->label('Nama')->searchable($showsNames)->weight('medium')->visible($showsNames),
                 $time('in', 'Masuk'),
                 $time('out', 'Pulang')->placeholder('Belum absen'),
-                Tables\Columns\TextColumn::make('duration')->label('Lama')->state(static fn (Attendance $record) => $record->duration())->description(static fn (Attendance $record) => $record->correction)->wrap(),
+                Tables\Columns\TextColumn::make('duration')->label('Lama')->state(static fn (Attendance $record) => $record->duration())->description(static fn (Attendance $record) => implode('. ', array_filter([$record->lateText(), $record->correction])) ?: null)->wrap(),
                 Tables\Columns\TextColumn::make('activity')
                     ->label('Jurnal')
                     ->visible($showsJournal)
@@ -92,6 +93,7 @@ class AttendanceTable
                         $record->update([
                             'in_at' => $data['in_at'],
                             'out_at' => $data['out_at'],
+                            'late_minutes' => app(AttendanceCalendar::class)->lateMinutes($record->user, $record->member_type, Carbon::parse($data['in_at']), $record->date->toDateString()),
                             'correction' => 'Dikoreksi ' . auth()->user()->name . ', ' . company_today()->format('d/m/Y') . ": {$data['reason']}",
                         ]);
                     }),

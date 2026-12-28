@@ -10,6 +10,9 @@
         @endif
     </p>
     @include('filament.company.rochi.day-line')
+    @if ($day['late'])
+        <p>{{ $day['late'] }}.</p>
+    @endif
     @if ($day['journalMissing'])
         <p>Jurnal MagangHub hari ini belum diisi.</p>
     @endif

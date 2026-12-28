@@ -11,8 +11,10 @@
                     <p class="lead">{{ $profile->tagline }}</p>
                 @endif
                 <p class="actions">
-                    <a class="button" href="{{ route('portal.catalog') }}">Lihat katalog</a>
-                    <a class="button button-quiet" href="#kontak">Hubungi kami</a>
+                    <a class="button" href="#kontak">Hubungi kami</a>
+                    @if ($profile->email)
+                        <a class="button button-quiet" href="mailto:{{ $profile->email }}?subject={{ rawurlencode('Permintaan katalog ' . $company->name) }}">Minta katalog lewat email</a>
+                    @endif
                 </p>
             </div>
             <div class="intro-photo">
@@ -31,41 +33,13 @@
     @endif
 
     @if ($profile->services)
-        <section class="services">
+        <section class="services" id="layanan">
             <div class="wrap">
                 <h2 class="ruled">Yang kami kerjakan</h2>
                 @include('rochi.public.points', ['points' => $profile->lines('services')])
             </div>
         </section>
     @endif
-
-    <section class="latest">
-        <div class="wrap">
-            @if ($lines->count() > 1)
-                <h2 class="ruled">Lini produk</h2>
-                <ul class="offerings">
-                    @foreach ($lines as $line)
-                        <li>
-                            <a href="{{ route('portal.catalog', ['kategori' => $line->category]) }}">
-                                @include('rochi.public.photo', ['path' => $line->image, 'alt' => '', 'width' => 480, 'height' => 360])
-                                <span class="offering-name">{{ $line->category }}</span>
-                            </a>
-                            <span class="offering-meta">{{ $line->total }} pilihan</span>
-                        </li>
-                    @endforeach
-                </ul>
-                <p><a href="{{ route('portal.catalog') }}">Buka semua isi katalog</a></p>
-            @else
-                <h2 class="ruled">Katalog terbaru</h2>
-                @if ($offerings->isEmpty())
-                    <p>Katalog sedang disiapkan. Untuk sementara, tanyakan barang atau jasa yang Anda cari lewat kontak di bawah.</p>
-                @else
-                    @include('rochi.public.offering-list')
-                    <p><a href="{{ route('portal.catalog') }}">Buka semua isi katalog</a></p>
-                @endif
-            @endif
-        </div>
-    </section>
 
     @if ($profile->vision || $profile->mission)
         <section class="vision">
@@ -107,7 +81,7 @@
     @endif
 
     @if ($profile->certifications)
-        <section class="services certifications">
+        <section class="services certifications" id="sertifikat">
             <div class="wrap">
                 <h2 class="ruled">Sertifikat dan izin</h2>
                 @include('rochi.public.points', ['points' => $profile->lines('certifications')])

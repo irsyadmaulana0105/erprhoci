@@ -76,10 +76,7 @@ class EmployeeProfile extends EmployeePage implements HasForms
                     TextInput::make('password_confirmation')->label('Ulangi kata sandi baru')->password()->revealable()->required()->dehydrated(false)->autocomplete('new-password'),
                 ])
                 ->action(static function (array $data, TeamService $team) {
-                    $user = auth()->user();
-                    $team->changePassword($user, $data['password']);
-                    // Tanpa ini sesi yang sedang dipakai ikut keluar.
-                    session()->put('password_hash_web', $user->getAuthPassword());
+                    $team->changeOwnPassword($data['password']);
 
                     Notification::make()->success()->title('Kata sandi diganti')->send();
                 }),

@@ -41,6 +41,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 /* Motif batang Gantt: garis dengan satu tanda hari. */
 .ruled { padding-bottom: 0.75rem; background: linear-gradient(var(--teal), var(--teal)) 0 100% / 4.5rem 4px no-repeat, linear-gradient(var(--teal), var(--teal)) 5rem 100% / 0.5rem 4px no-repeat; }
 
+.draft { margin: 0; padding: 0.75rem 1.25rem; background: var(--seafoam); text-align: center; font-weight: 600; }
+
 .site-header { background: var(--navy); }
 .site-header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 2rem; padding-block: 0.75rem; }
 .site-header a { display: inline-flex; align-items: center; min-height: 44px; color: var(--cream); text-decoration: none; }
@@ -48,8 +50,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .site-header :focus-visible, .site-footer :focus-visible { outline-color: var(--seafoam); }
 .site-header img { border-radius: 4px; background: #fff; object-fit: contain; }
 .site-header img.wide { width: auto; height: 48px; padding: 3px 4px; }
-.site-header nav { display: flex; gap: 1.5rem; }
-.site-header [aria-current] { font-weight: 600; box-shadow: inset 0 -3px var(--seafoam); }
+.site-header nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
 .brand { gap: 0.75rem; font-weight: 700; font-size: 1.125rem; }
 
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.5rem 1.25rem; border: 2px solid var(--teal-dark); border-radius: 6px; background: var(--teal-dark); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
@@ -87,32 +88,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .names li { padding-block: 0.5rem; }
 .names strong { font-weight: 400; }
 
-.latest { padding-block: 4rem; border-top: 1px solid var(--line); }
-.latest:has(+ .vision) { padding-bottom: 5rem; }
-.about + .latest, .services + .latest { border-top: 0; padding-top: 0; }
-
-.offerings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 2.5rem 1.5rem; margin-block: 2rem; }
-.offerings a { display: block; color: var(--navy); text-decoration: none; }
-.offerings a:hover .offering-name { text-decoration: underline; }
-.offerings img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.offering-name { display: block; margin-top: 0.75rem; font-weight: 600; line-height: 1.35; }
-.offering-meta { display: block; margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9375rem; }
-.offering-price { display: block; margin: 0.25rem 0 0; font-variant-numeric: tabular-nums; }
-
 .photo-empty { display: flex; align-items: center; justify-content: center; width: 100%; border: 1px dashed var(--muted); border-radius: 10px; background: #fff; color: var(--muted); font-size: 0.9375rem; }
-
-.filter { display: grid; gap: 1rem; margin-top: 2rem; padding-bottom: 2rem; border-bottom: 1px solid var(--line); }
-.filter label { display: block; margin-bottom: 0.25rem; font-weight: 600; }
-.filter input, .filter select { width: 100%; height: 46px; padding: 0.5rem 0.75rem; border: 1px solid #6b7a8c; border-radius: 6px; background: #fff; color: inherit; font: inherit; }
-.filter input:hover, .filter select:hover { border-color: var(--navy); }
-.filter select { cursor: pointer; }
-
-.pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; }
-.pages a { display: inline-flex; align-items: center; min-height: 44px; }
-
-.offering { display: grid; gap: 2rem; margin-top: 1rem; }
-.offering h1 { font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem); }
-.offering .offering-price { margin-block: 1rem; font-size: 1.375rem; font-weight: 600; }
 
 .site-footer { background: var(--navy); color: var(--cream); }
 .site-footer .wrap { display: grid; gap: 1.5rem; padding-block: 3.5rem; }
@@ -131,6 +107,4 @@ ul { list-style: none; margin: 0; padding: 0; }
     .vision .wrap { grid-template-columns: 1fr 2fr; gap: 3rem; }
     .names .wrap { grid-template-columns: 1fr 1fr; }
     .services .points li { display: grid; grid-template-columns: 1fr 2fr; gap: 3rem; }
-    .filter { grid-template-columns: 2fr 1fr auto; align-items: end; }
-    .offering { grid-template-columns: 6fr 5fr; gap: 3rem; }
 }

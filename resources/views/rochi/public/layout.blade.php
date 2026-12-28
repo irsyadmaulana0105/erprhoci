@@ -13,6 +13,9 @@
 </head>
 <body>
     <a class="skip-link" href="#isi">Langsung ke isi</a>
+    @unless ($profile->is_public)
+        <p class="draft">Pratinjau. Halaman ini belum bisa dilihat pengunjung.</p>
+    @endunless
     <header class="site-header">
         <div class="wrap">
             <a class="brand" href="{{ route('portal.home') }}">
@@ -26,8 +29,13 @@
                 @endif
             </a>
             <nav aria-label="Menu utama">
-                <a href="{{ route('portal.home') }}" @if (request()->routeIs('portal.home')) aria-current="page" @endif>Profil</a>
-                <a href="{{ route('portal.catalog') }}" @if (request()->routeIs('portal.catalog', 'portal.offering')) aria-current="page" @endif>Katalog</a>
+                @if ($profile->services)
+                    <a href="#layanan">Layanan</a>
+                @endif
+                @if ($profile->certifications)
+                    <a href="#sertifikat">Sertifikat</a>
+                @endif
+                <a href="#kontak">Kontak</a>
                 <a href="{{ url('/company') }}">Masuk tim</a>
             </nav>
         </div>

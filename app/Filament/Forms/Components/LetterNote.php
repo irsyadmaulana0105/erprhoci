@@ -68,6 +68,6 @@ class LetterNote
         $letter['note_presets'][$key] = implode("\n", [...$choices, $text]);
         $profile->update(['letter' => $letter]);
 
-        Notification::make()->title('Kalimat disimpan sebagai pilihan')->body('Urutannya bisa diatur di Pengaturan, Profil perusahaan.')->success()->send();
+        Notification::make()->title('Kalimat disimpan sebagai pilihan')->body('Urutannya bisa diatur di Pengaturan, Identitas dan kop surat.')->success()->send();
     }
 }

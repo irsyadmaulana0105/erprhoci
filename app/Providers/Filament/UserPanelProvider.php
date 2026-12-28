@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Components\PanelShiftDropdown;
 use App\Filament\User\Clusters\Account;
 use App\Http\Middleware\Authenticate;
+use App\Http\Middleware\EnsureOwnPassword;
 use App\Support\PortalTheme;
 use Exception;
 use Filament\Facades\Filament;
@@ -92,6 +93,7 @@ class UserPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
+                EnsureOwnPassword::class,
             ]);
     }
 }

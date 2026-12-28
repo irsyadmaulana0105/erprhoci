@@ -33,7 +33,7 @@ class AttendanceService
     }
 
     /**
-     * @return array{in: ?string, out: ?string, from: ?float, until: ?float, journalMissing: bool}
+     * @return array{in: ?string, out: ?string, from: ?float, until: ?float, late: ?string, journalMissing: bool}
      */
     public function day(User $user): array
     {
@@ -49,25 +49,32 @@ class AttendanceService
             'out' => $out?->format('H:i'),
             'from' => $in ? $position($in) : null,
             'until' => $out ? $position($out) : null,
+            'late' => $record?->lateText(),
             'journalMissing' => $record?->member_type === MemberType::Intern && blank($record->activity),
         ];
     }
 
-    public function clockIn(User $user, float $latitude, float $longitude, int $accuracy): bool
+    public function clockIn(User $user, float $latitude, float $longitude, int $accuracy, ?string $place = null): bool
     {
         if ($this->current($user)) {
             return false;
         }
 
+        $type = self::typeOf($user);
+        $date = company_today()->toDateString();
+        $now = now();
+
         try {
             Attendance::create([
                 'user_id' => $user->id,
-                'member_type' => self::typeOf($user),
-                'date' => company_today()->toDateString(),
-                'in_at' => now(),
+                'member_type' => $type,
+                'date' => $date,
+                'late_minutes' => app(AttendanceCalendar::class)->lateMinutes($user, $type, $now, $date),
+                'in_at' => $now,
                 'in_latitude' => $latitude,
                 'in_longitude' => $longitude,
                 'in_accuracy' => $accuracy,
+                'in_place' => $place,
             ]);
         } catch (UniqueConstraintViolationException) {
             return false;
@@ -76,7 +83,7 @@ class AttendanceService
         return true;
     }
 
-    public function clockOut(User $user, float $latitude, float $longitude, int $accuracy): bool
+    public function clockOut(User $user, float $latitude, float $longitude, int $accuracy, ?string $place = null): bool
     {
         $attendance = $this->current($user);
 
@@ -85,6 +92,7 @@ class AttendanceService
             'out_latitude' => $latitude,
             'out_longitude' => $longitude,
             'out_accuracy' => $accuracy,
+            'out_place' => $place,
         ]) === 1;
     }
 }

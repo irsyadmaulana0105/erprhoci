@@ -2,6 +2,7 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
+use App\Enums\Rochi\EmployeeFeature;
 use App\Enums\Rochi\ProjectStatus;
 use App\Models\Rochi\Project;
 use App\Models\Rochi\ProjectTask;
@@ -34,9 +35,14 @@ class TeamTasks extends EmployeePage implements HasTable
 
     protected static string $view = 'filament.company.rochi.tasks';
 
+    public static function feature(): EmployeeFeature
+    {
+        return EmployeeFeature::Tasks;
+    }
+
     public static function canAccess(): bool
     {
-        return EmployeeAttendance::canAccess();
+        return EmployeeAttendance::canAccess() && self::isTurnedOn();
     }
 
     protected function getHeaderActions(): array

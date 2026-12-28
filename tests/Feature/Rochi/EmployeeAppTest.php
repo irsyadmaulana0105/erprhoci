@@ -57,11 +57,21 @@ it('sends a reimbursement to the cash book and tells the employee when it is pai
     expect($this->testUser->notifications()->sole()->data['title'])->toBe('Reimburse dari Sari Uji');
 
     ($this->loginAs)($this->testUser);
-    livewire(ManageCashEntries::class)->callTableAction('markAsPaid', $entry)->assertHasNoTableActionErrors();
+    livewire(ManageCashEntries::class)
+        ->assertTableActionHidden('markAsPaid', $entry)
+        ->callTableAction('approve', $entry, ['amount' => '200.000'])->assertHasTableActionErrors(['amount'])
+        ->setTableActionData(['amount' => '120.000'])->callMountedTableAction()->assertHasNoTableActionErrors();
+    expect($entry->fresh())->amount->toBe(12_000_000)->requested_amount->toBe(15_000_000)->is_paid->toBeFalse()->approved_by->toBe($this->testUser->id);
+    $this->get("/cetak/kwitansi/{$entry->id}")->assertNotFound();
 
-    expect($entry->fresh()->is_paid)->toBeTrue()->and($this->employee->notifications()->sole()->data['title'])->toBe('Reimburse sudah diganti');
+    livewire(ManageCashEntries::class)->callTableAction('markAsPaid', $entry->fresh(), ['transfer_proof' => UploadedFile::fake()->image('transfer.jpg')])->assertHasNoTableActionErrors();
+
+    expect($entry->fresh())->is_paid->toBeTrue()->transfer_proof->not->toBeNull()
+        ->and($this->employee->notifications()->get()->pluck('data.title')->sort()->values()->all())->toBe(['Reimburse disetujui', 'Reimburse sudah diganti']);
+    $this->get("/cetak/kwitansi/{$entry->id}")->assertOk()->assertSee('Seratus dua puluh ribu rupiah')->assertSee('Sari Uji');
     ($this->loginAs)($this->employee);
-    livewire(Reimbursements::class)->assertSee('Sudah diganti')->assertTableActionHidden('cancel', $entry->fresh());
+    livewire(Reimbursements::class)->assertSee('Sudah diganti')->assertSee('Diajukan')->assertTableActionHidden('cancel', $entry->fresh());
+    $this->get("/cetak/kwitansi/{$entry->id}")->assertOk();
 });
 
 it('keeps a rejected request out of the totals and shows the reason', function () {
