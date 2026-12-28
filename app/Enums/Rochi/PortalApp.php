@@ -56,7 +56,7 @@ enum PortalApp: string implements HasDescription, HasLabel
         return match ($this) {
             self::Documents => 'Penawaran, PO, surat jalan, klien, dan pemasok',
             self::Projects => 'Jadwal, tugas, dan progres proyek',
-            self::Attendance => 'Absen dengan lokasi, riwayat, reimburse, dan kartu identitas',
+            self::Attendance => 'Absen dengan lokasi, tugas, riwayat, reimburse, dan kartu identitas',
             self::Cash => 'Pemasukan, gaji, reimburse, biaya operasional, dan aset',
         };
     }

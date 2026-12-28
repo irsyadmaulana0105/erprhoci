@@ -7,12 +7,8 @@ use App\Enums\Rochi\PortalApp;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Reimbursements;
 use App\Filament\Company\Resources\Rochi\CashEntryResource;
-use App\Models\Company;
 use App\Models\Rochi\CashEntry;
 use App\Models\User;
-use Filament\Notifications\Actions\Action;
-use Filament\Notifications\DatabaseNotification;
-use Filament\Notifications\Notification;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 
@@ -35,7 +31,7 @@ class ReimbursementService
 
         $company->allUsers()
             ->filter(static fn (User $member) => $member->id !== $user->id && in_array(PortalApp::Cash, AppAccess::appsFor($member, $company), true))
-            ->each(fn (User $member) => $this->notify($member, $company, "Reimburse dari {$user->name}", "{$entry->description}, " . Overview::money($entry->amount), CashEntryResource::getUrl(panel: 'company', tenant: $company)));
+            ->each(static fn (User $member) => PortalNotifier::send($member, $company, "Reimburse dari {$user->name}", "{$entry->description}, " . Overview::money($entry->amount), CashEntryResource::getUrl(panel: 'company', tenant: $company)));
 
         return $entry;
     }
@@ -68,17 +64,7 @@ class ReimbursementService
         $user = $entry->requested_by ? User::find($entry->requested_by) : null;
 
         if ($user) {
-            $this->notify($user, $entry->company, $title, $body, Reimbursements::getUrl(panel: 'company', tenant: $entry->company));
+            PortalNotifier::send($user, $entry->company, $title, $body, Reimbursements::getUrl(panel: 'company', tenant: $entry->company));
         }
-    }
-
-    private function notify(User $user, Company $company, string $title, string $body, string $url): void
-    {
-        $user->notifications()->create([
-            'id' => (string) str()->uuid(),
-            'type' => DatabaseNotification::class,
-            'company_id' => $company->id,
-            'data' => Notification::make()->title($title)->body($body)->actions([Action::make('open')->label('Buka')->url($url)->markAsRead()])->getDatabaseMessage(),
-        ]);
     }
 }

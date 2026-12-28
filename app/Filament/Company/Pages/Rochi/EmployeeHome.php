@@ -4,6 +4,7 @@ namespace App\Filament\Company\Pages\Rochi;
 
 use App\Models\Rochi\Attendance;
 use App\Models\Rochi\CashEntry;
+use App\Models\Rochi\ProjectTask;
 use App\Services\Rochi\AttendanceService;
 
 class EmployeeHome extends EmployeePage
@@ -31,7 +32,11 @@ class EmployeeHome extends EmployeePage
         $minutes = (int) $month->whereNotNull('out_at')->sum(static fn (Attendance $record) => $record->in_at->diffInMinutes($record->out_at));
         $waiting = CashEntry::query()->where('requested_by', $user->id)->awaitingPayment();
 
+        $tasks = ProjectTask::query()->where('assigned_to', $user->id)->unfinished()->get();
+
         return [
+            'taskCount' => $tasks->count(),
+            'lateTaskCount' => $tasks->filter->isLate()->count(),
             'now' => company_now(),
             'greeting' => Overview::greeting(),
             'type' => AttendanceService::typeOf($user),

@@ -50,7 +50,7 @@ it('opens only the pages of the apps a member was given', function (array $apps,
     'dokumen' => [['dokumen'], ['dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/klien', 'dokumen/pemasok', 'dokumen/pengaturan/company-profile', 'pengingat'], ['proyek', 'karyawan', 'katalog-website']],
     'proyek' => [['proyek'], ['proyek', 'pengingat'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/surat-jalan', 'katalog-website', 'reports', 'karyawan/reimburse']],
     'biaya' => [['biaya'], ['opex-capex'], ['dokumen/penawaran', 'proyek', 'karyawan/kartu-identitas', 'pengingat']],
-    'absensi' => [['absensi'], ['karyawan', 'karyawan/absen', 'karyawan/riwayat', 'karyawan/reimburse', 'karyawan/kartu-identitas', 'karyawan/profil'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'proyek', 'pengingat', 'manage-company']],
+    'absensi' => [['absensi'], ['karyawan', 'karyawan/absen', 'karyawan/tugas', 'karyawan/riwayat', 'karyawan/reimburse', 'karyawan/kartu-identitas', 'karyawan/profil'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'proyek', 'pengingat', 'manage-company']],
     'kosong' => [[], [], ['karyawan', 'karyawan/absen', 'proyek', 'dokumen/penawaran']],
 ]);
 
@@ -217,6 +217,7 @@ it('separates the recap of employees and interns, for administrators only', func
     livewire(AttendanceHistory::class)->assertCanSeeTableRecords([$second])->assertCanNotSeeTableRecords([$first]);
     $this->get("{$this->base}/karyawan/rekap-karyawan")->assertForbidden();
     $this->get("{$this->base}/karyawan/rekap-magang")->assertForbidden();
+    $this->get("{$this->base}/karyawan/bagi-tugas")->assertForbidden();
 });
 
 it('asks interns for a daily journal and lets nobody else write it', function () {

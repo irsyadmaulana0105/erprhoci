@@ -6,6 +6,7 @@ use App\Enums\Rochi\MemberType;
 use App\Services\CompanySettingsService;
 use App\Services\Rochi\AttendanceService;
 use App\Services\Rochi\AttendanceTable;
+use App\Services\Rochi\TaskService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Validator;
@@ -51,7 +52,11 @@ class AttendancePage extends EmployeePage
             ->visible(fn () => $attendance()?->member_type === MemberType::Intern)
             ->modalHeading('Jurnal hari ini')
             ->modalSubmitActionLabel('Simpan jurnal')
-            ->fillForm(fn () => $attendance()?->only(['activity', 'learning', 'obstacle']) ?? [])
+            ->fillForm(function () use ($attendance) {
+                $journal = $attendance()?->only(['activity', 'learning', 'obstacle']) ?? [];
+
+                return [...$journal, 'activity' => ($journal['activity'] ?? null) ?: app(TaskService::class)->journalDraft(auth()->user())];
+            })
             ->form(AttendanceTable::journalFields())
             ->action(function (array $data) use ($attendance) {
                 $attendance()?->update($data);

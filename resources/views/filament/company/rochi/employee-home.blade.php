@@ -2,6 +2,7 @@
     use App\Enums\Rochi\MemberType;
     use App\Filament\Company\Pages\Rochi\AttendanceHistory;
     use App\Filament\Company\Pages\Rochi\IdentityCard;
+    use App\Filament\Company\Pages\Rochi\MyTasks;
     use App\Filament\Company\Pages\Rochi\Reimbursements;
 @endphp
 
@@ -18,6 +19,15 @@
         @include('filament.company.rochi.shift-card')
 
         <div class="portal-tiles">
+            <a class="portal-tile" href="{{ MyTasks::getUrl() }}">
+                <span class="portal-icon"><x-filament::icon icon="heroicon-o-clipboard-document-check" class="h-6 w-6" /></span>
+                <span class="portal-tile-text">
+                    <span class="portal-tile-name">Tugas saya</span>
+                    <strong>{{ $taskCount }}</strong>
+                    <span class="portal-small">{{ $lateTaskCount ? "belum selesai, {$lateTaskCount} terlambat" : 'belum selesai' }}</span>
+                </span>
+                <span class="portal-open">Buka tugas</span>
+            </a>
             <a class="portal-tile" href="{{ AttendanceHistory::getUrl() }}">
                 <span class="portal-icon"><x-filament::icon icon="heroicon-o-calendar-days" class="h-6 w-6" /></span>
                 <span class="portal-tile-text">

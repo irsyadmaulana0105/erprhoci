@@ -30,8 +30,10 @@ use App\Filament\Company\Pages\Rochi\EmployeeHome;
 use App\Filament\Company\Pages\Rochi\EmployeeProfile;
 use App\Filament\Company\Pages\Rochi\IdentityCard;
 use App\Filament\Company\Pages\Rochi\InternAttendance;
+use App\Filament\Company\Pages\Rochi\MyTasks;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Reimbursements;
+use App\Filament\Company\Pages\Rochi\TeamTasks;
 use App\Filament\Company\Pages\Rochi\Users;
 use App\Filament\Company\Pages\Service\ConnectedAccount;
 use App\Filament\Company\Pages\Service\LiveCurrency;
@@ -185,6 +187,8 @@ class CompanyPanelProvider extends PanelProvider
                 [PortalApp::Attendance] => [
                     ...EmployeeHome::getNavigationItems(),
                     ...AttendancePage::getNavigationItems(),
+                    ...MyTasks::getNavigationItems(),
+                    ...(TeamTasks::canAccess() ? TeamTasks::getNavigationItems() : []),
                     ...AttendanceHistory::getNavigationItems(),
                     ...Reimbursements::getNavigationItems(),
                     ...IdentityCard::getNavigationItems(),
