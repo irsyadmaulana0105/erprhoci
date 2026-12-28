@@ -4,7 +4,7 @@ Untuk orang yang memasang portal di server Dell. Portal berjalan di jaringan kan
 
 ## Cara cepat di Ubuntu Server
 
-Untuk Ubuntu 24.04 di server yang belum dipakai aplikasi web lain. Skrip ini menjadikan portal sebagai situs utama di port 80. Kalau server sudah melayani situs lain, pakai langkah manual di bawah.
+Untuk Ubuntu 24.04 atau 26.04 di server yang belum dipakai aplikasi web lain. Skrip ini menjadikan portal sebagai situs utama di port 80. Kalau server sudah melayani situs lain, pakai langkah manual di bawah.
 
 ```
 sudo apt update && sudo apt install -y git
@@ -31,7 +31,7 @@ Kalau ada halaman yang error, lihat `storage/logs/laravel.log`.
 
 ## Yang harus ada di server
 
-- PHP 8.3 atau 8.4 dengan ekstensi bcmath, curl, fileinfo, gd, intl, mbstring, openssl, pdo_mysql, pdo_sqlite, zip
+- PHP 8.3, 8.4, atau 8.5 dengan ekstensi bcmath, curl, fileinfo, gd, intl, mbstring, openssl, pdo_mysql, pdo_sqlite, zip
 - MySQL 8
 - Composer dan Node.js (Node hanya dipakai saat memasang dan memperbarui)
 - Tesseract OCR, gratis, hanya untuk membaca scan dan foto (lihat bagian Isi otomatis)
