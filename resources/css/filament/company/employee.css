@@ -86,8 +86,9 @@
 .login-bars { display: none; }
 .login-main { display: grid; align-content: start; justify-items: center; margin-top: -1.75rem; border-radius: 1.25rem 1.25rem 0 0; padding: 2rem 1.25rem; background: #ffffff; }
 .login-card { width: 100%; max-width: 26rem; }
-.login-logo { width: auto; height: 3.75rem; margin-bottom: 1.75rem; }
-.login-brand { margin-bottom: 1.75rem; font-size: 1.25rem; font-weight: 700; }
+/* Alas putih, karena tulisan di bawah logo berwarna hitam. */
+.login-logo { width: auto; height: 4.25rem; border-radius: 0.625rem; padding: 0.5rem 0.625rem; background: #ffffff; }
+.login-brand { font-size: 1.25rem; font-weight: 700; }
 .login-card h1 { font-size: 1.75rem; font-weight: 700; line-height: 1.2; }
 .login-card > h1 + p { margin: 0.375rem 0 1.5rem; color: #4b5a6d; }
 .login-card .fi-btn { min-height: 3rem; }
@@ -117,6 +118,7 @@
 @media (min-width: 1024px) {
     .login { grid-template-columns: minmax(0, 1fr) minmax(26rem, 38%); grid-template-rows: 1fr; }
     .login-about { align-content: center; justify-content: center; grid-template-columns: minmax(0, clamp(30rem, 44vw, 54rem)); gap: clamp(2rem, 5vh, 3.5rem); padding: 2.5rem clamp(2.5rem, 6vw, 7rem); }
+    .login-logo { height: 5.5rem; }
     .login-bars { display: grid; gap: 0.625rem; width: 100%; }
     .login-main { align-content: center; margin-top: 0; border-radius: 0; padding: 2.5rem 3rem; }
 }
@@ -137,7 +139,6 @@
 
 .dark :is(.login, .login-main) { background: #1f2a3c; color: #f1faee; }
 .dark .login-about { background: #141c29; }
-.dark .login-logo { border-radius: 0.5rem; padding: 0.375rem 0.5rem; background: #ffffff; }
 .dark .login-card > h1 + p { color: #b6c5d3; }
 .dark .login-help > a { color: #8fd0d1; }
 .dark .password-page { background: #111824; color: #f1faee; }

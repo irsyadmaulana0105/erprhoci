@@ -37,7 +37,7 @@ IBM Plex Sans untuk halaman publik dan cetak dokumen: angkanya sejajar di tabel 
 
 ## Aplikasi karyawan dan halaman masuk
 
-- Halaman masuk: daftar aplikasi sebagai batang di kiri, formulir dan logo di kanan tanpa kartu. Di tablet tegak batangnya pindah ke atas. Di HP hanya judul, logo, dan formulir, supaya kolom email langsung terlihat.
+- Halaman masuk: logo dan daftar aplikasi sebagai batang di kiri, formulir di kanan tanpa kartu. Logo di kiri atas permintaan pemilik, beralas putih karena tulisannya hitam. Di tablet tegak batangnya pindah ke atas. Di HP hanya judul, logo, dan formulir, supaya kolom email langsung terlihat.
 - Batang di halaman masuk tumbuh sekali saat dibuka, sama seperti di menu portal.
 - Kaki menu samping berisi Ganti aplikasi dan Keluar, sama di semua aplikasi. Saat menu diciutkan tinggal ikonnya.
 - Kalender riwayat: tanggal yang terisi berlatar, garis putus-putus berarti belum absen pulang, garis bawah berarti hari ini. Keterangannya juga dibaca pembaca layar.
