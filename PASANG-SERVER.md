@@ -137,12 +137,22 @@ Untuk mencoba tanpa menunggu: `php artisan rochi:send-reminders`.
 1. Buka `https://192.168.1.10/portal` dan masuk.
 2. **Company profile** di menu utama: periksa isi dan foto lewat **Pratinjau**, lalu nyalakan **Tampilkan tanpa login**. Alamat dan kop surat ada di **Dokumen > Pengaturan > Identitas dan kop surat**.
 3. **Pengaturan perusahaan > Pajak dan diskon**: tarif bawaannya contoh dari aplikasi asal (8%). Ganti sebelum membuat penawaran.
-4. **Data karyawan > Tambah karyawan**: isi nama, NIK, telepon, dan email. Portal membuat kata sandi sementara yang hanya tampil sekali. Kirim lewat WhatsApp atau salin pesannya. Karyawan wajib menggantinya saat pertama masuk.
+4. **Data karyawan > Tambah karyawan**: isi nama, NIK, telepon, dan email. Portal membuat kata sandi sementara yang hanya tampil sekali. Kalau **Pengiriman email** aktif, pesannya langsung terkirim ke email karyawan. Kalau belum, kirim lewat WhatsApp atau salin. Karyawan wajib menggantinya saat pertama masuk.
 5. **Aplikasi karyawan > Lokasi absen**: buka dari HP di kantor, lalu tambahkan lokasinya. Selama kosong, absen diterima dari mana saja. Tombol **Cetak QR absen** di halaman yang sama membuat lembar untuk ditempel di kantor. QR memakai `APP_URL` di `.env`, jadi cetak ulang kalau alamat portal berubah.
+
+## Pengiriman email
+
+Menu **Pengiriman email** hanya terlihat oleh superadmin. Yang dikirim: kata sandi sementara dan semua notifikasi portal (tugas, izin, reimburse, lupa kata sandi).
+
+1. Siapkan Gmail khusus perusahaan dan nyalakan Verifikasi 2 langkah di akun itu.
+2. Buat kata sandi aplikasi di `https://myaccount.google.com/apppasswords`.
+3. Isi alamat Gmail dan kata sandi aplikasinya di **Pengiriman email**, lalu tekan **Kirim percobaan dan simpan**. Setelan hanya tersimpan kalau server email menerima percobaannya.
+
+Server harus tersambung ke internet. Kata sandi aplikasi disimpan terenkripsi dengan `APP_KEY`. Kalau email gagal terkirim, notifikasinya tetap ada di portal dan alasannya tercatat di `storage/logs`.
 
 ## Karyawan lupa kata sandi
 
-Karyawan menekan **Lupa kata sandi?** di halaman masuk, lalu superadmin menerima notifikasi di portal. Pastikan dulu orangnya memang meminta. Buka **Data karyawan**, pilih **Tindakan lain > Beri kata sandi sementara**, lalu kirim pesannya. Kata sandi lama langsung tidak berlaku.
+Karyawan menekan **Lupa kata sandi?** di halaman masuk, lalu superadmin menerima notifikasi di portal dan di email. Pastikan dulu orangnya memang meminta. Buka **Data karyawan**, pilih **Tindakan lain > Beri kata sandi sementara**. Pesannya terkirim lewat email kalau **Pengiriman email** aktif. Kata sandi lama langsung tidak berlaku.
 
 ## Cadangan
 

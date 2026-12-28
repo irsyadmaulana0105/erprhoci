@@ -6,8 +6,10 @@ use App\Enums\Rochi\MemberType;
 use App\Enums\Rochi\PortalApp;
 use App\Models\Company;
 use App\Models\Employeeship;
+use App\Models\Rochi\MailSetting;
 use App\Models\User;
 use App\Services\Rochi\AppAccess;
+use App\Services\Rochi\PortalMail;
 use App\Services\Rochi\TeamService;
 use App\Support\PhoneNumber;
 use App\Support\PortalTheme;
@@ -25,6 +27,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Arr;
+use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 use Livewire\Attributes\Locked;
@@ -67,7 +70,7 @@ class Users extends Page implements HasTable
     /**
      * Ditampilkan sekali untuk dikirim ke orangnya, lalu dilupakan.
      *
-     * @var array{name: string, password: string, message: string, whatsapp: ?string}|null
+     * @var array{name: string, password: string, message: string, whatsapp: ?string, email: string, mailed: bool, failure: ?string}|null
      */
     #[Locked]
     public ?array $issued = null;
@@ -76,21 +79,28 @@ class Users extends Page implements HasTable
     {
         $password = $team->issueTemporaryPassword($user);
         $path = AppAccess::matches(AppAccess::appsFor($user, Filament::getTenant()), [PortalApp::Attendance]) ? 'absen' : 'portal';
-        $message = implode("\n", [
+        $message = implode("\n", array_filter([
             "Halo {$user->name}, " . ($isNew ? 'ini akun Anda untuk portal ' . PortalTheme::brandName() . '.' : 'ini kata sandi sementara yang baru untuk portal ' . PortalTheme::brandName() . '.'),
             '',
             'Alamat: ' . rtrim(config('app.url'), '/') . "/{$path}",
             "Email: {$user->email}",
             "Kata sandi sementara: {$password}",
             '',
+            PortalMail::addressNote(),
             'Begitu masuk, Anda diminta membuat kata sandi sendiri. Jangan teruskan pesan ini ke orang lain.',
-        ]);
+        ], static fn (?string $line) => $line !== null));
+
+        $setting = MailSetting::of(Filament::getTenant());
+        $failure = $setting ? PortalMail::send($setting, $user->email, 'Kata sandi sementara portal ' . PortalTheme::brandName(), $message) : null;
 
         $this->issued = [
             'name' => $user->name,
             'password' => $password,
             'message' => $message,
             'whatsapp' => $user->phone ? "https://wa.me/{$user->phone}?text=" . rawurlencode($message) : null,
+            'email' => $user->email,
+            'mailed' => $setting && ! $failure,
+            'failure' => $failure,
         ];
 
         $this->dispatch('open-modal', id: 'kata-sandi-sementara');
@@ -111,24 +121,25 @@ class Users extends Page implements HasTable
             ->query(static fn () => User::query()->whereKey($company->fresh()->allUsers()->pluck('id')))
             ->defaultSort('name')
             ->columns([
-                Tables\Columns\TextColumn::make('name')->label('Nama')->description(static fn (User $record) => $record->email . ($record->must_change_password ? ' (masih memakai kata sandi sementara)' : ''))->searchable(['name', 'email'])->weight('medium'),
-                Tables\Columns\TextColumn::make('phone')->label('Telepon')->formatStateUsing(static fn (string $state) => PhoneNumber::display($state))->placeholder('Belum diisi'),
+                Tables\Columns\TextColumn::make('name')->label('Nama')->description(static fn (User $record) => new HtmlString(e($record->email) . ($record->must_change_password ? '<br>Masih memakai kata sandi sementara' : '')))->searchable(['name', 'email'])->weight('medium')->wrap()->extraAttributes(['class' => '[overflow-wrap:anywhere]']),
+                Tables\Columns\TextColumn::make('phone')->label('Telepon')->formatStateUsing(static fn (string $state) => PhoneNumber::display($state))->placeholder('Belum diisi')->visibleFrom('xl'),
                 Tables\Columns\TextColumn::make('job_title')
                     ->label('Jabatan')
+                    ->visibleFrom('lg')
                     ->state(static fn (User $record) => self::employeeshipOf($record, $company)?->job_title)
                     ->description(static fn (User $record) => self::employeeshipOf($record, $company)?->employee_number)
                     ->placeholder('Belum diisi'),
                 Tables\Columns\TextColumn::make('role')
                     ->label('Peran')
+                    ->visibleFrom('md')
                     ->state(static fn (User $record) => $record->ownsCompany($company)
                         ? 'Superadmin'
-                        : self::roles()[$company->users()->whereKey($record->id)->first()?->employeeship->role] ?? 'Belum diatur'),
-                Tables\Columns\TextColumn::make('member_type')
-                    ->label('Status')
-                    ->state(static fn (User $record) => $record->ownsCompany($company) ? null : self::typeOf($record, $company)),
+                        : self::roles()[$company->users()->whereKey($record->id)->first()?->employeeship->role] ?? 'Belum diatur')
+                    ->description(static fn (User $record) => $record->ownsCompany($company) ? null : self::typeOf($record, $company)->getLabel()),
                 Tables\Columns\TextColumn::make('apps')
                     ->label('Aplikasi')
-                    ->state(static fn (User $record) => implode(', ', array_map(static fn (PortalApp $app) => $app->getLabel(), AppAccess::appsFor($record, $company))))
+                    ->visibleFrom('xl')
+                    ->state(static fn (User $record) => self::appNames(AppAccess::appsFor($record, $company)))
                     ->placeholder('Belum ada')
                     ->wrap(),
             ])
@@ -172,6 +183,16 @@ class Users extends Page implements HasTable
                         ->action(static fn (User $record, TeamService $team) => $team->removeMember($company, $record)),
                 ])->label('Tindakan lain')->tooltip('Tindakan lain')->extraAttributes(['aria-label' => 'Tindakan lain']),
             ]);
+    }
+
+    /**
+     * @param  array<PortalApp>  $apps
+     */
+    private static function appNames(array $apps): string
+    {
+        return count($apps) === count(PortalApp::cases())
+            ? 'Semua aplikasi'
+            : implode(', ', array_map(static fn (PortalApp $app) => $app->getLabel(), $apps));
     }
 
     private static function typeOf(User $user, Company $company): MemberType

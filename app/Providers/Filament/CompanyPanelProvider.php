@@ -27,6 +27,7 @@ use App\Filament\Company\Pages\Rochi\AttendanceHistory;
 use App\Filament\Company\Pages\Rochi\AttendancePage;
 use App\Filament\Company\Pages\Rochi\AttendanceRecap;
 use App\Filament\Company\Pages\Rochi\CompanyProfilePage;
+use App\Filament\Company\Pages\Rochi\EmailSettings;
 use App\Filament\Company\Pages\Rochi\EmployeeAttendance;
 use App\Filament\Company\Pages\Rochi\EmployeeHome;
 use App\Filament\Company\Pages\Rochi\EmployeePage;
@@ -216,7 +217,7 @@ class CompanyPanelProvider extends PanelProvider
                 default => [
                     ...Overview::getNavigationItems(),
                     ...(AppAccess::allows(PortalApp::Documents, PortalApp::Projects) ? ReminderResource::getNavigationItems() : []),
-                    ...(Users::canAccess() ? [...Users::getNavigationItems(), ...CompanyProfilePage::getNavigationItems()] : []),
+                    ...(Users::canAccess() ? [...Users::getNavigationItems(), ...CompanyProfilePage::getNavigationItems(), ...EmailSettings::getNavigationItems()] : []),
                 ],
             })
             ->groups(match (true) {

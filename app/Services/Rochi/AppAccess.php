@@ -5,6 +5,7 @@ namespace App\Services\Rochi;
 use App\Enums\Rochi\PortalApp;
 use App\Filament\Company\Pages\Rochi\AttendanceRecap;
 use App\Filament\Company\Pages\Rochi\CompanyProfilePage;
+use App\Filament\Company\Pages\Rochi\EmailSettings;
 use App\Filament\Company\Pages\Rochi\EmployeePage;
 use App\Filament\Company\Pages\Rochi\NewPassword;
 use App\Filament\Company\Pages\Rochi\Overview;
@@ -70,7 +71,7 @@ class AppAccess
         $page = Str::before((string) $route?->getActionName(), '@');
 
         return match (true) {
-            in_array($page, [Overview::class, NewPassword::class, Users::class, CompanyProfilePage::class, RedirectToHomeController::class, RedirectToTenantController::class], true),
+            in_array($page, [Overview::class, NewPassword::class, Users::class, CompanyProfilePage::class, EmailSettings::class, RedirectToHomeController::class, RedirectToTenantController::class], true),
             // Dibatasi untuk superadmin di halamannya sendiri.
             str_starts_with($page, OfferingResource::class . '\\') => [],
             is_subclass_of($page, EmployeePage::class) || is_subclass_of($page, AttendanceRecap::class) || $page === WorkPlaces::class => [PortalApp::Attendance],

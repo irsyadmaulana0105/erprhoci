@@ -18,5 +18,7 @@ class PortalNotifier
             'company_id' => $company->id,
             'data' => Notification::make()->title($title)->body($body)->actions([Action::make('open')->label('Buka')->url($url)->markAsRead()])->getDatabaseMessage(),
         ]);
+
+        PortalMail::sendLater($company, $user->email, $title, implode("\n\n", array_filter([$body, "Buka: {$url}", PortalMail::addressNote()])));
     }
 }
