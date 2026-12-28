@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\Rochi\MemberType;
 use App\Enums\Rochi\PortalApp;
 use App\Filament\Company\Pages\Rochi\AttendancePage;
+use App\Filament\Company\Pages\Rochi\EmployeeAttendance;
+use App\Filament\Company\Pages\Rochi\InternAttendance;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Users;
 use App\Models\Employeeship;
@@ -24,10 +27,10 @@ beforeEach(function () {
 
 afterEach(fn () => Carbon::setTestNow());
 
-function memberWith(array $apps, string $role = 'editor', string $email = 'anggota@example.com'): User
+function memberWith(array $apps, string $role = 'editor', string $email = 'anggota@example.com', string $type = 'karyawan'): User
 {
     return app(TeamService::class)->addMember(User::query()->oldest('id')->first(), Filament::getTenant()->fresh(), [
-        'name' => 'Anggota', 'email' => $email, 'password' => 'rahasia-123', 'role' => $role, 'apps' => $apps,
+        'name' => 'Anggota', 'email' => $email, 'password' => 'rahasia-123', 'role' => $role, 'apps' => $apps, 'member_type' => $type,
     ]);
 }
 
@@ -81,7 +84,7 @@ it('changes access from the user page', function () {
     livewire(Users::class)
         ->mountTableAction('changeAccess', $user)
         ->assertTableActionDataSet(['apps' => ['absensi'], 'role' => 'editor'])
-        ->setTableActionData(['apps' => ['dokumen', 'proyek'], 'role' => 'admin'])
+        ->setTableActionData(['apps' => ['dokumen', 'proyek'], 'role' => 'admin', 'member_type' => 'magang'])
         ->callMountedTableAction()
         ->assertHasNoTableActionErrors();
 
@@ -137,15 +140,81 @@ it('refuses attendance without a valid place', function () {
     expect(Attendance::count())->toBe(0);
 });
 
-it('shows the full recap to administrators and only their own to editors', function () {
-    $make = fn (User $user) => Attendance::create(['user_id' => $user->id, 'date' => company_today(), 'in_at' => now(), 'in_latitude' => 0, 'in_longitude' => 0, 'in_accuracy' => 5]);
-    $editor = memberWith(['absensi']);
+it('separates the recap of employees and interns, for administrators only', function () {
+    $make = fn (User $user, string $type) => Attendance::create(['user_id' => $user->id, 'member_type' => $type, 'date' => company_today(), 'in_at' => now(), 'in_latitude' => 0, 'in_longitude' => 0, 'in_accuracy' => 5]);
+    $employee = memberWith(['absensi']);
+    $intern = memberWith(['absensi'], 'editor', 'magang@example.com', 'magang');
+    memberWith(['absensi'], 'editor', 'telat@example.com', 'magang')->update(['name' => 'Telat Absen']);
     $admin = memberWith(['absensi'], 'admin', 'kepala@example.com');
-    $records = collect([$this->testUser, $editor, $admin])->map($make);
+    [$first, $second] = [$make($employee, 'karyawan'), $make($intern, 'magang')];
 
-    livewire(AttendancePage::class)->assertCanSeeTableRecords($records);
-    $this->actingAs($admin);
-    livewire(AttendancePage::class)->assertCanSeeTableRecords($records);
-    $this->actingAs($editor);
-    livewire(AttendancePage::class)->assertCanSeeTableRecords([$records[1]])->assertCanNotSeeTableRecords([$records[0], $records[2]]);
+    foreach ([$this->testUser, $admin->fresh()] as $viewer) {
+        // Berganti pengguna di sesi yang sama dianggap kata sandi berubah.
+        session()->forget('password_hash_web');
+        $this->actingAs($viewer);
+        livewire(EmployeeAttendance::class)->assertCanSeeTableRecords([$first])->assertCanNotSeeTableRecords([$second]);
+        livewire(InternAttendance::class)->assertCanSeeTableRecords([$second])->assertCanNotSeeTableRecords([$first])->assertSee('1 dari 2 orang')->assertSee('Belum: Telat Absen');
+        $this->get("{$this->base}/absensi/magang")->assertOk();
+    }
+
+    session()->forget('password_hash_web');
+    $this->actingAs($intern->fresh());
+    livewire(AttendancePage::class)->assertCanSeeTableRecords([$second])->assertCanNotSeeTableRecords([$first]);
+    $this->get("{$this->base}/absensi/karyawan")->assertForbidden();
+    $this->get("{$this->base}/absensi/magang")->assertForbidden();
+});
+
+it('asks interns for a daily journal and lets nobody else write it', function () {
+    $intern = memberWith(['absensi'], 'editor', 'magang@example.com', 'magang');
+    $this->actingAs($intern->fresh());
+    $journal = ['activity' => 'Merapikan katalog', 'learning' => 'Cara memberi kode barang', 'obstacle' => 'Tiga foto belum ada'];
+
+    livewire(AttendancePage::class)
+        ->assertSee('Magang (MagangHub)')
+        ->assertDontSee('Jurnal MagangHub')
+        ->call('clock', 'in', 0, 0, 5)
+        ->assertSee('Jurnal MagangHub')
+        ->callAction('journal', ['activity' => 'Saja'])
+        ->assertHasActionErrors(['learning', 'obstacle']);
+    livewire(AttendancePage::class)->callAction('journal', $journal)->assertHasNoActionErrors()->assertSee('Merapikan katalog');
+
+    $record = Attendance::sole();
+    expect($record->only(array_keys($journal)))->toBe($journal)->and($record->member_type)->toBe(MemberType::Intern);
+
+    $this->actingAs($this->testUser);
+    livewire(InternAttendance::class)->assertSee('Merapikan katalog')->mountTableAction('journal', $record)->call('callMountedTableAction')->assertForbidden();
+    expect($record->fresh()->activity)->toBe('Merapikan katalog');
+});
+
+it('shows no journal to employees and moves today when the status changes', function () {
+    $user = memberWith(['absensi']);
+    $this->actingAs($user->fresh());
+    livewire(AttendancePage::class)->call('clock', 'in', 0, 0, 5)->assertDontSee('Jurnal MagangHub');
+
+    app(TeamService::class)->changeAccess($this->testCompany, $user, 'editor', ['absensi'], MemberType::Intern);
+    livewire(AttendancePage::class)->assertSee('Jurnal MagangHub');
+});
+
+it('lets only the superadmin correct a forgotten clock-out', function () {
+    Carbon::setTestNow(Carbon::parse('2026-03-12 09:00', 'Asia/Jakarta')->utc());
+    $user = memberWith(['absensi']);
+    $admin = memberWith(['absensi'], 'admin', 'kepala@example.com');
+    $record = Attendance::create(['user_id' => $user->id, 'date' => '2026-03-11', 'in_at' => Carbon::parse('2026-03-11 08:00', 'Asia/Jakarta')->utc(), 'in_latitude' => 0, 'in_longitude' => 0, 'in_accuracy' => 5]);
+
+    $this->actingAs($admin->fresh());
+    livewire(EmployeeAttendance::class)->assertTableActionHidden('correct', $record);
+
+    $this->actingAs($this->testUser);
+    livewire(EmployeeAttendance::class)
+        ->callTableAction('correct', $record, ['in_at' => '2026-03-11 08:00', 'out_at' => '2026-03-11 07:00', 'reason' => 'Lupa'])
+        ->assertHasTableActionErrors(['out_at'])
+        ->setTableActionData(['out_at' => '2026-03-11 17:00'])
+        ->callMountedTableAction()
+        ->assertHasNoTableActionErrors()
+        ->assertSee('Diisi superadmin');
+
+    expect($record->fresh())->out_at->toDateTimeString()->toBe('2026-03-11 10:00:00')->in_at->toDateTimeString()->toBe('2026-03-11 01:00:00')->correction->toContain('12/03/2026: Lupa');
+
+    $this->actingAs($user->fresh());
+    livewire(AttendancePage::class)->assertSee('Lupa')->assertTableActionHidden('correct', $record->fresh());
 });

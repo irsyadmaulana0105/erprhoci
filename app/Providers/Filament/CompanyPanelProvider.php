@@ -24,6 +24,8 @@ use App\Filament\Company\Pages\CreateCompany;
 use App\Filament\Company\Pages\ManageCompany;
 use App\Filament\Company\Pages\Reports;
 use App\Filament\Company\Pages\Rochi\AttendancePage;
+use App\Filament\Company\Pages\Rochi\EmployeeAttendance;
+use App\Filament\Company\Pages\Rochi\InternAttendance;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Users;
 use App\Filament\Company\Pages\Service\ConnectedAccount;
@@ -175,7 +177,10 @@ class CompanyPanelProvider extends PanelProvider
                 ...match ($apps) {
                     [PortalApp::Documents] => OfferingResource::getNavigationItems(),
                     [PortalApp::Projects] => [...ProjectResource::getNavigationItems(), ...ReminderResource::getNavigationItems()],
-                    [PortalApp::Attendance] => AttendancePage::getNavigationItems(),
+                    [PortalApp::Attendance] => [
+                        ...AttendancePage::getNavigationItems(),
+                        ...(EmployeeAttendance::canAccess() ? [...EmployeeAttendance::getNavigationItems(), ...InternAttendance::getNavigationItems()] : []),
+                    ],
                     [PortalApp::Cash] => CashEntryResource::getNavigationItems(),
                     default => [
                         ...(AppAccess::allows(PortalApp::Documents, PortalApp::Projects) ? ReminderResource::getNavigationItems() : []),

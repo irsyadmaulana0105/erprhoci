@@ -10,7 +10,7 @@
 
 <x-filament-panels::page>
     @if ($apps === [])
-        <p class="max-w-prose text-gray-700 dark:text-gray-300">Akun Anda belum diberi akses ke aplikasi apa pun. Minta pemilik portal membukanya di menu Pengguna.</p>
+        <p class="max-w-prose text-gray-700 dark:text-gray-300">Akun Anda belum diberi akses ke aplikasi apa pun. Minta superadmin membukanya di menu Pengguna.</p>
     @endif
 
     <nav aria-label="Aplikasi" class="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">

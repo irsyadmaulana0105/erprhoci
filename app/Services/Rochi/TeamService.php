@@ -4,9 +4,11 @@ namespace App\Services\Rochi;
 
 use App\Actions\FilamentCompanies\AddCompanyEmployee;
 use App\Enums\Common\AddressType;
+use App\Enums\Rochi\MemberType;
 use App\Enums\Setting\DateFormat;
 use App\Models\Company;
 use App\Models\Employeeship;
+use App\Models\Rochi\Attendance;
 use App\Models\User;
 use App\Services\CompanyDefaultService;
 use App\Services\CompanySettingsService;
@@ -18,7 +20,7 @@ use Illuminate\Support\Str;
 class TeamService
 {
     /**
-     * @param  array{name: string, email: string, password: string, role: string, apps: array<string>}  $data
+     * @param  array{name: string, email: string, password: string, role: string, apps: array<string>, member_type?: string}  $data
      */
     public function addMember(User $owner, Company $company, array $data): User
     {
@@ -32,7 +34,7 @@ class TeamService
             ]);
 
             app(AddCompanyEmployee::class)->add($owner, $company, $user->email, $data['role']);
-            self::changeAccess($company, $user, $data['role'], $data['apps']);
+            self::changeAccess($company, $user, $data['role'], $data['apps'], MemberType::from($data['member_type'] ?? MemberType::Employee->value));
 
             $user->unsetRelations()->switchCompany($company);
 
@@ -43,12 +45,16 @@ class TeamService
     /**
      * @param  array<string>  $apps
      */
-    public static function changeAccess(Company $company, User $user, string $role, array $apps): void
+    public static function changeAccess(Company $company, User $user, string $role, array $apps, MemberType $type): void
     {
         Employeeship::query()->whereBelongsTo($company)->whereBelongsTo($user)->sole()->update([
             'role' => $role,
             'apps' => array_values($apps),
+            'member_type' => $type,
         ]);
+
+        // Absen hari ini ikut pindah, supaya jurnalnya langsung bisa diisi.
+        Attendance::query()->whereBelongsTo($user)->whereDate('date', company_today()->toDateString())->update(['member_type' => $type]);
     }
 
     public function changePassword(User $user, string $password): void

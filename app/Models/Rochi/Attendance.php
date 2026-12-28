@@ -3,6 +3,7 @@
 namespace App\Models\Rochi;
 
 use App\Concerns\CompanyOwned;
+use App\Enums\Rochi\MemberType;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,12 +13,17 @@ class Attendance extends Model
     use CompanyOwned;
 
     protected $fillable = [
-        'company_id', 'user_id', 'date',
+        'company_id', 'user_id', 'member_type', 'date', 'activity', 'learning', 'obstacle', 'correction',
         'in_at', 'in_latitude', 'in_longitude', 'in_accuracy',
         'out_at', 'out_latitude', 'out_longitude', 'out_accuracy',
     ];
 
+    protected $attributes = [
+        'member_type' => 'karyawan',
+    ];
+
     protected $casts = [
+        'member_type' => MemberType::class,
         'date' => 'date',
         'in_at' => 'datetime',
         'out_at' => 'datetime',

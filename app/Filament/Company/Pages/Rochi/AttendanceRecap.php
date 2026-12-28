@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Filament\Company\Pages\Rochi;
+
+use App\Enums\Rochi\MemberType;
+use App\Enums\Rochi\PortalApp;
+use App\Models\Employeeship;
+use App\Models\Rochi\Attendance;
+use App\Services\Rochi\AppAccess;
+use App\Services\Rochi\AttendanceTable;
+use Filament\Facades\Filament;
+use Filament\Pages\Page;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+
+abstract class AttendanceRecap extends Page implements HasTable
+{
+    use InteractsWithTable;
+
+    protected static string $view = 'filament.company.rochi.attendance-recap';
+
+    abstract public static function memberType(): MemberType;
+
+    public static function canAccess(): bool
+    {
+        return AppAccess::allows(PortalApp::Attendance) && auth()->user()->hasCompanyRole(Filament::getTenant(), 'admin');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return static::memberType()->getLabel();
+    }
+
+    public function getTitle(): string
+    {
+        return 'Rekap ' . static::memberType()->getLabel();
+    }
+
+    public function table(Table $table): Table
+    {
+        $type = static::memberType();
+
+        return AttendanceTable::configure($table, showsNames: true, showsJournal: $type === MemberType::Intern)
+            ->query(static fn () => Attendance::query()->with(['user', 'company'])->where('member_type', $type))
+            ->pushFilters([
+                SelectFilter::make('user_id')
+                    ->label('Nama')
+                    ->options(static fn () => Filament::getTenant()->allUsers()->pluck('name', 'id')),
+            ]);
+    }
+
+    protected function getViewData(): array
+    {
+        $members = Employeeship::query()
+            ->with('user')
+            ->whereBelongsTo(Filament::getTenant())
+            ->where('member_type', static::memberType())
+            ->whereJsonContains('apps', PortalApp::Attendance->value)
+            ->get()
+            ->pluck('user.name', 'user_id');
+
+        $present = Attendance::query()->whereDate('date', company_today()->toDateString())->pluck('user_id');
+
+        return [
+            'label' => static::memberType()->getLabel(),
+            'total' => $members->count(),
+            'missing' => $members->except($present->all())->sort()->values(),
+        ];
+    }
+}

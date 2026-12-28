@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Rochi\MemberType;
 use App\Models\Common\Contact;
 use App\Models\Core\Department;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +25,7 @@ class Employeeship extends FilamentCompaniesEmployeeship
         'contact_id',
         'role',
         'apps',
+        'member_type',
         'employment_type',
         'hire_date',
         'start_date',
@@ -48,6 +50,7 @@ class Employeeship extends FilamentCompaniesEmployeeship
 
     protected $casts = [
         'apps' => 'array',
+        'member_type' => MemberType::class,
     ];
 
     public function company(): BelongsTo

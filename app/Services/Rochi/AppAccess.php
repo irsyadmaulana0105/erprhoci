@@ -4,6 +4,8 @@ namespace App\Services\Rochi;
 
 use App\Enums\Rochi\PortalApp;
 use App\Filament\Company\Pages\Rochi\AttendancePage;
+use App\Filament\Company\Pages\Rochi\EmployeeAttendance;
+use App\Filament\Company\Pages\Rochi\InternAttendance;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Users;
 use App\Filament\Company\Resources\Rochi\CashEntryResource;
@@ -65,7 +67,7 @@ class AppAccess
 
         return match (true) {
             in_array($page, [Overview::class, Users::class, RedirectToHomeController::class], true) => [],
-            $page === AttendancePage::class => [PortalApp::Attendance],
+            in_array($page, [AttendancePage::class, EmployeeAttendance::class, InternAttendance::class], true) => [PortalApp::Attendance],
             str_starts_with($page, ProjectResource::class . '\\') => [PortalApp::Projects],
             str_starts_with($page, CashEntryResource::class . '\\') => [PortalApp::Cash],
             str_starts_with($page, ReminderResource::class . '\\') => [PortalApp::Documents, PortalApp::Projects],

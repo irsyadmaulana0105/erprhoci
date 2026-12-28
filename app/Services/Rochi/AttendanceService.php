@@ -2,6 +2,8 @@
 
 namespace App\Services\Rochi;
 
+use App\Enums\Rochi\MemberType;
+use App\Models\Employeeship;
 use App\Models\Rochi\Attendance;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -22,6 +24,14 @@ class AttendanceService
             ?? $records->whereDate('date', company_today()->toDateString())->first();
     }
 
+    public static function typeOf(User $user): MemberType
+    {
+        return Employeeship::query()
+            ->where('company_id', $user->current_company_id)
+            ->whereBelongsTo($user)
+            ->first()?->member_type ?? MemberType::Employee;
+    }
+
     public function clockIn(User $user, float $latitude, float $longitude, int $accuracy): bool
     {
         if ($this->current($user)) {
@@ -31,6 +41,7 @@ class AttendanceService
         try {
             Attendance::create([
                 'user_id' => $user->id,
+                'member_type' => self::typeOf($user),
                 'date' => company_today()->toDateString(),
                 'in_at' => now(),
                 'in_latitude' => $latitude,

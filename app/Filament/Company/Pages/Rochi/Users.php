@@ -2,8 +2,10 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
+use App\Enums\Rochi\MemberType;
 use App\Enums\Rochi\PortalApp;
 use App\Models\Company;
+use App\Models\Employeeship;
 use App\Models\User;
 use App\Services\Rochi\AppAccess;
 use App\Services\Rochi\TeamService;
@@ -69,13 +71,15 @@ class Users extends Page implements HasTable
             ->query(static fn () => User::query()->whereKey($company->fresh()->allUsers()->pluck('id')))
             ->defaultSort('name')
             ->columns([
-                Tables\Columns\TextColumn::make('name')->label('Nama')->searchable()->weight('medium'),
-                Tables\Columns\TextColumn::make('email')->searchable(),
+                Tables\Columns\TextColumn::make('name')->label('Nama')->description(static fn (User $record) => $record->email)->searchable(['name', 'email'])->weight('medium'),
                 Tables\Columns\TextColumn::make('role')
                     ->label('Peran')
                     ->state(static fn (User $record) => $record->ownsCompany($company)
-                        ? 'Pemilik'
+                        ? 'Superadmin'
                         : self::roles()[$company->users()->whereKey($record->id)->first()?->employeeship->role] ?? 'Belum diatur'),
+                Tables\Columns\TextColumn::make('member_type')
+                    ->label('Status')
+                    ->state(static fn (User $record) => $record->ownsCompany($company) ? null : self::typeOf($record, $company)),
                 Tables\Columns\TextColumn::make('apps')
                     ->label('Aplikasi')
                     ->state(static fn (User $record) => implode(', ', array_map(static fn (PortalApp $app) => $app->getLabel(), AppAccess::appsFor($record, $company))))
@@ -100,11 +104,12 @@ class Users extends Page implements HasTable
                     ->modalSubmitActionLabel('Simpan')
                     ->fillForm(static fn (User $record) => [
                         'role' => $company->users()->whereKey($record->id)->first()?->employeeship->role,
+                        'member_type' => self::typeOf($record, $company)->value,
                         'apps' => array_column(AppAccess::appsFor($record, $company), 'value'),
                     ])
                     ->form(self::accessFields())
                     ->action(static function (User $record, array $data, TeamService $team) use ($company) {
-                        $team->changeAccess($company, $record, $data['role'], $data['apps']);
+                        $team->changeAccess($company, $record, $data['role'], $data['apps'], MemberType::from($data['member_type']));
 
                         Notification::make()->success()->title("Akses {$record->name} diubah")->send();
                     }),
@@ -116,6 +121,11 @@ class Users extends Page implements HasTable
                     ->modalDescription(static fn (User $record) => "{$record->name} tidak bisa membuka portal lagi. Dokumen yang pernah dibuatnya tetap ada.")
                     ->action(static fn (User $record, TeamService $team) => $team->removeMember($company, $record)),
             ]);
+    }
+
+    private static function typeOf(User $user, Company $company): MemberType
+    {
+        return Employeeship::query()->whereBelongsTo($company)->whereBelongsTo($user)->first()?->member_type ?? MemberType::Employee;
     }
 
     private static function roles(): array
@@ -131,6 +141,11 @@ class Users extends Page implements HasTable
                 ->options(PortalApp::class)
                 ->descriptions(array_combine(array_column(PortalApp::cases(), 'value'), array_map(static fn (PortalApp $app) => $app->getDescription(), PortalApp::cases())))
                 ->nestedRecursiveRules([Rule::enum(PortalApp::class)])
+                ->required(),
+            Radio::make('member_type')
+                ->label('Status')
+                ->options(MemberType::class)
+                ->default(MemberType::Employee->value)
                 ->required(),
             self::roleField(),
         ];

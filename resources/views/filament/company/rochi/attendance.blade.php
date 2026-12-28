@@ -1,3 +1,7 @@
+@php
+    use App\Enums\Rochi\MemberType;
+@endphp
+
 <x-filament-panels::page>
     <section
         aria-labelledby="clock-heading"
@@ -6,14 +10,6 @@
             busy: false,
             problem: '',
             secure: window.isSecureContext,
-            offset: {{ $now->getTimestampMs() }} - Date.now(),
-            clock: '{{ $now->format('H:i:s') }}',
-            timer: null,
-            init() {
-                const format = new Intl.DateTimeFormat('en-GB', { timeZone: @js($now->timezoneName), timeStyle: 'medium' })
-                this.timer = setInterval(() => this.clock = format.format(Date.now() + this.offset), 1000)
-            },
-            destroy() { clearInterval(this.timer) },
             send(side) {
                 if (side === 'out' && ! confirm('Absen pulang sekarang? Setelah ini jamnya tidak bisa diubah.')) return
                 this.problem = ''
@@ -33,8 +29,23 @@
             },
         }"
     >
-        <h2 id="clock-heading" class="text-sm text-gray-700 dark:text-gray-300">{{ $now->locale('id')->translatedFormat('l, j F Y') }}</h2>
-        <p class="mt-1 text-5xl font-semibold tabular-nums text-gray-950 dark:text-white" x-text="clock" wire:ignore>{{ $now->format('H:i:s') }}</p>
+        <h2 id="clock-heading" class="text-sm text-gray-700 dark:text-gray-300">{{ $now->locale('id')->translatedFormat('l, j F Y') }}, {{ $type->getLabel() }}</h2>
+        {{-- Jam berdiri sendiri supaya tidak ikut berhenti saat halaman diperbarui Livewire. --}}
+        <p
+            wire:ignore
+            class="mt-1 text-5xl font-semibold tabular-nums text-gray-950 dark:text-white"
+            x-data="{
+                offset: {{ $now->getTimestampMs() }} - Date.now(),
+                clock: '{{ $now->format('H:i:s') }}',
+                timer: null,
+                init() {
+                    const format = new Intl.DateTimeFormat('en-GB', { timeZone: @js($now->timezoneName), timeStyle: 'medium' })
+                    this.timer = setInterval(() => this.clock = format.format(Date.now() + this.offset), 1000)
+                },
+                destroy() { clearInterval(this.timer) },
+            }"
+            x-text="clock"
+        >{{ $now->format('H:i:s') }}</p>
 
         <p class="mt-3 text-gray-700 dark:text-gray-300">
             @if ($next === 'in')
@@ -63,6 +74,29 @@
 
         <p role="alert" x-show="problem" x-cloak x-text="problem" class="mt-4 max-w-prose font-medium text-danger-700 dark:text-danger-400"></p>
     </section>
+
+    @if ($type === MemberType::Intern && $inAt)
+        <section aria-labelledby="journal-heading">
+            <h2 id="journal-heading" class="text-lg font-semibold text-gray-950 dark:text-white">Jurnal MagangHub</h2>
+            <p class="mt-1 max-w-prose text-gray-700 dark:text-gray-300">
+                {{ $journal ? 'Tersimpan di portal. Salin tiap bagian ke isian yang sama di situs MagangHub.' : 'Belum diisi. Tulis sebelum pulang, lalu salin ke situs MagangHub.' }}
+            </p>
+
+            @foreach ($journal as $label => $text)
+                <div class="mt-4 border-t border-gray-300 pt-4 dark:border-gray-700" x-data="{ copied: false }">
+                    <div class="flex items-center justify-between gap-4">
+                        <h3 class="font-medium text-gray-950 dark:text-white">{{ $label }}</h3>
+                        <x-filament::button color="gray" size="sm" class="min-h-11" x-on:click="navigator.clipboard.writeText($refs.text.textContent).then(() => { copied = true; setTimeout(() => copied = false, 2000) })">
+                            <span x-text="copied ? 'Tersalin' : 'Salin'">Salin</span><span class="sr-only"> {{ $label }}</span>
+                        </x-filament::button>
+                    </div>
+                    <p x-ref="text" class="mt-1 max-w-prose whitespace-pre-line text-gray-700 dark:text-gray-300">{{ $text }}</p>
+                </div>
+            @endforeach
+
+            <div class="mt-5">{{ $this->journalAction }}</div>
+        </section>
+    @endif
 
     {{ $this->table }}
 </x-filament-panels::page>

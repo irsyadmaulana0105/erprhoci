@@ -2,20 +2,19 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
+use App\Enums\Rochi\MemberType;
 use App\Enums\Rochi\PortalApp;
 use App\Models\Rochi\Attendance;
 use App\Services\CompanySettingsService;
 use App\Services\Rochi\AppAccess;
 use App\Services\Rochi\AttendanceService;
-use Filament\Facades\Filament;
-use Filament\Forms\Components\DatePicker;
+use App\Services\Rochi\AttendanceTable;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Validator;
 
 class AttendancePage extends Page implements HasTable
@@ -25,6 +24,8 @@ class AttendancePage extends Page implements HasTable
     protected static ?string $slug = 'absensi';
 
     protected static ?string $title = 'Absensi';
+
+    protected static ?string $navigationLabel = 'Absen saya';
 
     protected static ?string $navigationIcon = 'heroicon-o-clock';
 
@@ -53,49 +54,33 @@ class AttendancePage extends Page implements HasTable
             : Notification::make()->warning()->title("Absen {$word} hari ini sudah tercatat sebelumnya")->send();
     }
 
+    public function journalAction(): Action
+    {
+        $attendance = fn () => app(AttendanceService::class)->current(auth()->user());
+
+        return Action::make('journal')
+            ->label(fn () => filled($attendance()?->activity) ? 'Ubah jurnal' : 'Isi jurnal hari ini')
+            ->color('gray')
+            ->size('xl')
+            ->visible(fn () => $attendance()?->member_type === MemberType::Intern)
+            ->modalHeading('Jurnal hari ini')
+            ->modalSubmitActionLabel('Simpan jurnal')
+            ->fillForm(fn () => $attendance()?->only(['activity', 'learning', 'obstacle']) ?? [])
+            ->form(AttendanceTable::journalFields())
+            ->action(function (array $data) use ($attendance) {
+                $attendance()?->update($data);
+
+                Notification::make()->success()->title('Jurnal tersimpan')->send();
+            });
+    }
+
     public function table(Table $table): Table
     {
-        $company = Filament::getTenant();
-        $seesEveryone = auth()->user()->hasCompanyRole($company, 'admin');
-        $timezone = CompanySettingsService::getDefaultTimezone();
+        $user = auth()->user();
 
-        $time = static fn (string $side, string $label) => Tables\Columns\TextColumn::make("{$side}_at")
-            ->label($label)
-            ->dateTime('H:i', $timezone)
-            ->description(static fn (Attendance $record) => $record->{"{$side}_at"} ? "Lihat lokasi (± {$record->{"{$side}_accuracy"}} m)" : null)
-            ->url(static fn (Attendance $record) => $record->mapUrl($side), shouldOpenInNewTab: true);
-
-        return $table
-            ->heading($seesEveryone ? 'Rekap semua orang' : 'Riwayat saya')
-            ->query(static fn () => Attendance::query()->with('user')->when(! $seesEveryone, static fn (Builder $query) => $query->whereBelongsTo(auth()->user())))
-            ->defaultSort('in_at', 'desc')
-            ->columns([
-                Tables\Columns\TextColumn::make('date')->label('Tanggal')->date('j M Y')->sortable(),
-                Tables\Columns\TextColumn::make('user.name')->label('Nama')->searchable($seesEveryone)->weight('medium')->visible($seesEveryone),
-                $time('in', 'Masuk'),
-                $time('out', 'Pulang')->placeholder('Belum absen'),
-                Tables\Columns\TextColumn::make('duration')->label('Lama')->state(static fn (Attendance $record) => $record->duration()),
-            ])
-            ->filters([
-                Tables\Filters\Filter::make('period')
-                    ->form([
-                        DatePicker::make('from')->label('Dari')->default(static fn () => company_today()->startOfMonth()->toDateString()),
-                        DatePicker::make('until')->label('Sampai'),
-                    ])
-                    ->query(static fn (Builder $query, array $data) => $query
-                        ->when($data['from'] ?? null, static fn (Builder $query, string $date) => $query->whereDate('date', '>=', $date))
-                        ->when($data['until'] ?? null, static fn (Builder $query, string $date) => $query->whereDate('date', '<=', $date)))
-                    ->indicateUsing(static fn (array $data) => array_filter([
-                        'from' => ($data['from'] ?? null) ? 'Dari ' . date('d/m/Y', strtotime($data['from'])) : null,
-                        'until' => ($data['until'] ?? null) ? 'Sampai ' . date('d/m/Y', strtotime($data['until'])) : null,
-                    ])),
-                Tables\Filters\SelectFilter::make('user_id')
-                    ->label('Nama')
-                    ->options(static fn () => $company->allUsers()->pluck('name', 'id'))
-                    ->visible($seesEveryone),
-            ])
-            ->emptyStateHeading('Belum ada absen pada rentang ini')
-            ->emptyStateDescription('Tekan Absen masuk di atas, atau ubah tanggal di Filter.');
+        return AttendanceTable::configure($table, showsNames: false, showsJournal: AttendanceService::typeOf($user) === MemberType::Intern)
+            ->heading('Riwayat saya')
+            ->query(static fn () => Attendance::query()->whereBelongsTo($user));
     }
 
     protected function getViewData(): array
@@ -112,6 +97,12 @@ class AttendancePage extends Page implements HasTable
             'inAt' => $attendance?->in_at->timezone($timezone)->format('H:i'),
             'outAt' => $attendance?->out_at?->timezone($timezone)->format('H:i'),
             'now' => company_now(),
+            'type' => $attendance?->member_type ?? AttendanceService::typeOf(auth()->user()),
+            'journal' => filled($attendance?->activity) ? [
+                'Uraian aktivitas' => $attendance->activity,
+                'Pembelajaran yang diperoleh' => $attendance->learning,
+                'Kendala yang dialami' => $attendance->obstacle,
+            ] : [],
         ];
     }
 }
