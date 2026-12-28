@@ -11,7 +11,8 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__ . '/../routes/console.php',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Halaman cetak dibuka di luar panel, jadi tamu diarahkan ke halaman login panel.
+        $middleware->redirectGuestsTo(static fn () => route('filament.company.auth.login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

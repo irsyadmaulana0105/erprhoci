@@ -3,18 +3,17 @@
 @section('title', 'PO')
 
 @php
-    $brand = mb_strtoupper($letter->company->name);
     $isCancelled = $letter->record->status === \App\Enums\Rochi\PurchaseOrderStatus::Cancelled;
-    $order = ['quote_reference' => 'Ref. Penawaran', 'project' => 'Proyek / Divisi', 'expected_date' => 'Batas Pengiriman', 'payment_terms' => 'Syarat Pembayaran', 'delivery_address' => 'Alamat Pengiriman (Ship To)'];
-    $contact = ['attention' => 'UP / PIC', 'phone' => 'Telp / WA', 'email' => 'Email'];
+    $order = ['quote_reference', 'project', 'expected_date', 'payment_terms', 'delivery_address'];
+    $contact = ['attention', 'phone', 'email'];
 @endphp
 
 @section('content')
     <div class="title">
         <h1>{{ $letter->text('title') }}{{ $isCancelled ? ' DIBATALKAN' : '' }}</h1>
         <dl>
-            <dt>No. PO:</dt><dd>{{ $letter->mark('number') }}</dd>
-            <dt>Tanggal PO:</dt><dd>{{ $letter->mark('date') }}</dd>
+            <dt>{{ $letter->text('tag_number') }}</dt><dd>{{ $letter->mark('number') }}</dd>
+            <dt>{{ $letter->text('tag_date') }}</dt><dd>{{ $letter->mark('date') }}</dd>
         </dl>
     </div>
     @include('rochi.print.blocks', ['contact' => $contact, 'reference' => $order])
@@ -23,7 +22,7 @@
     @include('rochi.print.items')
 
     @if ($letter->shows('notes'))
-        <div class="notes"><h2>Catatan:</h2><p>{{ $letter->mark('notes') }}</p></div>
+        <div class="notes"><h2>{{ $letter->text('tag_notes') }}</h2><p>{{ $letter->mark('notes') }}</p></div>
     @endif
     @include('rochi.print.terms', ['count' => 4])
     <div class="signatures">
@@ -32,11 +31,11 @@
             <p class="signature"><strong>{{ $letter->value('attention') }}</strong>{{ $letter->text('vendor_sign_foot') }}</p>
         </div>
         <div>
-            <p class="heading">{{ $letter->text('maker_sign') }}<br>{{ $brand }}</p>
+            <p class="heading">{{ $letter->text('maker_sign') }}<br>{{ $letter->text('sign_company') }}</p>
             @include('rochi.print.signature', ['key' => 'po_maker'])
         </div>
         <div>
-            <p class="heading">{{ $letter->text('approver_sign') }}<br>{{ $brand }}</p>
+            <p class="heading">{{ $letter->text('approver_sign') }}<br>{{ $letter->text('sign_company') }}</p>
             @include('rochi.print.signature', ['key' => 'po_approver'])
         </div>
     </div>

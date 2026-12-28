@@ -243,3 +243,65 @@ it('finds the price columns by their content when a scan misspells the headings'
     expect(array_column($items, 'description'))->toBe(['Pompa', 'Panel'])
         ->and(array_column($items, 'unit_price'))->toBe([1_500_000.0, 7_250_000.0]);
 });
+
+function wordFile(array $before, array $table, array $widths, array $after = []): string
+{
+    $paragraph = static fn (string $text) => '<w:p><w:r><w:t xml:space="preserve">' . str_replace(["\t", "\n"], ['</w:t><w:tab/><w:t>', '</w:t><w:br/><w:t>'], e($text)) . '</w:t></w:r></w:p>';
+    $rows = implode('', array_map(static fn (array $row) => '<w:tr>' . implode('', array_map(static fn (string $cell) => "<w:tc>{$paragraph($cell)}</w:tc>", $row)) . '</w:tr>', $table));
+    $grid = implode('', array_map(static fn (int $width) => "<w:gridCol w:w=\"{$width}\"/>", $widths));
+    $path = tempnam(sys_get_temp_dir(), 'wd');
+
+    $zip = new ZipArchive;
+    $zip->open($path, ZipArchive::OVERWRITE);
+    $zip->addFromString('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+    $zip->addFromString('word/document.xml', '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' . implode('', array_map($paragraph, $before)) . "<w:tbl><w:tblGrid>{$grid}</w:tblGrid>{$rows}</w:tbl>" . implode('', array_map($paragraph, $after)) . '</w:body></w:document>');
+    $zip->close();
+
+    return $path;
+}
+
+function wordOrder(): string
+{
+    return wordFile(['PURCHASE ORDER', "No. PO\t: 4500012345", "Kepada:\nPT Contoh Klien Makmur"], [
+        ['No.', 'Kode / Tipe', 'Deskripsi Barang / Jasa & Spesifikasi', 'Qty', 'Satuan', 'Harga Satuan (Rp)', 'Total Harga (Rp)'],
+        ['1', 'MTR-750', "Servo motor 750 W\nLengkap dengan driver", '2', 'Unit', '4.500.000', '9.000.000'],
+        ['2', 'PNL-01', 'Panel kontrol IP65', '1', 'Set', '7.250.000', '7.250.000'],
+    ], [500, 1000, 3200, 600, 800, 1500, 1500], ['Subtotal 16.250.000']);
+}
+
+it('fills a purchase order from a Word file', function () {
+    useRupiah($this->testCompany);
+    Vendor::factory()->create(['company_id' => $this->testCompany->id, 'name' => 'PT Contoh Klien Makmur']);
+
+    livewire(CreatePurchaseOrder::class)
+        ->callAction('fillFromDocument', ['file' => UploadedFile::fake()->createWithContent('pesanan.docx', file_get_contents(wordOrder()))])
+        ->assertHasNoActionErrors()
+        ->assertSee('Hasil baca dari pesanan.docx')
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(PurchaseOrder::sole())->subtotal->toBe(16_250_000_00)
+        ->items->pluck('unit_price', 'code')->all()->toBe(['MTR-750' => 4_500_000_00, 'PNL-01' => 7_250_000_00]);
+});
+
+it('fills a quotation from a text note', function (string $content) {
+    useRupiah($this->testCompany);
+
+    $page = livewire(CreateEstimate::class)
+        ->callAction('fillFromDocument', ['file' => UploadedFile::fake()->createWithContent('catatan.txt', $content)])
+        ->assertHasNoActionErrors()
+        ->assertSee('Tambahkan PT Contoh Klien Makmur');
+
+    expect(array_column($page->get('data.lineItems'), 'quantity'))->toEqual([2, 50, 1]);
+})->with(['UTF-8' => [CHAT], 'Notepad UTF-16' => ["\xFF\xFE" . mb_convert_encoding(CHAT, 'UTF-16LE', 'UTF-8')]]);
+
+it('explains which files it cannot read', function (string $content, string $message) {
+    $path = tempnam(sys_get_temp_dir(), 'rd');
+    file_put_contents($path, $content);
+
+    expect(static fn () => app(TextExtractor::class)->fromFile($path))->toThrow(UnreadableDocument::class, $message);
+})->with([
+    'old Word' => ["\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1" . str_repeat("\0", 600), 'Simpan Sebagai .docx'],
+    'empty note' => [" \n ", 'kosong'],
+    'zip' => ["PK\x05\x06" . str_repeat("\0", 18), 'belum bisa dibaca'],
+]);

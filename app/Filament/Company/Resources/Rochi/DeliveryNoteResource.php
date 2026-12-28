@@ -5,6 +5,7 @@ namespace App\Filament\Company\Resources\Rochi;
 use App\Enums\Rochi\DeliveryNoteStatus;
 use App\Filament\Company\Resources\Rochi\DeliveryNoteResource\Pages;
 use App\Filament\Forms\Components\CreateClientSelect;
+use App\Filament\Forms\Components\CreateOfferingSelect;
 use App\Filament\Forms\Components\LetterNumberInput;
 use App\Models\Common\Client;
 use App\Models\Common\Offering;
@@ -83,11 +84,8 @@ class DeliveryNoteResource extends Resource
                         ->addActionLabel('Tambah barang')
                         ->columns(12)
                         ->schema([
-                            Forms\Components\Select::make('offering_id')
+                            CreateOfferingSelect::make('offering_id')
                                 ->label('Dari katalog')
-                                ->relationship('offering', 'name')
-                                ->searchable()
-                                ->preload()
                                 ->live()
                                 ->afterStateUpdated(static function (Forms\Set $set, ?string $state) {
                                     if ($offering = Offering::find($state)) {
@@ -131,7 +129,12 @@ class DeliveryNoteResource extends Resource
                         ->placeholder('Tidak terkait proyek')
                         ->url(static fn (DeliveryNote $record) => $record->project_id ? ProjectResource::getUrl('view', ['record' => $record->project_id]) : null),
                 ]),
+            Infolists\Components\Section::make('Surat')
+                ->schema([
+                    Infolists\Components\ViewEntry::make('letter_preview')->hiddenLabel()->view('filament.company.rochi.letter-preview'),
+                ]),
             Infolists\Components\Section::make('Barang yang dikirim')
+                ->collapsed()
                 ->schema([
                     Infolists\Components\ViewEntry::make('items')
                         ->hiddenLabel()

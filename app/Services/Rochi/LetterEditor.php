@@ -6,6 +6,7 @@ use App\Concerns\ManagesLineItems;
 use App\Enums\Accounting\DocumentDiscountMethod;
 use App\Models\Accounting\DocumentLineItem;
 use App\Models\Accounting\Estimate;
+use App\Models\Rochi\DeliveryNoteItem;
 use App\Models\Rochi\PurchaseOrder;
 use App\Models\Rochi\PurchaseOrderItem;
 use Illuminate\Database\Eloquent\Model;
@@ -29,12 +30,17 @@ class LetterEditor
     /** @var array<string, array<string, int>> */
     private array $limits = [];
 
+    /** @var array<int | string, DocumentLineItem | PurchaseOrderItem | DeliveryNoteItem> */
+    private array $rows = [];
+
     /**
      * @param  array<string, ?string>  $changes
+     * @param  list<string>|null  $order  urutan baris barang: nomor baris lama atau n1, n2 untuk baris baru. Baris lama yang tidak disebut dihapus.
      */
-    public function apply(Letter $letter, array $changes): void
+    public function apply(Letter $letter, array $changes, ?array $order = null): void
     {
         $this->errors = [];
+        $this->rows = $this->arrangeRows($letter, $changes, $order);
         $record = $letter->record;
         $extra = $record->letter ?? [];
         $days = $letter->validityDays();
@@ -66,16 +72,98 @@ class LetterEditor
             throw ValidationException::withMessages($this->errors);
         }
 
-        DB::transaction(function () use ($letter, $record, $extra) {
-            foreach ($letter->lines as $line) {
-                $line->save();
-            }
+        DB::transaction(function () use ($letter, $record, $extra, $order) {
+            $this->saveRows($letter, $order !== null);
 
             $record->letter = array_filter($extra, static fn (mixed $value) => $value !== null && $value !== []) ?: null;
             $record->save();
 
             $this->recalculate($record);
         });
+    }
+
+    /**
+     * @param  array<string, ?string>  $changes
+     * @param  list<string>|null  $order
+     * @return array<int | string, DocumentLineItem | PurchaseOrderItem | DeliveryNoteItem>
+     */
+    private function arrangeRows(Letter $letter, array &$changes, ?array $order): array
+    {
+        if ($order === null) {
+            return $letter->lines;
+        }
+
+        $rows = [];
+
+        foreach ($order as $id) {
+            $isNew = str_starts_with($id, 'n');
+            abort_unless($isNew || isset($letter->lines[$id]), 422, 'Baris barang ini tidak ditemukan. Muat ulang halaman ini.');
+
+            // Baris baru yang tidak diisi apa-apa dianggap tidak jadi ditambahkan.
+            if ($isNew && collect($changes)->every(static fn (?string $value, string $key) => ! str_starts_with($key, "item.{$id}.") || str_ends_with($key, '.quantity') || blank($value))) {
+                continue;
+            }
+
+            $rows[$id] = $isNew ? $this->newRow($letter) : $letter->lines[$id];
+
+            if ($isNew) {
+                $changes += ["item.{$id}.name" => ''];
+
+                // Harga yang belum diisi dianggap nol, sama seperti di formulir.
+                if (blank($changes["item.{$id}.price"] ?? null)) {
+                    unset($changes["item.{$id}.price"]);
+                }
+            }
+        }
+
+        if (! $rows) {
+            $this->errors['rows'] = 'Surat harus punya minimal satu baris barang.';
+        }
+
+        $changes = array_filter($changes, static fn (string $key) => ! str_starts_with($key, 'item.') || isset($rows[explode('.', $key)[1]]), ARRAY_FILTER_USE_KEY);
+
+        return $rows;
+    }
+
+    private function newRow(Letter $letter): DocumentLineItem | PurchaseOrderItem | DeliveryNoteItem
+    {
+        $record = $letter->record;
+
+        return $record instanceof Estimate
+            ? $record->lineItems()->make(['quantity' => 1, 'unit_price' => 0])
+            : $record->items()->make($record instanceof PurchaseOrder ? ['quantity' => 1, 'unit_price' => 0] : ['quantity' => 1]);
+    }
+
+    private function saveRows(Letter $letter, bool $isRearranged): void
+    {
+        // Baris baru memakai pajak yang sama dengan baris lain di penawaran ini.
+        $taxes = $letter->record instanceof Estimate ? ($letter->lines ? $letter->lines[0]->taxes()->pluck('adjustments.id')->all() : QuotationTax::ids()) : [];
+        $position = 0;
+
+        foreach ($this->rows as $line) {
+            $isNew = ! $line->exists;
+
+            if ($isRearranged) {
+                $line->setAttribute($line instanceof DocumentLineItem ? 'line_number' : 'sort', ++$position);
+            }
+
+            $line->save();
+
+            if ($isNew && $line instanceof DocumentLineItem) {
+                $line->adjustments()->sync($taxes);
+            }
+        }
+
+        foreach ($letter->lines as $line) {
+            if (! in_array($line, $this->rows, true)) {
+                $line->delete();
+            }
+        }
+    }
+
+    private function rowNumber(string $id): int
+    {
+        return (int) array_search($id, array_map(strval(...), array_keys($this->rows)), true) + 1;
     }
 
     private function changeField(Letter $letter, string $key, string $value, array &$extra): void
@@ -180,7 +268,7 @@ class LetterEditor
     private function changeItem(Letter $letter, string $key, string $value): void
     {
         [, $index, $field] = [...explode('.', $key), null, null];
-        $line = $letter->lines[(int) $index] ?? null;
+        $line = $this->rows[$index] ?? null;
 
         $columns = match (true) {
             $line instanceof DocumentLineItem => ['name' => 'name', 'detail' => 'description', 'quantity' => 'quantity', 'unit' => 'unit', 'price' => 'unit_price'],
@@ -189,7 +277,7 @@ class LetterEditor
         };
         $column = $columns[$field] ?? null;
 
-        abort_unless($line && $column && ctype_digit((string) $index), 422, 'Bagian surat ini tidak bisa diubah dari sini.');
+        abort_unless($line && $column, 422, 'Bagian surat ini tidak bisa diubah dari sini.');
 
         if ($field === 'quantity' || $field === 'price') {
             $number = self::parseNumber($value);
@@ -197,7 +285,7 @@ class LetterEditor
             $precision = $isPrice ? currency($letter->record->currency_code ?: 'IDR')->getPrecision() : 0;
 
             if ($number === null || ($isPrice ? $number < 0 : $number < 0.01) || $number > ($isPrice ? self::MAX_AMOUNT : 9_999_999_999)) {
-                $this->errors[$key] = ($isPrice ? 'Harga' : 'Jumlah') . ' baris ' . ((int) $index + 1) . ' belum berupa angka yang benar.';
+                $this->errors[$key] = ($isPrice ? 'Harga' : 'Jumlah') . ' baris ' . $this->rowNumber($index) . ' belum berupa angka yang benar.';
 
                 return;
             }
@@ -208,7 +296,7 @@ class LetterEditor
         }
 
         if ($value === '' && $field === 'name') {
-            $this->errors[$key] = 'Nama barang baris ' . ((int) $index + 1) . ' wajib diisi.';
+            $this->errors[$key] = 'Nama barang baris ' . $this->rowNumber($index) . ' wajib diisi.';
 
             return;
         }
@@ -218,7 +306,7 @@ class LetterEditor
         }
 
         // Baris lama menyimpan nama dan spesifikasi jadi satu, jadi dipisah dulu sebelum salah satunya diganti.
-        if ($line instanceof DocumentLineItem && blank($line->name) && in_array($field, ['name', 'detail'], true)) {
+        if ($line instanceof DocumentLineItem && $line->exists && blank($line->name) && in_array($field, ['name', 'detail'], true)) {
             ['name' => $line->name, 'detail' => $line->description] = $line->letterText();
         }
 
@@ -249,7 +337,7 @@ class LetterEditor
     private function restorePlaceholders(Letter $letter, string $value, string $source): string
     {
         foreach ($letter->placeholders() as $placeholder => $text) {
-            if (str_contains($source, $placeholder)) {
+            if ($text !== '' && str_contains($source, $placeholder)) {
                 $value = str_replace($text, $placeholder, $value);
             }
         }

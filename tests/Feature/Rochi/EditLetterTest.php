@@ -1,12 +1,15 @@
 <?php
 
 use App\Filament\Company\Clusters\Settings\Pages\CompanyProfile;
+use App\Filament\Company\Resources\Rochi\DeliveryNoteResource\Pages\ViewDeliveryNote;
 use App\Filament\Company\Resources\Rochi\PurchaseOrderResource\Pages\CreatePurchaseOrder;
 use App\Filament\Company\Resources\Rochi\PurchaseOrderResource\Pages\EditPurchaseOrder;
 use App\Filament\Company\Resources\Rochi\PurchaseOrderResource\Pages\ListPurchaseOrders;
+use App\Filament\Company\Resources\Rochi\PurchaseOrderResource\Pages\ViewPurchaseOrder;
 use App\Filament\Company\Resources\Sales\ClientResource\Pages\ListClients;
 use App\Filament\Company\Resources\Sales\EstimateResource\Pages\CreateEstimate;
 use App\Filament\Company\Resources\Sales\EstimateResource\Pages\EditEstimate;
+use App\Filament\Company\Resources\Sales\EstimateResource\Pages\ViewEstimate;
 use App\Models\Accounting\Estimate;
 use App\Models\Common\Client;
 use App\Models\Common\Offering;
@@ -19,6 +22,7 @@ use App\Services\Rochi\Letter;
 use App\Services\Rochi\LetterEditor;
 use App\Services\Rochi\LetterText;
 use App\Services\Rochi\PartyImporter;
+use App\Services\Rochi\QuotationTax;
 use App\Services\Rochi\UnreadableSheet;
 use App\Utilities\Currency\CurrencyAccessor;
 use Illuminate\Http\UploadedFile;
@@ -46,11 +50,12 @@ function quotationToEdit(array $attributes = []): Estimate
     return $estimate->fresh();
 }
 
-function saveLetter(Letter $letter, array $changes)
+function saveLetter(Letter $letter, array $changes, ?array $rows = null)
 {
     return test()->postJson(route('rochi.print.update', ['type' => $letter->type, 'id' => $letter->record->id]), [
         'hash' => $letter->hash(),
         'changes' => array_map(static fn (string $key, ?string $value) => compact('key', 'value'), array_keys($changes), $changes),
+        'rows' => $rows,
     ]);
 }
 
@@ -80,7 +85,7 @@ it('saves what was typed in the letter and recalculates the total', function () 
     $letter = Letter::quotation($estimate);
     $letter->markAsChecked();
 
-    $this->get(route('rochi.print.quotation', ['id' => $estimate->id, 'ubah' => 1]))->assertOk()->assertSee('data-edit="item.0.price"', false)->assertSee('Simpan perubahan');
+    $this->get(route('rochi.print.quotation', ['id' => $estimate->id, 'ubah' => 1]))->assertOk()->assertSee('data-edit="item.0.price"', false)->assertSee('Tambah baris');
 
     saveLetter($letter, [
         'party' => 'PT Klien Uji Tbk', 'attachment' => 'Brosur', 'attention' => 'Bapak Uji', 'date' => '2026-12-05',
@@ -334,4 +339,111 @@ it('keeps other letter settings when the company profile is saved', function () 
 
     expect($this->testCompany->profile->fresh()->letter)->toMatchArray(['footer' => 'Baru', 'isian_lain' => 'tetap'])
         ->note_presets->warranty->toBe("Garansi 1 bulan.\nGaransi 2 bulan.");
+});
+
+it('sends guests from the letter to the login page', function () {
+    auth()->logout();
+
+    $this->get(route('rochi.print.quotation', 1))->assertRedirect(route('filament.company.auth.login'));
+});
+
+it('adds, moves, and deletes rows in the letter with the same PPN', function () {
+    $estimate = quotationToEdit();
+    $line = $estimate->lineItems()->first();
+    $line->adjustments()->sync(QuotationTax::ids());
+
+    saveLetter(Letter::quotation($estimate->fresh()), ['item.n1.name' => 'Panel', 'item.n1.detail' => "Merek A\n220 V", 'item.n1.quantity' => '2', 'item.n1.unit' => 'set', 'item.n1.price' => '5.000.000', 'item.n2.quantity' => '1', 'item.n2.name' => ''], ['n1', '0', 'n2'])->assertOk();
+
+    $letter = Letter::quotation($estimate->fresh());
+    expect(array_column($letter->items, 'name'))->toBe(['Panel', 'Pompa'])
+        ->and($letter->items[0])->toMatchArray(['detail' => "Merek A\n220 V", 'quantity' => '2', 'unit' => 'set', 'total' => '10.000.000'])
+        ->and(array_column($letter->totals, 'value'))->toBe(['20.000.000', '2.200.000', '22.200.000']);
+
+    saveLetter($letter, [], ['1'])->assertOk();
+    expect($estimate->lineItems()->pluck('id')->all())->toBe([$line->id])
+        ->and($estimate->fresh()->getRawOriginal('total'))->toEqual(11_100_000_00);
+});
+
+it('rejects a letter without rows, unknown rows, and new rows without a name', function () {
+    $letter = Letter::quotation(quotationToEdit());
+
+    saveLetter($letter, [], [])->assertUnprocessable()->assertJsonValidationErrors('rows');
+    saveLetter($letter, [], ['0', '7'])->assertStatus(422);
+    saveLetter($letter, ['item.n1.price' => '100'], ['0', 'n1'])->assertUnprocessable()->assertJsonPath('errors', ['item.n1.name' => ['Nama barang baris 2 wajib diisi.']]);
+    expect($letter->record->lineItems()->count())->toBe(1);
+});
+
+it('adds rows to a PO and a delivery note', function () {
+    $order = PurchaseOrder::create(['number' => 'PO-BARIS', 'date' => '2026-12-01', 'tax_rate' => 11, 'currency_code' => 'IDR']);
+    $order->items()->create(['description' => 'Kabel', 'quantity' => 1, 'unit_price' => 100_000_00, 'sort' => 1]);
+    $order->recalculateTotals();
+    $note = DeliveryNote::create(['number' => 'SJ-BARIS', 'date' => '2026-12-01']);
+    $note->items()->create(['description' => 'Kabel', 'quantity' => 1, 'sort' => 1]);
+
+    saveLetter(Letter::purchaseOrder($order->fresh()), ['item.n1.name' => 'Relay', 'item.n1.price' => '50.000'], ['0', 'n1'])->assertOk();
+    saveLetter(Letter::deliveryNote($note->fresh()), ['item.n1.name' => 'Relay', 'item.n1.condition' => 'Baru'], ['n1'])->assertOk();
+
+    expect($order->fresh()->total)->toEqual(166_500_00)
+        ->and($note->items()->pluck('condition', 'description')->all())->toBe(['Relay' => 'Baru']);
+});
+
+it('edits the letterhead, headings, and labels of one letter only', function () {
+    $this->testCompany->profile->update(['email' => 'surat@contoh.test', 'offices' => 'Kantor utama: Jl. Satu']);
+    $estimate = quotationToEdit();
+    $other = $estimate->replicate()->fill(['estimate_number' => '002/SPH/RHOCI/XII/2026']);
+    $other->save();
+    $estimate->lineItems()->first()->adjustments()->sync(QuotationTax::ids());
+    saveLetter(Letter::quotation($estimate->fresh()), ['item.0.price' => '1.000.000'])->assertOk();
+
+    saveLetter(Letter::quotation($estimate->fresh()), [
+        'text.head_name' => 'KOP KHUSUS', 'text.head_office_0' => 'Jl. Khusus 9', 'text.tag_subject' => 'Hal', 'text.total_tax' => 'Pajak PPN 11%', 'text.foot_name' => '', 'text.sign_company' => 'DIVISI UJI',
+    ])->assertOk();
+
+    expect($estimate->fresh()->letter['texts']['total_tax'])->toBe('Pajak PPN {ppn}');
+    $this->get(route('rochi.print.quotation', $estimate->id))->assertSeeInOrder(['KOP KHUSUS', 'Main Office:', 'Jl. Khusus 9', 'surat@contoh.test', 'Hal', 'Pajak PPN 11%', 'DIVISI UJI'])->assertDontSee('Perihal</dt>', false);
+    $this->get(route('rochi.print.quotation', $other->id))->assertSee('Jl. Satu')->assertDontSee('KOP KHUSUS');
+});
+
+it('opens the letter ready to type on the view pages until it is sent', function () {
+    $estimate = quotationToEdit();
+    $order = PurchaseOrder::create(['number' => 'PO-LIHAT', 'date' => '2026-12-01', 'currency_code' => 'IDR']);
+    $url = route('rochi.print.purchase-order', ['id' => $order->id, 'pratinjau' => 1, 'ubah' => 1]);
+
+    livewire(ViewEstimate::class, ['record' => $estimate->id])->assertSeeHtml('cetak/penawaran/' . $estimate->id);
+    livewire(ViewPurchaseOrder::class, ['record' => $order->id])->assertSeeHtml(e($url));
+    livewire(ViewDeliveryNote::class, ['record' => DeliveryNote::create(['number' => 'SJ-LIHAT', 'date' => '2026-12-01'])->id])->assertSeeHtml('cetak/surat-jalan/');
+
+    $this->get($url)->assertSee('data-edit=', false)->assertSee('Layar penuh');
+    $order->markAsSent();
+    $this->get($url)->assertOk()->assertDontSee('data-edit=', false);
+});
+
+it('deletes a catalog item from the dropdown without touching the letters', function () {
+    $estimate = quotationToEdit();
+    $offering = Offering::factory()->for($this->testCompany)->create(['name' => 'Jasa instalasi', 'sellable' => true]);
+    $estimate->lineItems()->first()->update(['offering_id' => $offering->id]);
+    $older = $estimate->lineItems()->make(['offering_id' => $offering->id, 'description' => 'Tiga hari kerja', 'quantity' => 1, 'unit_price' => 100_00, 'line_number' => 2]);
+    $older->save();
+
+    $page = livewire(EditEstimate::class, ['record' => $estimate->id]);
+    $key = array_key_first($page->get('data.lineItems'));
+
+    $page->callFormComponentAction("lineItems.{$key}.offering_id", 'deleteOffering')
+        ->assertHasNoFormComponentActionErrors()
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(Offering::find($offering->id))->toBeNull()
+        ->and(array_column(Letter::quotation($estimate->fresh())->items, 'detail', 'name'))->toBe(['Pompa' => 'Tipe A', 'Jasa instalasi' => 'Tiga hari kerja']);
+});
+
+it('saves a service typed by hand without the catalog', function () {
+    $order = PurchaseOrder::create(['number' => 'PO-JASA', 'date' => '2026-12-01', 'currency_code' => 'IDR', 'vendor_id' => Vendor::factory()->for($this->testCompany)->create()->id]);
+
+    livewire(EditPurchaseOrder::class, ['record' => $order->id])
+        ->set('data.items', ['a' => ['offering_id' => null, 'description' => 'Jasa kalibrasi', 'quantity' => 1, 'unit' => 'paket', 'unit_price' => '500.000']])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($order->items()->sole())->description->toBe('Jasa kalibrasi')->offering_id->toBeNull();
 });

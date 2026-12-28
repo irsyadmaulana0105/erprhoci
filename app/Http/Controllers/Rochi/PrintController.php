@@ -49,12 +49,14 @@ class PrintController extends Controller
         abort_unless(hash_equals($letter->hash(), (string) $request->input('hash')), 409, 'Isi surat sudah diubah orang lain. Muat ulang halaman ini lalu ulangi perubahannya.');
 
         $data = $request->validate([
-            'changes' => ['required', 'array', 'max:300'],
+            'changes' => ['present', 'array', 'max:1000'],
             'changes.*.key' => ['required', 'string', 'max:60'],
             'changes.*.value' => ['present', 'nullable', 'string', 'max:3000'],
+            'rows' => ['nullable', 'array', 'max:200'],
+            'rows.*' => ['required', 'string', 'distinct:strict', 'regex:/^n?\d{1,4}$/'],
         ]);
 
-        $editor->apply($letter, array_column($data['changes'], 'value', 'key'));
+        $editor->apply($letter, array_column($data['changes'], 'value', 'key'), $data['rows'] ?? null);
 
         return response()->json(['url' => $letter->printUrl()]);
     }
@@ -62,7 +64,7 @@ class PrintController extends Controller
     private function show(Request $request, string $type, int $id): View
     {
         $letter = $this->letter($type, $id);
-        $letter->isEditing = $request->boolean('ubah') && ! $request->boolean('pratinjau') && $letter->canBeEdited();
+        $letter->isEditing = $request->boolean('ubah') && $letter->canBeEdited();
 
         return view("rochi.print.{$type}", [
             'letter' => $letter,

@@ -1,6 +1,16 @@
 /* Warna mengikuti template Word RHOCI V.1. */
 :root { --blue: #0b5ea8; --ink: #1f2937; --soft: #374151; --line: #d1d5db; --tint: #eff6ff; }
-@page { size: A4; margin: 11mm 20mm 9mm; }
+@page {
+    size: A4;
+    margin: 11mm 20mm 12mm;
+    /* Kotak kosong mencegah browser mencetak tanggal, judul, dan alamat web di tepi kertas. */
+    @top-left { content: ''; }
+    @top-center { content: ''; }
+    @top-right { content: ''; }
+    @bottom-left { content: ''; }
+    @bottom-center { content: ''; }
+    @bottom-right { content: 'Halaman ' counter(page) ' dari ' counter(pages); font: 400 8pt 'IBM Plex Sans', Calibri, Arial, sans-serif; color: #6b7280; }
+}
 * { box-sizing: border-box; }
 body { margin: 0; background: #e5e9ee; color: var(--ink); font: 400 9.5pt/1.38 'IBM Plex Sans', Calibri, Arial, sans-serif; }
 p, dl, dd, h1, h2, ul { margin: 0; }
@@ -14,7 +24,7 @@ p, dl, dd, h1, h2, ul { margin: 0; }
 .letterhead { display: flex; align-items: center; gap: 20px; padding-bottom: 7px; margin-bottom: 10px; border-bottom: 2.25pt solid var(--blue); font-size: 8pt; line-height: 1.35; color: var(--soft); }
 .letterhead b { color: var(--blue); }
 .letterhead img { flex: none; width: 170px; max-height: 84px; object-fit: contain; }
-.letterhead strong, .letterhead span { display: block; }
+.letterhead > div > * { display: block; }
 .letterhead > div { padding-left: 12px; border-left: 1.5pt solid var(--blue); }
 .letterhead strong { color: var(--ink); }
 .letterhead .company { font-size: 12pt; }
@@ -69,17 +79,39 @@ mark.missing { background: #ffd9d6; color: #8f1d14; font-weight: 600; }
 mark.found { outline: 3px solid var(--blue); outline-offset: 2px; }
 .checked mark:not(.missing), .preview mark:not(.missing) { background: none; }
 
-.edit { display: inline-block; min-width: 24px; max-width: 100%; padding: 0 3px; border-bottom: 1.5px dashed var(--blue); border-radius: 2px 2px 0 0; background: var(--tint); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
-.justify .edit, .notes .edit { display: inline; }
-.edit:hover { background: #dbeafe; }
-.edit:empty { display: inline-block; }
-.edit:empty::before { content: attr(data-placeholder); color: #56616f; font-weight: 400; font-style: italic; }
-.edit[aria-invalid], input[aria-invalid] { background: #ffd9d6; border-color: #8f1d14; }
-.editing input[type='date'] { min-height: 28px; padding: 2px 6px; border: 1.5px dashed var(--blue); border-radius: 4px; background: var(--tint); color: var(--ink); font: inherit; }
+.edit { min-width: 24px; border-radius: 2px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.edit:hover, .date:hover { background: rgb(11 94 168 / 0.1); }
+.edit:focus, .date:focus-within { outline: 2px solid var(--blue); outline-offset: 1px; }
+.edit:empty { display: inline-block; min-width: 40px; }
+.edit:empty::before, .date span:empty::before { content: attr(data-placeholder); color: #6b7280; font-weight: 400; }
+.items th .edit, .items .center .edit { overflow-wrap: normal; }
+.items th .edit:hover, .blocks h2 .edit:hover { background: rgb(255 255 255 / 0.14); }
+.items th .edit:focus, .blocks h2 .edit:focus { outline-color: #fff; }
+.items th .edit:empty::before, .blocks h2 .edit:empty::before { color: #fff; }
+.edit[aria-invalid], .date:has([aria-invalid]) { background: #ffd9d6; color: #8f1d14; }
+.date { position: relative; border-radius: 2px; }
+.date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .editing .items .number, .editing .items .code { white-space: normal; }
-.hints { padding-left: 18px; }
-.hints li + li { margin-top: 4px; }
-.hints a { color: var(--blue); font-weight: 600; }
+.items tbody tr.current td { background: var(--tint); }
+.stale .amount, .stale .subtotal td:last-child, .stale .total td:last-child { opacity: 0.45; }
+.editing .workspace { grid-template-columns: minmax(0, 210mm); }
+.preview.editing .workspace { padding: 16px; }
+.preview.editing .paper { max-width: 210mm; margin-inline: auto; padding: 12mm 14mm; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; position: sticky; top: 0; z-index: 2; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
+.tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.tools > * { flex: none; display: grid; place-items: center; min-height: 44px; padding: 8px 12px; border-radius: 6px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.preview .tools { gap: 0; }
+.preview .tools > * { padding-inline: 8px; }
+.tools > :not(.primary) { border: 0; background: none; color: var(--ink); }
+.tools > :not(.primary):hover { background: #eef1f4; }
+.tools > :not(.primary):active { background: #dde2e8; }
+.tools > :not(.primary):disabled { background: none; color: #6b7280; cursor: not-allowed; }
+.toolbar .alert, .help[open] { flex-basis: 100%; }
+.help summary { display: inline-block; padding: 4px 0; color: var(--blue); font-weight: 600; cursor: pointer; }
+.help ul { max-width: 80ch; padding: 4px 0 8px 18px; }
+.help a { color: var(--blue); font-weight: 600; }
+.page-note { display: none; }
+.editing .page-note { display: block; margin-top: 6px; text-align: right; font-size: 8pt; color: #6b7280; }
 .state { font-weight: 600; overflow-wrap: anywhere; }
 .chip { display: inline-block; margin-right: 6px; padding: 2px 8px; border: 1px solid #8a5a00; border-radius: 4px; background: #fff6dd; color: #6b4600; font-size: 13px; }
 .chip.sent { border-color: #1b6b3a; background: #e8f6ed; color: #14532d; }
@@ -118,6 +150,10 @@ mark.found { outline: 3px solid var(--blue); outline-offset: 2px; }
     .checks { overflow: visible; }
 }
 @media (max-width: 640px) {
+    .toolbar { padding: 6px 8px; }
+    .tools { flex-wrap: nowrap; overflow-x: auto; }
+    .preview.editing .workspace { padding: 0; }
+    .preview.editing .paper { padding: 20px 16px; }
     .workspace { padding: 0; gap: 0; }
     .paper { padding: 20px 16px; }
     .sheet, .sheet > *, .sheet > * > tr, .sheet > * > tr > td { display: block; }
@@ -132,7 +168,7 @@ mark.found { outline: 3px solid var(--blue); outline-offset: 2px; }
     body { background: none; }
     .workspace { display: block; padding: 0; }
     .paper { padding: 0; }
-    .panel { display: none; }
+    .panel, .toolbar, .editing .page-note, .edit:empty { display: none; }
     .scroll { overflow: visible; }
     mark, mark.found { background: none; outline: 0; }
     body:not(.checked) .draft-stamp { display: block; margin-bottom: 8px; padding: 6px; border: 2px solid #8f1d14; color: #8f1d14; font-weight: 700; text-align: center; }

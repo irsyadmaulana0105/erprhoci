@@ -13,6 +13,10 @@ class ViewDeliveryNote extends ViewRecord
 {
     protected static string $resource = DeliveryNoteResource::class;
 
+    protected $listeners = [
+        'refresh' => '$refresh',
+    ];
+
     protected function getHeaderActions(): array
     {
         return [

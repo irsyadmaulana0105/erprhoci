@@ -22,30 +22,18 @@
             </tr>
         </thead>
         <tbody>
-            @foreach ($letter->items as $item)
-                <tr>
-                    <td class="center">{{ $loop->iteration }}</td>
-                    @if ($withCode)<td class="code">{{ $letter->item($loop->index, 'code') }}</td>@endif
-                    <td>
-                        <strong>{{ $letter->item($loop->index, 'name') }}</strong>
-                        @if ($withDetail && ($letter->isEditing || filled($item['detail'] ?? null)))<small>{{ $letter->item($loop->index, 'detail') }}</small>@endif
-                    </td>
-                    <td class="center">{{ $letter->item($loop->index, 'quantity') }}</td>
-                    <td class="center">{{ $letter->item($loop->index, 'unit') }}</td>
-                    @if ($withPrice)
-                        <td class="number">{{ $letter->item($loop->index, 'price') }}</td>
-                        <td class="number">{{ $item['total'] }}</td>
-                    @else
-                        <td>{{ $letter->item($loop->index, 'condition') }}</td>
-                    @endif
-                </tr>
+            @foreach (array_keys($letter->items) as $index)
+                @include('rochi.print.row')
             @endforeach
             @foreach ($letter->totals as $row)
                 <tr @class(['total' => $row['strong'], 'subtotal' => ! $row['strong']])>
-                    <td colspan="{{ $span }}" class="number">{{ $row['label'] }}</td>
+                    <td colspan="{{ $span }}" class="number">{{ $letter->text("total_{$row['key']}") }}</td>
                     <td class="number">{{ $row['strong'] ? $letter->mark('total', $row['value']) : $row['value'] }}</td>
                 </tr>
             @endforeach
         </tbody>
     </table>
 </div>
+@if ($letter->isEditing)
+    <template id="new-row">@include('rochi.print.row', ['index' => 'new'])</template>
+@endif

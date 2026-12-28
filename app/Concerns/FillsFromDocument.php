@@ -23,10 +23,12 @@ use Livewire\Attributes\Locked;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
- * Mengisi formulir dari PDF, foto, atau teks chat. Tidak ada yang tersimpan sebelum pengguna menekan Buat.
+ * Mengisi formulir dari PDF, Word, foto, catatan, atau teks chat. Tidak ada yang tersimpan sebelum pengguna menekan Buat.
  */
 trait FillsFromDocument
 {
+    private const WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
     /** @var array{source: string, read: list<array{label: string, value: string}>, check: list<array{label: string, value: string}>, empty: list<string>, kept: list<string>, warnings: list<string>}|null */
     #[Locked]
     public ?array $readSummary = null;
@@ -93,11 +95,13 @@ trait FillsFromDocument
             ->modalWidth(MaxWidth::TwoExtraLarge)
             ->form([
                 Forms\Components\FileUpload::make('file')
-                    ->label('PDF atau foto')
-                    ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+                    ->label('PDF, Word, foto, atau catatan')
+                    // Sebagian berkas Word dikenali sebagai zip. Berkas .doc diterima supaya pesannya jelas saat dibaca.
+                    ->acceptedFileTypes(['application/pdf', self::WORD, 'application/msword', 'application/zip', 'text/*', 'image/jpeg', 'image/png', 'image/webp'])
+                    ->mimeTypeMap(['docx' => self::WORD, 'txt' => 'text/plain'])
                     ->maxSize(12288)
                     ->storeFiles(false)
-                    ->helperText('PDF, JPG, PNG, atau WebP, maksimal 12 MB. Paling banyak ' . TextExtractor::MAX_PAGES . ' halaman pertama yang dibaca.'),
+                    ->helperText('PDF, Word (.docx), catatan (.txt), JPG, PNG, atau WebP, maksimal 12 MB. PDF dibaca sampai ' . TextExtractor::MAX_PAGES . ' halaman pertama.'),
                 Forms\Components\Textarea::make('text')
                     ->label('Atau tempel teksnya')
                     ->placeholder("PT ...\nUp: Ibu ...\n1. Servo motor 750 W 2 unit\n2. Panel kontrol 1 set 7.250.000")

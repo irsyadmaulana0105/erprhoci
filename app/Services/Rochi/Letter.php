@@ -13,6 +13,7 @@ use App\Models\Rochi\DeliveryNoteItem;
 use App\Models\Rochi\PurchaseOrder;
 use App\Models\Rochi\PurchaseOrderItem;
 use App\Support\Quantity;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
@@ -33,7 +34,7 @@ class Letter
     /** @var list<DocumentLineItem | PurchaseOrderItem | DeliveryNoteItem> */
     public array $lines = [];
 
-    /** @var list<array{label: string, value: string, strong: bool}> */
+    /** @var list<array{key: string, label: string, value: string, strong: bool}> */
     public array $totals = [];
 
     public bool $isEditing = false;
@@ -43,10 +44,77 @@ class Letter
     /** @var array<string, string> */
     private array $defaultTexts;
 
+    private string $taxRate = '';
+
     private function __construct(public readonly Estimate | PurchaseOrder | DeliveryNote $record, public readonly string $type)
     {
         $this->company = $record->company;
-        $this->defaultTexts = LetterText::defaults($type);
+        $this->defaultTexts = [...LetterText::defaults($type), ...$this->letterheadTexts()];
+    }
+
+    public static function for(Estimate | PurchaseOrder | DeliveryNote $record): self
+    {
+        return match (true) {
+            $record instanceof Estimate => self::quotation($record),
+            $record instanceof PurchaseOrder => self::purchaseOrder($record),
+            default => self::deliveryNote($record),
+        };
+    }
+
+    /**
+     * Kop dan kaki surat diambil dari pengaturan perusahaan. Yang diketik di surat hanya mengganti kop surat itu.
+     *
+     * @return array<string, string>
+     */
+    private function letterheadTexts(): array
+    {
+        $profile = $this->company->profile;
+        $name = mb_strtoupper($this->company->name);
+        $texts = ['head_name' => $name, 'head_legal' => mb_strtoupper((string) ($profile->letter['legal_name'] ?? ''))];
+
+        foreach ($profile?->letterOffices() ?? [] as $index => $office) {
+            $texts["head_office_{$index}_label"] = $office['title'] . ($office['text'] ? ':' : '');
+            $texts["head_office_{$index}"] = (string) $office['text'];
+        }
+
+        if (! isset($texts['head_office_0_label']) && $profile?->address && ! $profile->address->isIncomplete()) {
+            $texts['head_office_0'] = implode(', ', $profile->address->address_string);
+        }
+
+        $contacts = [
+            'phone' => ['WhatsApp:', implode(' / ', array_filter([$profile?->whatsapp, $profile?->phone_number]))],
+            'email' => ['Email:', $profile?->email],
+            'instagram' => ['Instagram:', $profile?->instagram ? "@{$profile->instagram}" : null],
+            'facebook' => ['Facebook:', $profile?->facebook],
+        ];
+
+        foreach (array_filter($contacts, static fn (array $contact) => filled($contact[1])) as $key => [$label, $value]) {
+            $texts["head_{$key}_label"] = $label;
+            $texts["head_{$key}"] = $value;
+        }
+
+        return array_filter([...$texts, 'foot_name' => $name, 'foot' => (string) ($profile->letter['footer'] ?? ''), 'sign_company' => $name], filled(...));
+    }
+
+    /**
+     * Baris kop: tiap baris berisi satu atau dua pasang keterangan dan isinya.
+     *
+     * @return list<list<string>>
+     */
+    public function letterheadLines(): array
+    {
+        $offices = array_map(static fn (int $index) => ["head_office_{$index}"], range(0, 9));
+        $lines = [...$offices, ['head_phone', 'head_email'], ['head_instagram', 'head_facebook']];
+
+        return array_values(array_filter(array_map(fn (array $keys) => array_values(array_filter($keys, fn (string $key) => $this->prints("{$key}_label") || $this->prints($key))), $lines)));
+    }
+
+    /**
+     * Kalimat yang dikosongkan tidak dicetak, tetapi tetap muncul saat surat diubah.
+     */
+    public function prints(string $key): bool
+    {
+        return $this->hasText($key) && ($this->isEditing || filled($this->rawText($key)));
     }
 
     public static function quotation(Estimate $estimate): self
@@ -209,20 +277,22 @@ class Letter
 
     private function addTotals(?string $currency, int $subtotal, int $discount, int $tax, ?string $taxRate, int $total, string $totalLabel): void
     {
+        $this->taxRate = $taxRate ? str_replace('.', ',', $taxRate) . '%' : '';
         $rows = [
-            ['label' => 'Subtotal', 'value' => $subtotal, 'show' => $discount > 0 || $tax > 0, 'strong' => false],
-            ['label' => 'Diskon', 'value' => $discount, 'show' => $discount > 0, 'strong' => false],
-            ['label' => trim('PPN ' . ($taxRate ? str_replace('.', ',', $taxRate) . '%' : '')), 'value' => $tax, 'show' => $tax > 0, 'strong' => false],
-            ['label' => $totalLabel, 'value' => $total, 'show' => true, 'strong' => true],
+            ['key' => 'subtotal', 'label' => 'Subtotal', 'value' => $subtotal, 'show' => $discount > 0 || $tax > 0, 'strong' => false],
+            ['key' => 'discount', 'label' => 'Diskon', 'value' => $discount, 'show' => $discount > 0, 'strong' => false],
+            ['key' => 'tax', 'label' => trim("PPN {$this->taxRate}"), 'value' => $tax, 'show' => $tax > 0, 'strong' => false],
+            ['key' => 'grand', 'label' => $totalLabel, 'value' => $total, 'show' => true, 'strong' => true],
         ];
 
         foreach ($rows as $row) {
             if ($row['show']) {
-                $this->totals[] = ['label' => $row['label'], 'value' => self::money($row['value'], $currency), 'strong' => $row['strong']];
+                $this->totals[] = ['key' => $row['key'], 'label' => $row['label'], 'value' => self::money($row['value'], $currency), 'strong' => $row['strong']];
             }
         }
 
         $symbol = in_array($currency, [null, '', 'IDR'], true) ? 'Rp' : $currency;
+        $this->defaultTexts['total_grand'] = $totalLabel;
         $this->defaultTexts['col_price'] = "Harga Satuan ({$symbol})";
         $this->defaultTexts['col_total'] = "Total Harga ({$symbol})";
         $this->add('total', 'Grand total', self::money($total, $currency), isEditable: false);
@@ -293,12 +363,12 @@ class Letter
 
         if ($this->isEditing && ($field['editable'] ?? false)) {
             if (in_array($field['column'], ['date', 'expected_date'], true)) {
-                return new HtmlString('<input type="date" data-edit="' . e($key) . '" aria-label="' . e($field['label']) . '" value="' . e($this->record->getAttribute($field['column'])?->toDateString()) . '">');
+                return new HtmlString('<label class="date"><span data-placeholder="' . e($field['label']) . '">' . e($text) . '</span><input type="date" data-edit="' . e($key) . '" aria-label="' . e($field['label']) . '" value="' . e($this->record->getAttribute($field['column'])?->toDateString()) . '"></label>');
             }
 
             return $key === 'number' && $this->hasLockedNumber()
                 ? new HtmlString(e($text))
-                : $this->editable($key, $field['label'], $text);
+                : $this->editable($key, $field['label'], e((string) $text), isSingleLine: $key === 'number' || $key === 'city');
         }
 
         if (blank($text)) {
@@ -315,24 +385,29 @@ class Letter
     {
         $raw = $this->rawText($key);
 
-        if ($this->isEditing) {
-            return $this->editable("text.{$key}", 'Teks surat', $this->fillIn($raw));
+        $values = array_map(e(...), $this->placeholders());
+
+        foreach (['{klien}', '{perusahaan}'] as $name) {
+            $values[$name] = "<strong>{$values[$name]}</strong>";
         }
 
-        $values = array_map(static fn (string $value) => '<strong>' . e($value) . '</strong>', $this->placeholders());
-        $values['{kontak}'] = preg_replace('/(email|WhatsApp) (.+?)(?= atau |$)/', '$1 <strong class="$1">$2</strong>', e($this->placeholders()['{kontak}']));
+        $values['{kontak}'] = preg_replace('/(email|WhatsApp) (.+?)(?= atau |$)/', '$1 <strong class="$1">$2</strong>', $values['{kontak}']);
+        $html = trim(strtr(e($raw), $values));
 
-        return new HtmlString(nl2br(strtr(e($raw), $values)));
+        return $this->isEditing ? $this->editable("text.{$key}", 'Teks surat', $html) : new HtmlString(nl2br($html));
     }
 
-    public function item(int $index, string $field, ?string $text = null): HtmlString
+    /**
+     * Baris `new` dipakai sebagai contoh untuk baris yang ditambahkan di halaman ubah surat.
+     */
+    public function item(int | string $index, string $field): HtmlString
     {
-        $text ??= $this->items[$index][$field] ?? null;
+        $text = $index === 'new' ? ($field === 'quantity' ? '1' : null) : ($this->items[$index][$field] ?? null);
 
         if ($this->isEditing) {
             $label = ['name' => 'Nama barang', 'detail' => 'Spesifikasi', 'code' => 'Kode', 'quantity' => 'Jumlah', 'unit' => 'Satuan', 'price' => 'Harga satuan', 'condition' => 'Keterangan'][$field];
 
-            return $this->editable("item.{$index}.{$field}", $label . ' baris ' . ($index + 1), $text, $label);
+            return $this->editable("item.{$index}.{$field}", $label . ' baris ' . ($index === 'new' ? 'baru' : $index + 1), e((string) $text), $label, ! in_array($field, ['detail', 'condition'], true));
         }
 
         return $field === 'name' ? $this->mark('item-' . ($index + 1), $text) : new HtmlString(nl2br(e((string) $text)));
@@ -343,15 +418,15 @@ class Letter
         $text = $this->signatory($key)[$part];
 
         if ($this->isEditing) {
-            return $this->editable("sign.{$key}_{$part}", ($this->fields[$key]['label'] ?? '') . ($part === 'name' ? ', nama' : ', jabatan'), $text, $part === 'name' ? 'Nama' : 'Jabatan');
+            return $this->editable("sign.{$key}_{$part}", ($this->fields[$key]['label'] ?? '') . ($part === 'name' ? ', nama' : ', jabatan'), e((string) $text), $part === 'name' ? 'Nama' : 'Jabatan', true);
         }
 
         return $part === 'name' && filled($text) ? $this->mark($key, $text) : new HtmlString(e((string) $text));
     }
 
-    private function editable(string $key, string $label, ?string $text, ?string $placeholder = null): HtmlString
+    private function editable(string $key, string $label, string $html, ?string $placeholder = null, bool $isSingleLine = false): HtmlString
     {
-        return new HtmlString('<span class="edit" contenteditable="plaintext-only" role="textbox" aria-multiline="true" tabindex="0" data-edit="' . e($key) . '" aria-label="' . e($label) . '" data-placeholder="' . e($placeholder ?? $label) . '">' . e((string) $text) . '</span>');
+        return new HtmlString('<span class="edit" contenteditable="plaintext-only" role="textbox" ' . ($isSingleLine ? 'data-single' : 'aria-multiline="true"') . ' tabindex="0" data-edit="' . e($key) . '" aria-label="' . e($label) . '" data-placeholder="' . e($placeholder ?? $label) . '">' . $html . '</span>');
     }
 
     public function rawText(string $key): string
@@ -394,13 +469,14 @@ class Letter
         $profile = $this->company->profile;
         $contacts = array_filter([$profile?->email ? "email {$profile->email}" : null, $profile?->whatsapp ? "WhatsApp {$profile->whatsapp}" : null]);
 
-        return array_filter([
+        return [
             '{klien}' => $this->value('party') ?? 'Bapak/Ibu',
             '{perusahaan}' => $this->company->name,
             '{kontak}' => implode(' atau ', $contacts) ?: 'penanggung jawab surat ini',
             '{hari}' => (string) $this->validityDays(),
             '{kota}' => $this->record instanceof Estimate ? (self::city($this->record->client?->billingAddress?->city) ?: 'lokasi klien') : '',
-        ]);
+            '{ppn}' => $this->taxRate,
+        ];
     }
 
     public function fillIn(string $text): string
@@ -433,7 +509,7 @@ class Letter
      */
     public function hash(): string
     {
-        return hash('sha256', json_encode([$this->checklist(), $this->items, $this->totals, $this->record->letter ?: null], JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode([$this->checklist(), $this->items, array_map(static fn (array $row) => Arr::except($row, 'key'), $this->totals), $this->record->letter ?: null], JSON_THROW_ON_ERROR));
     }
 
     public function isChecked(): bool

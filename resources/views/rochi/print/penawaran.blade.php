@@ -10,14 +10,14 @@
     <h1 class="sr-only">Surat penawaran {{ $letter->value('number') }}</h1>
     <p class="right">@if ($letter->shows('city')){{ $letter->mark('city') }}, @endif{{ $letter->mark('date') }}</p>
     <dl class="meta">
-        <dt>Nomor</dt><dd>: {{ $letter->mark('number') }}</dd>
+        <dt>{{ $letter->text('tag_number') }}</dt><dd>: {{ $letter->mark('number') }}</dd>
         @if ($letter->shows('reference'))
-            <dt>Referensi</dt><dd>: {{ $letter->mark('reference') }}</dd>
+            <dt>{{ $letter->text('tag_reference') }}</dt><dd>: {{ $letter->mark('reference') }}</dd>
         @endif
         @if ($letter->shows('attachment'))
-            <dt>Lampiran</dt><dd>: {{ $letter->mark('attachment') }}</dd>
+            <dt>{{ $letter->text('tag_attachment') }}</dt><dd>: {{ $letter->mark('attachment') }}</dd>
         @endif
-        <dt>Perihal</dt><dd class="subject">: {{ $letter->mark('subject') }}</dd>
+        <dt>{{ $letter->text('tag_subject') }}</dt><dd class="subject">: {{ $letter->mark('subject') }}</dd>
     </dl>
     <div class="recipient">
         <p>{{ $letter->text('to') }}</p>
@@ -50,7 +50,7 @@
         <p class="justify contacts">{{ $letter->text('closing') }}</p>
         <div class="signatures single">
             <div>
-                <p>{{ $letter->text('regards') }}<br><strong>{{ mb_strtoupper($letter->company->name) }}</strong></p>
+                <p>{{ $letter->text('regards') }}<br><strong>{{ $letter->text('sign_company') }}</strong></p>
                 @include('rochi.print.signature', ['key' => 'quotation'])
             </div>
         </div>

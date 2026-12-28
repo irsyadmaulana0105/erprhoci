@@ -178,7 +178,12 @@ class PurchaseOrderResource extends Resource
                         ->url(static fn (PurchaseOrder $record) => $record->project_id ? ProjectResource::getUrl('view', ['record' => $record->project_id]) : null),
                     Infolists\Components\TextEntry::make('delivery_address')->label('Alamat pengiriman')->placeholder('Belum diisi')->columnSpan(['sm' => 2]),
                 ]),
+            Infolists\Components\Section::make('Surat')
+                ->schema([
+                    Infolists\Components\ViewEntry::make('letter_preview')->hiddenLabel()->view('filament.company.rochi.letter-preview'),
+                ]),
             Infolists\Components\Section::make('Barang yang dipesan')
+                ->collapsed()
                 ->schema([
                     Infolists\Components\ViewEntry::make('items')
                         ->hiddenLabel()

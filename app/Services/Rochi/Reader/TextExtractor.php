@@ -11,7 +11,7 @@ use Smalot\PdfParser\XObject\Image;
 use Throwable;
 
 /**
- * Mengambil teks dari PDF atau foto. Semuanya diproses di server ini, tidak ada berkas yang dikirim keluar.
+ * Mengambil teks dari PDF, Word, foto, atau catatan. Semuanya diproses di server ini, tidak ada berkas yang dikirim keluar.
  */
 class TextExtractor
 {
@@ -27,11 +27,36 @@ class TextExtractor
             return ScannedText::fromWords($this->ocr($path), true);
         }
 
-        if ($mime !== 'application/pdf') {
-            throw new UnreadableDocument('Berkas ini bukan PDF atau foto. Unggah PDF, JPG, PNG, atau WebP.');
+        if ($mime === 'application/pdf') {
+            return $this->fromPdf($path);
         }
 
-        return $this->fromPdf($path);
+        if (WordText::isWord($path)) {
+            return (new WordText)->read($path);
+        }
+
+        if (str_starts_with($mime, 'text/')) {
+            return $this->fromNote($path);
+        }
+
+        throw new UnreadableDocument(file_get_contents($path, length: 4) === "\xD0\xCF\x11\xE0"
+            ? 'Ini berkas Word versi lama (.doc). Buka di Word, pilih Simpan Sebagai .docx, lalu unggah lagi.'
+            : 'Jenis berkas ini belum bisa dibaca. Unggah PDF, Word (.docx), catatan (.txt), JPG, PNG, atau WebP.');
+    }
+
+    private function fromNote(string $path): ScannedText
+    {
+        $text = (string) file_get_contents($path, length: 200_000);
+
+        $text = match (true) {
+            str_starts_with($text, "\xFF\xFE") => mb_convert_encoding(substr($text, 2), 'UTF-8', 'UTF-16LE'),
+            str_starts_with($text, "\xFE\xFF") => mb_convert_encoding(substr($text, 2), 'UTF-8', 'UTF-16BE'),
+            mb_check_encoding($text, 'UTF-8') => $text,
+            default => mb_convert_encoding($text, 'UTF-8', 'Windows-1252'),
+        };
+        $text = trim(mb_substr(str_replace(["\u{FEFF}", "\r\n", "\r"], ['', "\n", "\n"], $text), 0, 20_000));
+
+        return $text === '' ? throw new UnreadableDocument('Catatan ini kosong.') : new ScannedText($text);
     }
 
     private function fromPdf(string $path): ScannedText

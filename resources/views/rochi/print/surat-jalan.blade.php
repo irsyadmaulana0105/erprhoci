@@ -3,16 +3,16 @@
 @section('title', 'Surat jalan')
 
 @php
-    $contact = ['recipient' => 'UP / Penerima', 'phone' => 'Telp / WA', 'department' => 'Departemen / Area'];
-    $reference = ['client_po_number' => 'No. PO Client', 'project' => 'No. Kontrak / Proyek', 'quotation' => 'No. Penawaran', 'shipping_method' => 'Metode Pengiriman', 'driver' => 'Nama Pengemudi / Ekspedisi', 'vehicle' => 'No. Polisi'];
+    $contact = ['recipient', 'phone', 'department'];
+    $reference = ['client_po_number', 'project', 'quotation', 'shipping_method', 'driver', 'vehicle'];
 @endphp
 
 @section('content')
     <div class="title">
         <h1>{{ $letter->text('title') }}</h1>
         <dl>
-            <dt>No. Surat Jalan:</dt><dd>{{ $letter->mark('number') }}</dd>
-            <dt>Tanggal Kirim:</dt><dd>{{ $letter->mark('date') }}</dd>
+            <dt>{{ $letter->text('tag_number') }}</dt><dd>{{ $letter->mark('number') }}</dd>
+            <dt>{{ $letter->text('tag_date') }}</dt><dd>{{ $letter->mark('date') }}</dd>
         </dl>
     </div>
     @include('rochi.print.blocks', ['contact' => $contact, 'reference' => $reference])
@@ -21,7 +21,7 @@
     @include('rochi.print.items')
 
     @if ($letter->shows('notes'))
-        <div class="notes"><h2>Catatan:</h2><p>{{ $letter->mark('notes') }}</p></div>
+        <div class="notes"><h2>{{ $letter->text('tag_notes') }}</h2><p>{{ $letter->mark('notes') }}</p></div>
     @endif
     @include('rochi.print.terms', ['count' => 3])
     <div class="signatures">
@@ -34,7 +34,7 @@
             <p class="signature"><strong>{{ $letter->value('driver') }}</strong>{{ $letter->text('driver_sign_foot') }}</p>
         </div>
         <div>
-            <p class="heading">{{ $letter->text('sender_sign') }}<br>{{ mb_strtoupper($letter->company->name) }}</p>
+            <p class="heading">{{ $letter->text('sender_sign') }}<br>{{ $letter->text('sign_company') }}</p>
             @include('rochi.print.signature', ['key' => 'delivery'])
         </div>
     </div>

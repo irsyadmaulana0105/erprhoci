@@ -72,7 +72,7 @@ class OfferingResource extends Resource
 
     public static function getGeneralSection(bool $hasAttributeChoices = true): Forms\Components\Section
     {
-        return Forms\Components\Section::make('General')
+        return Forms\Components\Section::make('Data barang atau jasa')
             ->schema([
                 RadioDeck::make('type')
                     ->label('Jenis')
@@ -92,6 +92,10 @@ class OfferingResource extends Resource
                     ->label('Harga')
                     ->required()
                     ->money(),
+                Forms\Components\TextInput::make('unit')
+                    ->label('Satuan')
+                    ->placeholder('unit, meter, paket')
+                    ->maxLength(30),
                 Forms\Components\Textarea::make('description')
                     ->label('Deskripsi')
                     ->columnSpan(2)
@@ -128,10 +132,6 @@ class OfferingResource extends Resource
                     ->label('Kategori')
                     ->datalist(static fn () => Offering::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category')->all())
                     ->maxLength(100),
-                Forms\Components\TextInput::make('unit')
-                    ->label('Satuan')
-                    ->placeholder('unit, meter, paket')
-                    ->maxLength(30),
                 Forms\Components\FileUpload::make('image')
                     ->label('Foto')
                     ->image()
@@ -150,7 +150,7 @@ class OfferingResource extends Resource
 
     public static function getSellableSection(): Forms\Components\Section
     {
-        return Forms\Components\Section::make('Sale Information')
+        return Forms\Components\Section::make('Penjualan')
             ->schema([
                 CreateAccountSelect::make('income_account_id')
                     ->label('Akun pendapatan')
@@ -178,7 +178,7 @@ class OfferingResource extends Resource
 
     public static function getPurchasableSection(): Forms\Components\Section
     {
-        return Forms\Components\Section::make('Purchase Information')
+        return Forms\Components\Section::make('Pembelian')
             ->schema([
                 CreateAccountSelect::make('expense_account_id')
                     ->label('Akun biaya')
@@ -259,6 +259,8 @@ class OfferingResource extends Resource
             ->emptyStateDescription('Tambahkan barang atau jasa, lalu aktifkan yang ingin ditampilkan ke publik.')
             ->actions([
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->modalDescription('Surat yang sudah dibuat tetap menyimpan nama barangnya.'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

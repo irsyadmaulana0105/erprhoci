@@ -4,6 +4,7 @@ namespace App\Filament\Forms\Components;
 
 use App\Filament\Company\Resources\Common\OfferingResource;
 use App\Models\Common\Offering;
+use Filament\Actions\StaticAction;
 use Filament\Forms\Components\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Form;
@@ -48,7 +49,27 @@ class CreateOfferingSelect extends Select
                 ->slideOver()
                 ->modalWidth(MaxWidth::ThreeExtraLarge)
                 ->modalHeading('Ubah barang atau jasa di katalog')
-                ->modalDescription('Isi baris di surat ini tidak ikut berubah. Pilih ulang barangnya untuk memakai data baru.'));
+                ->modalDescription('Isi baris di surat ini tidak ikut berubah. Pilih ulang barangnya untuk memakai data baru.'))
+            ->suffixAction(Action::make('deleteOffering')
+                ->label('Hapus dari katalog')
+                ->tooltip('Hapus dari katalog')
+                ->icon('heroicon-m-trash')
+                // Abu-abu supaya tidak tertukar dengan tombol hapus baris.
+                ->color('gray')
+                ->modalIconColor('danger')
+                ->modalSubmitAction(static fn (StaticAction $action) => $action->color('danger'))
+                ->visible(static fn (self $component): bool => filled($component->getState()) && ! $component->isDisabled())
+                ->requiresConfirmation()
+                ->modalHeading(static fn (self $component) => "Hapus {$component->getSelectedRecord()?->name} dari katalog?")
+                ->modalDescription('Pilihan ini hilang dari dropdown. Tulisan di baris ini dan di surat lain tetap ada.')
+                ->modalSubmitActionLabel('Hapus dari katalog')
+                ->successNotificationTitle('Dihapus dari katalog')
+                ->action(static function (self $component, Action $action): void {
+                    $offering = $component->getSelectedRecord();
+                    $offering?->delete();
+                    $component->forgetOffering($offering?->getKey());
+                    $action->success();
+                }));
 
         $this->relationship(
             name: fn () => $this->isPurchasable() && ! $this->isSellable() ? 'purchasableOffering' : ($this->isSellable() && ! $this->isPurchasable() ? 'sellableOffering' : 'offering'),
@@ -95,6 +116,22 @@ class CreateOfferingSelect extends Select
             $form->getRecord()?->update($data);
             $form->saveRelationships();
         });
+    }
+
+    /**
+     * Baris lain di formulir yang memakai barang yang sama ikut dilepas, supaya masih bisa disimpan.
+     */
+    protected function forgetOffering(?int $id): void
+    {
+        $livewire = $this->getLivewire();
+
+        foreach (['lineItems', 'items'] as $list) {
+            foreach (data_get($livewire, "data.{$list}") ?? [] as $key => $row) {
+                if ((int) ($row['offering_id'] ?? 0) === $id) {
+                    data_set($livewire, "data.{$list}.{$key}.offering_id", null);
+                }
+            }
+        }
     }
 
     protected function createOfferingForm(Form $form): Form
