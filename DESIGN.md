@@ -2,6 +2,7 @@
 
 Tema: Ocean Depths, dipilih pemilik produk.
 Dial: ENERGY 1 / RHYTHM 2 / MOTION 1
+Dial halaman publik dan halaman masuk: ENERGY 2 / RHYTHM 3 / MOTION 2 untuk halaman masuk, MOTION 1 untuk halaman publik. Diminta pemilik (29 Desember 2026) karena versi sebelumnya kurang menarik.
 Dial menu portal: ENERGY 2 / RHYTHM 3 / MOTION 2, diminta pemilik supaya lebih hidup. Halaman kerja di dalam aplikasi tetap memakai dial di atas.
 
 Reading this as: portal kerja dan halaman publik perusahaan, untuk tim internal dan calon pelanggan, dalam gaya dokumen bisnis yang tenang.
@@ -23,21 +24,31 @@ IBM Plex Sans untuk halaman publik dan cetak dokumen: angkanya sejajar di tabel 
 
 ## Aturan
 
-- Motif: garis teal pendek dengan tanda hari, diambil dari batang Gantt. Muncul di judul bagian publik dan kepala dokumen cetak.
+- Motif: garis teal pendek dengan tanda hari, diambil dari batang Gantt. Muncul di kepala dokumen cetak.
+- Motif garis logo: lima garis mendatar di huruf R logo RHOCI, makin ke bawah makin tebal. Di halaman publik menjadi bingkai foto utama, di halaman masuk menjadi daftar aplikasi. Dipakai karena sudah milik merek ini, jadi halamannya tidak bisa tertukar dengan perusahaan lain.
 - Menu portal mengikuti contoh dashboard dari pemilik (28 Desember 2026): kartu aplikasi di atas, grafik garis, kartu bergradasi, dan cincin progres, dengan sudut 20px. Warnanya tetap Ocean Depths, bukan ungu seperti contoh. Isinya hanya data portal.
 - Gradasi navy ke teal hanya di kartu absen dan menu samping. Kartu absen diberi warna karena dipakai tiap hari.
 - Grafik kas: masuk `#008f8f`, keluar `#c2603a` (gelap: `#00a5a5` dan `#d9764f`). Pasangan ini lolos uji buta warna dan hanya dipakai di grafik.
 - Sudut 6px untuk tombol dan kolom isian, 10px untuk foto. Tidak ada bentuk pil.
 - Tidak ada bayangan di halaman publik. Pemisah memakai garis dan jarak.
 - Gerak hanya pada hover dan fokus. Di menu portal, batang data juga tumbuh sekali saat halaman dibuka, supaya nilainya terlihat lebih dulu. Semua gerak mati kalau perangkat meminta gerak dikurangi.
-- Foto disediakan pemilik. Selama kosong, tampil penanda "Foto belum diunggah".
+- Foto disediakan pemilik. Selama foto utama kosong, garisnya diisi warna. Penanda "Foto utama belum diunggah" hanya tampil di pratinjau, bukan ke pengunjung.
 - Teks tidak memakai em dash, angka karangan, atau klaim tanpa bukti.
 
 ## Aplikasi karyawan dan halaman masuk
 
-- Halaman masuk terbagi dua: daftar aplikasi di kiri, formulir di kanan. Di HP hanya judul dan formulir, supaya kolom email langsung terlihat.
+- Halaman masuk: daftar aplikasi sebagai batang di kiri, formulir dan logo di kanan tanpa kartu. Di tablet tegak batangnya pindah ke atas. Di HP hanya judul, logo, dan formulir, supaya kolom email langsung terlihat.
+- Batang di halaman masuk tumbuh sekali saat dibuka, sama seperti di menu portal.
 - Kaki menu samping berisi Ganti aplikasi dan Keluar, sama di semua aplikasi. Saat menu diciutkan tinggal ikonnya.
 - Kalender riwayat: tanggal yang terisi berlatar, garis putus-putus berarti belum absen pulang, garis bawah berarti hari ini. Keterangannya juga dibaca pembaca layar.
 - Kartu identitas tetap terang di mode gelap karena dicetak. Ukuran cetaknya 85,6 x 54 mm.
 - Halaman absen diutamakan untuk HP: satu tombol setinggi 72px, jam besar, dan menu bawah berisi lima halaman yang dipakai harian. Menu bawah hanya ada di Aplikasi karyawan dan hilang di layar lebar.
 - Ikon portal di layar utama HP memakai tulisan RHOCI dan batang Gantt. Ini sementara, sampai pemilik memberi ikon sendiri.
+
+## Company profile dari sisi calon klien
+
+- Urutannya mengikuti pertanyaan calon klien: apa yang dikerjakan, siapa perusahaannya, siapa yang sudah percaya, apa buktinya, lalu cara menghubungi.
+- Kalimat pembuka menjadi judul besar, karena nama perusahaan sudah ada di logo. Nama sertifikat tampil di bawahnya sebagai bukti, diambil dari isian Sertifikat dan izin.
+- Layanan pertama diberi blok teal karena itu layanan utama. Urutannya diatur pemilik di menu Company profile.
+- Tiap layanan punya tautan WhatsApp dengan pesan yang sudah menyebut layanannya. Kalau nomor WhatsApp kosong, tautannya hilang.
+- Kepala halaman putih, karena tulisan di bawah logo berwarna hitam.

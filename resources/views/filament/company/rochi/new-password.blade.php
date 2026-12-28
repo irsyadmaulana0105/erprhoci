@@ -1,5 +1,5 @@
-<main class="login-main min-h-screen">
-    <div class="login-card shadow-sm">
+<main class="password-page">
+    <div class="login-card">
         <h1>{{ $this->getTitle() }}</h1>
         <p>Halo {{ auth()->user()->name }}. Sebelum lanjut, ganti kata sandi dari superadmin dengan kata sandi Anda sendiri.</p>
 

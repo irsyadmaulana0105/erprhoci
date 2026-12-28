@@ -1,6 +1,3 @@
-@php
-    $contactNumber = $profile->whatsapp ? preg_replace(['/\D/', '/^0/'], ['', '62'], $profile->whatsapp) : null;
-@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -8,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title')</title>
     <meta name="description" content="@yield('description', $profile->tagline ?? $company->name)">
+    <meta name="theme-color" content="#ffffff">
     <link rel="stylesheet" href="{{ asset('fonts/fonts.css') }}">
     @vite('resources/css/portal.css')
 </head>
@@ -20,54 +18,39 @@
         <div class="wrap">
             <a class="brand" href="{{ route('portal.home') }}">
                 @if ($profile->hasWideLogo())
-                    <img class="wide" src="{{ $profile->logo_url }}" alt="{{ $company->name }}" width="130" height="48">
+                    <img src="{{ $profile->logo_url }}" alt="{{ $company->name }}" width="130" height="48">
                 @else
                     @if ($profile->logo)
-                        <img src="{{ $profile->logo_url }}" alt="" width="40" height="40">
+                        <img src="{{ $profile->logo_url }}" alt="" width="44" height="44">
                     @endif
                     <span>{{ $company->name }}</span>
                 @endif
             </a>
-            <nav aria-label="Menu utama">
-                @if ($profile->services)
-                    <a href="#layanan">Layanan</a>
-                @endif
-                @if ($profile->certifications)
-                    <a href="#sertifikat">Sertifikat</a>
-                @endif
-                <a href="#kontak">Kontak</a>
-                <a href="{{ url('/company') }}">Masuk tim</a>
-            </nav>
+            <nav class="links" aria-label="Menu utama">@include('rochi.public.links')</nav>
+            <details class="menu">
+                <summary>Menu</summary>
+                <nav aria-label="Menu utama">@include('rochi.public.links')</nav>
+            </details>
         </div>
     </header>
     <main id="isi" tabindex="-1">
         @yield('content')
     </main>
-    <footer class="site-footer" id="kontak">
+    <footer class="site-footer">
         <div class="wrap">
-            <h2 class="ruled">Kontak {{ $company->name }}</h2>
-            <address>
-                @if ($profile->offices)
-                    @include('rochi.public.points', ['points' => $profile->lines('offices')])
-                @elseif ($address && ! $address->isIncomplete())
-                    <p>{!! implode('<br>', array_map(e(...), $address->address_string)) !!}</p>
-                @endif
-                <ul>
-                    @if ($contactNumber)
-                        <li>WhatsApp <a href="https://wa.me/{{ $contactNumber }}">{{ $profile->whatsapp }}</a></li>
-                    @endif
-                    @if ($profile->phone_number)
-                        <li>Telepon <a href="tel:{{ preg_replace('/[^\d+]/', '', $profile->phone_number) }}">{{ $profile->phone_number }}</a></li>
-                    @endif
-                    @if ($profile->email)
-                        <li>Email <a href="mailto:{{ $profile->email }}">{{ $profile->email }}</a></li>
-                    @endif
-                    @if ($profile->instagram)
-                        <li>Instagram <a href="https://www.instagram.com/{{ $profile->instagram }}">{{ '@' . $profile->instagram }}</a></li>
-                    @endif
-                </ul>
-            </address>
+            <p>{{ $profile->letter['legal_name'] ?? $company->name }}</p>
+            <a href="{{ url('/company') }}">Masuk untuk karyawan</a>
         </div>
     </footer>
+    <script>
+        const menu = document.querySelector('.menu')
+        menu.addEventListener('click', (event) => event.target.closest('a') && (menu.open = false))
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && menu.open) {
+                menu.open = false
+                menu.querySelector('summary').focus()
+            }
+        })
+    </script>
 </body>
 </html>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Rochi;
 use App\Http\Controllers\Controller;
 use App\Models\Setting\CompanyProfile;
 use App\Scopes\CurrentCompanyScope;
+use App\Support\PhoneNumber;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +27,7 @@ class PublicPortalController extends Controller
         return view('rochi.public.home', [
             'profile' => $profile,
             'company' => $profile->company,
+            'whatsapp' => PhoneNumber::normalize($profile->whatsapp),
             'address' => $profile->address()->withoutGlobalScope(CurrentCompanyScope::class)->first(),
         ]);
     }

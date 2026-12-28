@@ -3,7 +3,9 @@
 namespace App\Filament\Pages\Auth;
 
 use App\Filament\Company\Pages\Rochi\Users;
+use App\Models\Setting\CompanyProfile;
 use App\Models\User;
+use App\Scopes\CurrentCompanyScope;
 use App\Services\Rochi\PortalNotifier;
 use App\Support\PhoneNumber;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
@@ -38,6 +40,16 @@ class Login extends BaseLogin
     public function getHeading(): string | Htmlable
     {
         return 'Masuk ke portal';
+    }
+
+    protected function getViewData(): array
+    {
+        $profile = CompanyProfile::query()->withoutGlobalScope(CurrentCompanyScope::class)->orderBy('company_id')->first();
+
+        return [
+            'logo' => $profile?->hasWideLogo() ? $profile->logo_url : null,
+            'isPublic' => (bool) $profile?->is_public,
+        ];
     }
 
     protected function getEmailFormComponent(): Component

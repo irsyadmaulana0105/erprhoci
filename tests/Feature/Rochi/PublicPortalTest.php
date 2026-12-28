@@ -34,7 +34,7 @@ it('shows the company profile to guests without the catalog', function () {
     visitAsGuest();
 
     $this->get('/')->assertOk()
-        ->assertSee('Pembuka uji')->assertSee('rakit panel')->assertSee('Foto belum diunggah')
+        ->assertSee('Pembuka uji')->assertSee('rakit panel')->assertDontSee('belum diunggah')
         ->assertSee('mailto:halo@example.com?subject=Permintaan%20katalog', false)
         ->assertDontSee('Kabel rahasia')->assertDontSee('Pratinjau')
         ->assertDontSee('<script>alert(1)</script>', false);
@@ -44,7 +44,7 @@ it('shows the company profile to guests without the catalog', function () {
 it('lets only the owner preview a profile that is not public yet', function () {
     publishPortal($this->testCompany, ['is_public' => false]);
 
-    $this->get('/?pratinjau=1')->assertOk()->assertSee('Pembuka uji')->assertSee('belum bisa dilihat pengunjung');
+    $this->get('/?pratinjau=1')->assertOk()->assertSee('Pembuka uji')->assertSee('belum bisa dilihat pengunjung')->assertSee('Foto utama belum diunggah');
     $this->get('/')->assertRedirect();
 
     $this->actingAs(memberWith(['dokumen']));
@@ -75,4 +75,22 @@ it('stores prices above the old integer limit', function () {
 
 it('links photos without a host, so they load from any address of the server', function () {
     expect(Illuminate\Support\Facades\Storage::disk('public')->url('catalog/a.jpg'))->toBe('/storage/catalog/a.jpg');
+});
+
+it('lets a client ask about one service over WhatsApp', function () {
+    publishPortal($this->testCompany, ['services' => 'Kalibrasi: flow meter', 'whatsapp' => '0812-0000-0001', 'offices' => 'Workshop: Jl. Uji 1']);
+    visitAsGuest();
+
+    $this->get('/')->assertOk()
+        ->assertSee('https://wa.me/6281200000001?text=' . rawurlencode("Halo {$this->testCompany->name}, saya ingin bertanya soal Kalibrasi."), false)
+        ->assertSee('query=Jl.%20Uji%201', false);
+});
+
+it('links the login page to the company profile only when it is public', function () {
+    publishPortal($this->testCompany, ['is_public' => false]);
+    visitAsGuest();
+    $this->get('/company/login')->assertOk()->assertDontSee('Lihat company profile');
+
+    publishPortal($this->testCompany);
+    $this->get('/company/login')->assertOk()->assertSee('Lihat company profile');
 });
