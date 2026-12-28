@@ -29,7 +29,7 @@
             <x-filament::button size="lg" color="gray" tag="a" :href="\App\Filament\Company\Pages\Rochi\EmployeeProfile::getUrl()">{{ $photo ? 'Ganti foto' : 'Tambah foto' }}</x-filament::button>
         </div>
         @if ($isIncomplete)
-            <p class="id-actions max-w-prose text-gray-700 dark:text-gray-300">Jabatan atau nomor karyawan belum diisi. Superadmin mengisinya di menu Pengguna, tombol Ubah akses.</p>
+            <p class="id-actions max-w-prose text-gray-700 dark:text-gray-300">Jabatan atau nomor karyawan belum diisi. Superadmin mengisinya di menu Data karyawan, tombol Ubah.</p>
         @endif
     </div>
 </x-filament-panels::page>

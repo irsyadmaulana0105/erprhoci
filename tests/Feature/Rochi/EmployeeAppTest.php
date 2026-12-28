@@ -159,3 +159,11 @@ it('logs in from the two sided page', function () {
     expect(auth()->id())->toBe($this->employee->id);
     $this->get('/company')->assertRedirect("/company/{$this->testCompany->id}/portal");
 });
+
+it('gives every app a visible button and the employee list to the superadmin only', function () {
+    livewire(Overview::class)->assertSeeInOrder(['Buka dokumen', 'Buka absen', 'Buka proyek', 'Buka catatan kas', 'Buka data karyawan']);
+    livewire(Users::class)->assertSee('Data karyawan')->assertSee('Teknisi')->assertSee('K-07');
+
+    ($this->loginAs)($this->employee);
+    livewire(Overview::class)->assertSee('Buka absen')->assertDontSee('Buka dokumen')->assertDontSee('Buka data karyawan');
+});

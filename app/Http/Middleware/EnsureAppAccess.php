@@ -20,7 +20,7 @@ class EnsureAppAccess
         abort_unless(
             $apps === [] || AppAccess::allows(...$apps),
             403,
-            'Akun Anda belum diberi akses ke ' . implode(' atau ', array_map(static fn (PortalApp $app) => $app->getLabel(), $apps)) . '. Minta superadmin membukanya di menu Pengguna.',
+            'Akun Anda belum diberi akses ke ' . implode(' atau ', array_map(static fn (PortalApp $app) => $app->getLabel(), $apps)) . '. Minta superadmin membukanya di menu Data karyawan.',
         );
 
         return $next($request);

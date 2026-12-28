@@ -40,12 +40,13 @@
 .portal-clock { font-size: clamp(2rem, 1.5rem + 2vw, 3rem); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* Kartu aplikasi */
-.portal-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+.portal-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.25rem), 1fr)); gap: 1rem; }
 
 .portal-tile {
-    display: flex;
+    display: grid;
+    grid-template: 1fr auto / auto minmax(0, 1fr);
     align-items: center;
-    gap: 0.875rem;
+    gap: 0.875rem 0.75rem;
     min-width: 0;
     border-radius: 1.25rem;
     padding: 0.875rem;
@@ -58,8 +59,8 @@
 .portal-icon {
     display: grid;
     flex-shrink: 0;
-    width: 3.5rem;
-    height: 3.5rem;
+    width: 3rem;
+    height: 3rem;
     place-items: center;
     border-radius: 50%;
     background: var(--well);
@@ -68,6 +69,7 @@
 }
 
 .portal-tile:is(:hover, :focus-visible) .portal-icon { background: var(--accent); color: var(--surface); }
+.portal-open { display: grid; min-height: 2.75rem; grid-column: 1 / -1; place-items: center; border-radius: 0.75rem; background: var(--accent); color: var(--surface); font-size: 0.875rem; font-weight: 600; }
 .portal-tile-text { display: grid; min-width: 0; line-height: 1.3; }
 .portal-tile-name { font-weight: 600; }
 .portal-tile strong { font-size: 1.625rem; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }

@@ -31,7 +31,7 @@
                 <x-filament-panels::form.actions :actions="$this->getCachedFormActions()" :full-width="$this->hasFullWidthFormActions()" />
             </x-filament-panels::form>
 
-            <p class="login-help">Lupa kata sandi? Minta superadmin menggantinya di menu Pengguna.</p>
+            <p class="login-help">Lupa kata sandi? Minta superadmin menggantinya di menu Data karyawan.</p>
         </div>
 
         <x-filament-actions::modals />

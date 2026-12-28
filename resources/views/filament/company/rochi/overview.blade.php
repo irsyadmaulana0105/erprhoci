@@ -1,5 +1,6 @@
 @php
     use App\Enums\Rochi\PortalApp;
+    use App\Filament\Company\Pages\Rochi\Users;
     use App\Filament\Company\Resources\Rochi\CashEntryResource;
     use App\Filament\Company\Resources\Rochi\ProjectResource;
 
@@ -7,10 +8,10 @@
     $lateProjects = $projects->filter->isLate()->count();
     $hasProjects = in_array(PortalApp::Projects, $apps, true);
     $tiles = [
-        PortalApp::Documents->value => ['heroicon-o-document-text', array_sum(array_column($documents, 'unsent')), 'surat belum dikirim'],
-        PortalApp::Attendance->value => ['heroicon-o-clock', ...($present !== null ? [$present, 'orang absen masuk'] : [$day['in'] ?? 'Belum', $day['in'] ?? null ? 'jam masuk Anda' : 'absen masuk'])],
-        PortalApp::Projects->value => ['heroicon-o-calendar-days', $projects->count(), $lateProjects ? "berjalan, {$lateProjects} terlambat" : 'proyek berjalan'],
-        PortalApp::Cash->value => ['heroicon-o-banknotes', $cash ? $this::shortMoney($cash['difference']) : null, 'selisih kas bulan ini'],
+        PortalApp::Documents->value => ['heroicon-o-document-text', array_sum(array_column($documents, 'unsent')), 'surat belum dikirim', 'Buka dokumen'],
+        PortalApp::Attendance->value => ['heroicon-o-clock', ...($present !== null ? [$present, 'orang absen masuk'] : [$day['in'] ?? 'Belum', $day['in'] ?? null ? 'jam masuk Anda' : 'absen masuk']), 'Buka absen'],
+        PortalApp::Projects->value => ['heroicon-o-calendar-days', $projects->count(), $lateProjects ? "berjalan, {$lateProjects} terlambat" : 'proyek berjalan', 'Buka proyek'],
+        PortalApp::Cash->value => ['heroicon-o-banknotes', $cash ? $this::shortMoney($cash['difference']) : null, 'selisih kas bulan ini', 'Buka catatan kas'],
     ];
 @endphp
 
@@ -28,12 +29,12 @@
         </header>
 
         @if ($apps === [])
-            <p class="max-w-prose text-gray-700 dark:text-gray-300">Akun Anda belum diberi akses ke aplikasi apa pun. Minta superadmin membukanya di menu Pengguna.</p>
+            <p class="max-w-prose text-gray-700 dark:text-gray-300">Akun Anda belum diberi akses ke aplikasi apa pun. Minta superadmin membukanya di menu Data karyawan.</p>
         @endif
 
         <nav aria-label="Aplikasi" class="portal-tiles">
             @foreach ($apps as $app)
-                @php([$icon, $figure, $note] = $tiles[$app->value])
+                @php([$icon, $figure, $note, $open] = $tiles[$app->value])
                 <a id="app-{{ $app->path() }}" class="portal-tile" href="{{ $app->getUrl($company) }}">
                     <span class="portal-icon"><x-filament::icon :icon="$icon" class="h-6 w-6" /></span>
                     <span class="portal-tile-text">
@@ -41,8 +42,20 @@
                         <strong>{{ $figure }}</strong>
                         <span class="portal-small">{{ $note }}</span>
                     </span>
+                    <span class="portal-open">{{ $open }}</span>
                 </a>
             @endforeach
+            @if (Users::canAccess())
+                <a id="app-pengguna" class="portal-tile" href="{{ Users::getUrl() }}">
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-o-users" class="h-6 w-6" /></span>
+                    <span class="portal-tile-text">
+                        <span class="portal-tile-name">Data karyawan</span>
+                        <strong>{{ $company->allUsers()->count() }}</strong>
+                        <span class="portal-small">akun terdaftar</span>
+                    </span>
+                    <span class="portal-open">Buka data karyawan</span>
+                </a>
+            @endif
         </nav>
 
         <div @class(['portal-cols', 'has-main' => $cash || $documents || $showsAttention, 'has-side' => $day || $hasProjects])>

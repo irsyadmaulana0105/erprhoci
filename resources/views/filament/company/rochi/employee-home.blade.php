@@ -25,6 +25,7 @@
                     <strong>{{ $daysPresent }} hari</strong>
                     <span class="portal-small">hadir bulan ini, {{ $hours }}</span>
                 </span>
+                <span class="portal-open">Buka riwayat</span>
             </a>
             <a class="portal-tile" href="{{ Reimbursements::getUrl() }}">
                 <span class="portal-icon"><x-filament::icon icon="heroicon-o-receipt-percent" class="h-6 w-6" /></span>
@@ -33,6 +34,7 @@
                     <strong>{{ $waitingCount }}</strong>
                     <span class="portal-small">{{ $waitingCount ? "menunggu diganti, {$waitingTotal}" : 'menunggu diganti' }}</span>
                 </span>
+                <span class="portal-open">Buka reimburse</span>
             </a>
             <a class="portal-tile" href="{{ IdentityCard::getUrl() }}">
                 <span class="portal-icon"><x-filament::icon icon="heroicon-o-identification" class="h-6 w-6" /></span>
@@ -40,6 +42,7 @@
                     <span class="portal-tile-name">Kartu identitas</span>
                     <span class="portal-small">Lihat atau cetak</span>
                 </span>
+                <span class="portal-open">Buka kartu</span>
             </a>
         </div>
     </div>

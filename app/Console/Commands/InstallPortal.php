@@ -20,7 +20,7 @@ class InstallPortal extends Command
     public function handle(TeamService $team): int
     {
         if (User::query()->exists()) {
-            $this->error('Sudah ada pengguna. Tambahkan pengguna lain dari menu Pengguna.');
+            $this->error('Sudah ada pengguna. Tambahkan pengguna lain dari menu Data karyawan.');
 
             return self::FAILURE;
         }

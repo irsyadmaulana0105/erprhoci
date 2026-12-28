@@ -30,7 +30,7 @@ class Users extends Page implements HasTable
 
     protected static ?string $slug = 'pengguna';
 
-    protected static ?string $title = 'Pengguna';
+    protected static ?string $title = 'Data karyawan';
 
     protected static ?string $navigationIcon = 'heroicon-o-users';
 
@@ -47,7 +47,7 @@ class Users extends Page implements HasTable
     {
         return [
             Action::make('createUser')
-                ->label('Tambah pengguna')
+                ->label('Tambah karyawan')
                 ->modalSubmitActionLabel('Simpan')
                 ->form([
                     TextInput::make('name')->label('Nama')->required()->maxLength(255),
@@ -73,6 +73,11 @@ class Users extends Page implements HasTable
             ->defaultSort('name')
             ->columns([
                 Tables\Columns\TextColumn::make('name')->label('Nama')->description(static fn (User $record) => $record->email)->searchable(['name', 'email'])->weight('medium'),
+                Tables\Columns\TextColumn::make('job_title')
+                    ->label('Jabatan')
+                    ->state(static fn (User $record) => self::employeeshipOf($record, $company)?->job_title)
+                    ->description(static fn (User $record) => self::employeeshipOf($record, $company)?->employee_number)
+                    ->placeholder('Belum diisi'),
                 Tables\Columns\TextColumn::make('role')
                     ->label('Peran')
                     ->state(static fn (User $record) => $record->ownsCompany($company)
@@ -88,23 +93,13 @@ class Users extends Page implements HasTable
                     ->wrap(),
             ])
             ->actions([
-                Tables\Actions\Action::make('changePassword')
-                    ->label('Ganti kata sandi')
-                    ->modalHeading(static fn (User $record) => "Ganti kata sandi {$record->name}")
-                    ->modalSubmitActionLabel('Simpan')
-                    ->form(self::passwordFields())
-                    ->action(static function (User $record, array $data, TeamService $team) {
-                        $team->changePassword($record, $data['password']);
-
-                        Notification::make()->success()->title("Kata sandi {$record->name} diganti")->send();
-                    }),
                 Tables\Actions\Action::make('changeAccess')
-                    ->label('Ubah akses')
-                    ->modalHeading(static fn (User $record) => "Akses {$record->name}")
+                    ->label('Ubah')
+                    ->modalHeading(static fn (User $record) => "Data dan akses {$record->name}")
                     ->hidden(static fn (User $record) => $record->ownsCompany($company))
                     ->modalSubmitActionLabel('Simpan')
                     ->fillForm(static fn (User $record) => [
-                        ...(Employeeship::query()->whereBelongsTo($company)->whereBelongsTo($record)->first()?->only(['job_title', 'employee_number']) ?? []),
+                        ...(self::employeeshipOf($record, $company)?->only(['job_title', 'employee_number']) ?? []),
                         'role' => $company->users()->whereKey($record->id)->first()?->employeeship->role,
                         'member_type' => self::typeOf($record, $company)->value,
                         'apps' => array_column(AppAccess::appsFor($record, $company), 'value'),
@@ -115,19 +110,36 @@ class Users extends Page implements HasTable
 
                         Notification::make()->success()->title("Akses {$record->name} diubah")->send();
                     }),
-                Tables\Actions\Action::make('remove')
-                    ->label('Cabut akses')
-                    ->color('danger')
-                    ->hidden(static fn (User $record) => $record->ownsCompany($company))
-                    ->requiresConfirmation()
-                    ->modalDescription(static fn (User $record) => "{$record->name} tidak bisa membuka portal lagi. Dokumen yang pernah dibuatnya tetap ada.")
-                    ->action(static fn (User $record, TeamService $team) => $team->removeMember($company, $record)),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\Action::make('changePassword')
+                        ->label('Ganti kata sandi')
+                        ->modalHeading(static fn (User $record) => "Ganti kata sandi {$record->name}")
+                        ->modalSubmitActionLabel('Simpan')
+                        ->form(self::passwordFields())
+                        ->action(static function (User $record, array $data, TeamService $team) {
+                            $team->changePassword($record, $data['password']);
+
+                            Notification::make()->success()->title("Kata sandi {$record->name} diganti")->send();
+                        }),
+                    Tables\Actions\Action::make('remove')
+                        ->label('Cabut akses')
+                        ->color('danger')
+                        ->hidden(static fn (User $record) => $record->ownsCompany($company))
+                        ->requiresConfirmation()
+                        ->modalDescription(static fn (User $record) => "{$record->name} tidak bisa membuka portal lagi. Dokumen yang pernah dibuatnya tetap ada.")
+                        ->action(static fn (User $record, TeamService $team) => $team->removeMember($company, $record)),
+                ])->label('Tindakan lain')->tooltip('Tindakan lain'),
             ]);
     }
 
     private static function typeOf(User $user, Company $company): MemberType
     {
-        return Employeeship::query()->whereBelongsTo($company)->whereBelongsTo($user)->first()?->member_type ?? MemberType::Employee;
+        return self::employeeshipOf($user, $company)?->member_type ?? MemberType::Employee;
+    }
+
+    private static function employeeshipOf(User $user, Company $company): ?Employeeship
+    {
+        return Employeeship::query()->whereBelongsTo($company)->whereBelongsTo($user)->first();
     }
 
     private static function roles(): array
