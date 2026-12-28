@@ -10,6 +10,7 @@ use App\Models\Rochi\CashEntry;
 use App\Models\Rochi\Project;
 use App\Models\Rochi\PurchaseOrder;
 use App\Services\Rochi\AppAccess;
+use App\Services\Rochi\ReimbursementService;
 use App\Utilities\Currency\CurrencyAccessor;
 use App\Utilities\Currency\CurrencyConverter;
 use Closure;
@@ -76,15 +77,7 @@ class CashEntryResource extends Resource
                 ->helperText('Opsional. Nama, penerima, proyek, dan sisa nilai PO yang belum dicatat akan terisi.')
                 ->columnSpanFull(),
             Forms\Components\TextInput::make('description')->label('Untuk apa')->required()->maxLength(255)->columnSpanFull(),
-            Forms\Components\TextInput::make('amount')
-                ->label('Jumlah')
-                ->money()
-                ->required()
-                ->rule(static fn () => static function (string $attribute, mixed $value, Closure $fail) {
-                    if (CurrencyConverter::convertToCents(rtrim((string) $value, '.,') ?: '0', CurrencyAccessor::getFormCurrency()) <= 0) {
-                        $fail('Jumlah harus lebih dari 0.');
-                    }
-                }),
+            self::amountField(),
             Forms\Components\DatePicker::make('date')->label('Tanggal')->default(static fn () => company_today()->toDateString())->required(),
             Forms\Components\TextInput::make('category')
                 ->label('Kategori')
@@ -110,15 +103,7 @@ class CashEntryResource extends Resource
                 ->searchable(['number', 'name'])
                 ->preload()
                 ->columnSpanFull(),
-            Forms\Components\FileUpload::make('receipt')
-                ->label('Foto atau PDF bukti')
-                ->disk('local')
-                ->directory('bukti')
-                ->visibility('private')
-                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
-                ->maxSize(10240)
-                ->openable()
-                ->columnSpanFull(),
+            self::receiptField()->columnSpanFull(),
             Forms\Components\Textarea::make('notes')->label('Catatan')->rows(2)->maxLength(2000)->columnSpanFull(),
         ]);
     }
@@ -134,14 +119,10 @@ class CashEntryResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('date')->label('Tanggal')->date('j M Y')->sortable(),
                 Tables\Columns\TextColumn::make('description')->label('Untuk apa')->description(static fn (CashEntry $record) => $record->paid_to)->searchable(['description', 'paid_to'])->wrap()->weight('medium'),
-                Tables\Columns\TextColumn::make('type')->label('Jenis')->description(static fn (CashEntry $record) => $record->is_paid ? null : 'Belum diganti'),
+                Tables\Columns\TextColumn::make('type')->label('Jenis')->description(static fn (CashEntry $record) => $record->is_paid ? null : ($record->rejected_reason ? "Ditolak: {$record->rejected_reason}" : 'Belum diganti'))->wrap(),
                 Tables\Columns\TextColumn::make('category')->label('Kategori')->searchable(),
                 Tables\Columns\TextColumn::make('project.name')->label('Proyek')->wrap(),
-                Tables\Columns\TextColumn::make('receipt')
-                    ->label('Bukti')
-                    ->formatStateUsing(static fn () => 'Lihat')
-                    ->color('primary')
-                    ->url(static fn (CashEntry $record) => $record->receipt ? Storage::disk('local')->temporaryUrl($record->receipt, now()->addMinutes(30)) : null, shouldOpenInNewTab: true),
+                self::receiptColumn(),
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Jumlah')
                     ->formatStateUsing(static fn (CashEntry $record) => $money($record->signedAmount()))
@@ -187,15 +168,59 @@ class CashEntryResource extends Resource
                 Tables\Actions\Action::make('markAsPaid')
                     ->label('Sudah diganti')
                     ->icon('heroicon-m-check')
-                    ->visible(static fn (CashEntry $record) => ! $record->is_paid)
+                    ->visible(static fn (CashEntry $record) => $record->isAwaitingPayment())
                     ->requiresConfirmation()
                     ->modalDescription(static fn (CashEntry $record) => "{$record->paid_to} sudah menerima {$money($record->amount)}? Tanggalnya diganti menjadi hari ini.")
-                    ->action(static fn (CashEntry $record) => $record->update(['is_paid' => true, 'date' => company_today()->toDateString()])),
+                    ->action(static fn (CashEntry $record, ReimbursementService $service) => $service->pay($record)),
+                Tables\Actions\Action::make('reject')
+                    ->label('Tolak')
+                    ->color('danger')
+                    ->visible(static fn (CashEntry $record) => $record->requested_by !== null && $record->isAwaitingPayment())
+                    ->modalHeading(static fn (CashEntry $record) => "Tolak reimburse {$record->paid_to}")
+                    ->modalSubmitActionLabel('Tolak pengajuan')
+                    ->form([
+                        Forms\Components\TextInput::make('reason')->label('Alasan')->helperText('Terlihat oleh yang mengajukan.')->required()->maxLength(300),
+                    ])
+                    ->action(static fn (CashEntry $record, array $data, ReimbursementService $service) => $service->reject($record, $data['reason'])),
                 Tables\Actions\EditAction::make()->iconButton(),
                 Tables\Actions\DeleteAction::make()->iconButton(),
             ])
             ->emptyStateHeading('Belum ada transaksi pada rentang ini')
             ->emptyStateDescription('Tekan Catat transaksi, atau ubah tanggal di Filter.');
+    }
+
+    public static function amountField(): Forms\Components\TextInput
+    {
+        return Forms\Components\TextInput::make('amount')
+            ->label('Jumlah')
+            ->money()
+            ->required()
+            ->rule(static fn () => static function (string $attribute, mixed $value, Closure $fail) {
+                if (CurrencyConverter::convertToCents(rtrim((string) $value, '.,') ?: '0', CurrencyAccessor::getFormCurrency()) <= 0) {
+                    $fail('Jumlah harus lebih dari 0.');
+                }
+            });
+    }
+
+    public static function receiptField(): Forms\Components\FileUpload
+    {
+        return Forms\Components\FileUpload::make('receipt')
+            ->label('Foto atau PDF bukti')
+            ->disk('local')
+            ->directory('bukti')
+            ->visibility('private')
+            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+            ->maxSize(10240)
+            ->openable();
+    }
+
+    public static function receiptColumn(): Tables\Columns\TextColumn
+    {
+        return Tables\Columns\TextColumn::make('receipt')
+            ->label('Bukti')
+            ->formatStateUsing(static fn () => 'Lihat')
+            ->color('primary')
+            ->url(static fn (CashEntry $record) => $record->receipt ? Storage::disk('local')->temporaryUrl($record->receipt, now()->addMinutes(30)) : null, shouldOpenInNewTab: true);
     }
 
     public static function getPages(): array
@@ -236,7 +261,7 @@ class CashEntryResource extends Resource
     {
         $paid = $query->clone()->reorder()->where('is_paid', true)->toBase()->select('type', DB::raw('sum(amount) as total'))->groupBy('type')->pluck('total', 'type');
         $income = (int) $paid->pull(CashType::Income->value);
-        $unpaid = (int) $query->clone()->where('is_paid', false)->sum('amount');
+        $unpaid = (int) $query->clone()->awaitingPayment()->sum('amount');
 
         return new HtmlString(view('filament.company.rochi.cash-totals', [
             'totals' => array_filter([

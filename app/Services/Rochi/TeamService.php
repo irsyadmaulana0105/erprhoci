@@ -12,6 +12,7 @@ use App\Models\Rochi\Attendance;
 use App\Models\User;
 use App\Services\CompanyDefaultService;
 use App\Services\CompanySettingsService;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
@@ -34,7 +35,7 @@ class TeamService
             ]);
 
             app(AddCompanyEmployee::class)->add($owner, $company, $user->email, $data['role']);
-            self::changeAccess($company, $user, $data['role'], $data['apps'], MemberType::from($data['member_type'] ?? MemberType::Employee->value));
+            self::changeAccess($company, $user, $data['role'], $data['apps'], MemberType::from($data['member_type'] ?? MemberType::Employee->value), Arr::only($data, ['job_title', 'employee_number']));
 
             $user->unsetRelations()->switchCompany($company);
 
@@ -44,10 +45,12 @@ class TeamService
 
     /**
      * @param  array<string>  $apps
+     * @param  array{job_title?: ?string, employee_number?: ?string}  $details
      */
-    public static function changeAccess(Company $company, User $user, string $role, array $apps, MemberType $type): void
+    public static function changeAccess(Company $company, User $user, string $role, array $apps, MemberType $type, array $details = []): void
     {
         Employeeship::query()->whereBelongsTo($company)->whereBelongsTo($user)->sole()->update([
+            ...$details,
             'role' => $role,
             'apps' => array_values($apps),
             'member_type' => $type,

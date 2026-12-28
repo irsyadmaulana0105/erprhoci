@@ -1,7 +1,7 @@
 <x-filament-panels::page>
     <p class="max-w-prose text-gray-700 dark:text-gray-300">
         @if ($total === 0)
-            Belum ada orang di kelompok ini. Superadmin menambahkannya di menu Pengguna, dengan status {{ $label }} dan aplikasi Absensi.
+            Belum ada orang di kelompok ini. Superadmin menambahkannya di menu Pengguna, dengan status {{ $label }} dan akses ke Aplikasi karyawan.
         @elseif ($missing->isEmpty())
             Hari ini {{ $total }} orang sudah absen masuk semua.
         @else

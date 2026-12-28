@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Filament\Company\Pages\Rochi;
+
+use App\Models\Rochi\Attendance;
+use App\Models\Rochi\CashEntry;
+use App\Services\Rochi\AttendanceService;
+
+class EmployeeHome extends EmployeePage
+{
+    protected static ?string $slug = 'karyawan';
+
+    protected static ?string $title = 'Beranda';
+
+    protected static ?string $navigationIcon = 'heroicon-o-home';
+
+    protected static string $view = 'filament.company.rochi.employee-home';
+
+    public function getHeading(): string
+    {
+        return '';
+    }
+
+    protected function getViewData(): array
+    {
+        $user = auth()->user();
+        $month = Attendance::query()
+            ->whereBelongsTo($user)
+            ->whereBetween('date', [company_today()->startOfMonth()->toDateString(), company_today()->endOfMonth()->toDateString()])
+            ->get();
+        $minutes = (int) $month->whereNotNull('out_at')->sum(static fn (Attendance $record) => $record->in_at->diffInMinutes($record->out_at));
+        $waiting = CashEntry::query()->where('requested_by', $user->id)->awaitingPayment();
+
+        return [
+            'now' => company_now(),
+            'greeting' => Overview::greeting(),
+            'type' => AttendanceService::typeOf($user),
+            'day' => app(AttendanceService::class)->day($user),
+            'daysPresent' => $month->count(),
+            'hours' => intdiv($minutes, 60) . ' jam ' . $minutes % 60 . ' menit',
+            'waitingCount' => (clone $waiting)->count(),
+            'waitingTotal' => Overview::money((int) $waiting->sum('amount')),
+        ];
+    }
+}

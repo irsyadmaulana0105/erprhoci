@@ -23,10 +23,15 @@ use App\Filament\Company\Pages\Accounting\AccountChart;
 use App\Filament\Company\Pages\CreateCompany;
 use App\Filament\Company\Pages\ManageCompany;
 use App\Filament\Company\Pages\Reports;
+use App\Filament\Company\Pages\Rochi\AttendanceHistory;
 use App\Filament\Company\Pages\Rochi\AttendancePage;
 use App\Filament\Company\Pages\Rochi\EmployeeAttendance;
+use App\Filament\Company\Pages\Rochi\EmployeeHome;
+use App\Filament\Company\Pages\Rochi\EmployeeProfile;
+use App\Filament\Company\Pages\Rochi\IdentityCard;
 use App\Filament\Company\Pages\Rochi\InternAttendance;
 use App\Filament\Company\Pages\Rochi\Overview;
+use App\Filament\Company\Pages\Rochi\Reimbursements;
 use App\Filament\Company\Pages\Rochi\Users;
 use App\Filament\Company\Pages\Service\ConnectedAccount;
 use App\Filament\Company\Pages\Service\LiveCurrency;
@@ -73,6 +78,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Enums\MaxWidth;
 use Filament\Tables;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -123,6 +129,7 @@ class CompanyPanelProvider extends PanelProvider
             ])
             ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $this->portalNavigation($builder))
             ->globalSearch(false)
+            ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, static fn () => view('filament.company.rochi.sidebar-footer'))
             ->sidebarCollapsibleOnDesktop()
             ->databaseNotifications(isLazy: false)
             ->viteTheme('resources/css/filament/company/theme.css')
@@ -172,23 +179,32 @@ class CompanyPanelProvider extends PanelProvider
         $apps = AppAccess::appsForRoute(request()->route());
 
         return $builder
-            ->items([
-                ...Overview::getNavigationItems(),
-                ...match ($apps) {
-                    [PortalApp::Documents] => [],
-                    [PortalApp::Projects] => [...ProjectResource::getNavigationItems(), ...ReminderResource::getNavigationItems()],
-                    [PortalApp::Attendance] => [
-                        ...AttendancePage::getNavigationItems(),
-                        ...(EmployeeAttendance::canAccess() ? [...EmployeeAttendance::getNavigationItems(), ...InternAttendance::getNavigationItems()] : []),
-                    ],
-                    [PortalApp::Cash] => CashEntryResource::getNavigationItems(),
-                    default => [
-                        ...(AppAccess::allows(PortalApp::Documents, PortalApp::Projects) ? ReminderResource::getNavigationItems() : []),
-                        ...(Users::canAccess() ? [...Users::getNavigationItems(), ...OfferingResource::getNavigationItems()] : []),
-                    ],
-                },
-            ])
-            ->groups($apps === [PortalApp::Documents] ? $this->documentNavigation() : []);
+            ->items(match ($apps) {
+                [PortalApp::Documents] => [],
+                [PortalApp::Projects] => [...ProjectResource::getNavigationItems(), ...ReminderResource::getNavigationItems()],
+                [PortalApp::Attendance] => [
+                    ...EmployeeHome::getNavigationItems(),
+                    ...AttendancePage::getNavigationItems(),
+                    ...AttendanceHistory::getNavigationItems(),
+                    ...Reimbursements::getNavigationItems(),
+                    ...IdentityCard::getNavigationItems(),
+                    ...EmployeeProfile::getNavigationItems(),
+                ],
+                [PortalApp::Cash] => CashEntryResource::getNavigationItems(),
+                default => [
+                    ...Overview::getNavigationItems(),
+                    ...(AppAccess::allows(PortalApp::Documents, PortalApp::Projects) ? ReminderResource::getNavigationItems() : []),
+                    ...(Users::canAccess() ? [...Users::getNavigationItems(), ...OfferingResource::getNavigationItems()] : []),
+                ],
+            })
+            ->groups(match (true) {
+                $apps === [PortalApp::Documents] => $this->documentNavigation(),
+                $apps === [PortalApp::Attendance] && EmployeeAttendance::canAccess() => [
+                    NavigationGroup::make('Rekap absen')
+                        ->items([...EmployeeAttendance::getNavigationItems(), ...InternAttendance::getNavigationItems()]),
+                ],
+                default => [],
+            });
     }
 
     /**

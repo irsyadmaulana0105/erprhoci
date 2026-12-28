@@ -32,3 +32,10 @@ IBM Plex Sans untuk halaman publik dan cetak dokumen: angkanya sejajar di tabel 
 - Gerak hanya pada hover dan fokus. Di menu portal, batang data juga tumbuh sekali saat halaman dibuka, supaya nilainya terlihat lebih dulu. Semua gerak mati kalau perangkat meminta gerak dikurangi.
 - Foto disediakan pemilik. Selama kosong, tampil penanda "Foto belum diunggah".
 - Teks tidak memakai em dash, angka karangan, atau klaim tanpa bukti.
+
+## Aplikasi karyawan dan halaman masuk
+
+- Halaman masuk terbagi dua: daftar aplikasi di kiri, formulir di kanan. Di HP hanya judul dan formulir, supaya kolom email langsung terlihat.
+- Kaki menu samping berisi Ganti aplikasi dan Keluar, sama di semua aplikasi. Saat menu diciutkan tinggal ikonnya.
+- Kalender riwayat: tanggal yang terisi berlatar, garis putus-putus berarti belum absen pulang, garis bawah berarti hari ini. Keterangannya juga dibaca pembaca layar.
+- Kartu identitas tetap terang di mode gelap karena dicetak. Ukuran cetaknya 85,6 x 54 mm.

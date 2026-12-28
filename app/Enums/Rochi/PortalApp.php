@@ -2,7 +2,7 @@
 
 namespace App\Enums\Rochi;
 
-use App\Filament\Company\Pages\Rochi\AttendancePage;
+use App\Filament\Company\Pages\Rochi\EmployeeHome;
 use App\Filament\Company\Resources\Rochi\CashEntryResource;
 use App\Filament\Company\Resources\Rochi\ProjectResource;
 use App\Filament\Company\Resources\Sales\EstimateResource;
@@ -22,7 +22,7 @@ enum PortalApp: string implements HasDescription, HasLabel
         return match ($this) {
             self::Documents => 'Dokumen',
             self::Projects => 'Tracking proyek',
-            self::Attendance => 'Absensi',
+            self::Attendance => 'Aplikasi karyawan',
             self::Cash => 'Opex & capex',
         };
     }
@@ -32,7 +32,11 @@ enum PortalApp: string implements HasDescription, HasLabel
      */
     public function path(): string
     {
-        return $this === self::Cash ? 'opex-capex' : $this->value;
+        return match ($this) {
+            self::Attendance => 'karyawan',
+            self::Cash => 'opex-capex',
+            default => $this->value,
+        };
     }
 
     public function getUrl(Company $company): string
@@ -40,7 +44,7 @@ enum PortalApp: string implements HasDescription, HasLabel
         $page = match ($this) {
             self::Documents => EstimateResource::class,
             self::Projects => ProjectResource::class,
-            self::Attendance => AttendancePage::class,
+            self::Attendance => EmployeeHome::class,
             self::Cash => CashEntryResource::class,
         };
 
@@ -52,7 +56,7 @@ enum PortalApp: string implements HasDescription, HasLabel
         return match ($this) {
             self::Documents => 'Penawaran, PO, surat jalan, klien, dan pemasok',
             self::Projects => 'Jadwal, tugas, dan progres proyek',
-            self::Attendance => 'Jam masuk, jam pulang, dan lokasinya',
+            self::Attendance => 'Absen dengan lokasi, riwayat, reimburse, dan kartu identitas',
             self::Cash => 'Pemasukan, gaji, reimburse, biaya operasional, dan aset',
         };
     }

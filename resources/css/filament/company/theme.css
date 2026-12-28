@@ -10,6 +10,7 @@
 @import 'gantt.css';
 @import 'portal.css';
 @import 'sidebar.css';
+@import 'employee.css';
 
 @config 'tailwind.config.js';
 

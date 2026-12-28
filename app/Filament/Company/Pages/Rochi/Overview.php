@@ -5,7 +5,6 @@ namespace App\Filament\Company\Pages\Rochi;
 use App\Enums\Accounting\EstimateStatus;
 use App\Enums\Rochi\CashType;
 use App\Enums\Rochi\DeliveryNoteStatus;
-use App\Enums\Rochi\MemberType;
 use App\Enums\Rochi\PortalApp;
 use App\Enums\Rochi\ProjectStatus;
 use App\Enums\Rochi\PurchaseOrderStatus;
@@ -62,23 +61,31 @@ class Overview extends Page
             'company' => $company,
             'apps' => $apps,
             'now' => $now,
-            'greeting' => match (true) {
-                $now->hour >= 4 && $now->hour < 11 => 'Selamat pagi',
-                $now->hour >= 11 && $now->hour < 15 => 'Selamat siang',
-                $now->hour >= 15 && $now->hour < 18 => 'Selamat sore',
-                default => 'Selamat malam',
-            } . ', ' . Str::before($user->name, ' '),
+            'greeting' => self::greeting(),
             'showsAttention' => AppAccess::matches($apps, [PortalApp::Documents, PortalApp::Projects]),
             'lateItems' => $items->filter(static fn (AttentionItem $item) => $item->isLate),
             'upcomingItems' => $items->reject(static fn (AttentionItem $item) => $item->isLate),
             'daysBefore' => config('portal.reminders.days_before'),
             'documents' => $has(PortalApp::Documents) ? $this->documents() : [],
-            'day' => $has(PortalApp::Attendance) ? $this->day() : null,
+            'day' => $has(PortalApp::Attendance) ? app(AttendanceService::class)->day($user) : null,
+            'present' => EmployeeAttendance::canAccess() ? Attendance::query()->whereDate('date', company_today()->toDateString())->count() : null,
             'cash' => $has(PortalApp::Cash) ? $this->cash() : null,
             'projects' => $has(PortalApp::Projects)
                 ? Project::query()->with(['tasks', 'client'])->where('status', ProjectStatus::Active)->orderBy('end_date')->get()
                 : collect(),
         ];
+    }
+
+    public static function greeting(): string
+    {
+        $hour = company_now()->hour;
+
+        return match (true) {
+            $hour >= 4 && $hour < 11 => 'Selamat pagi',
+            $hour >= 11 && $hour < 15 => 'Selamat siang',
+            $hour >= 15 && $hour < 18 => 'Selamat sore',
+            default => 'Selamat malam',
+        } . ', ' . Str::before(auth()->user()->name, ' ');
     }
 
     /**
@@ -123,28 +130,6 @@ class Overview extends Page
     }
 
     /**
-     * @return array{in: ?string, out: ?string, from: ?float, until: ?float, journalMissing: bool, present: ?int}
-     */
-    private function day(): array
-    {
-        $now = company_now();
-        $record = app(AttendanceService::class)->current(auth()->user());
-        $in = $record?->in_at->timezone($now->timezone);
-        $out = $record?->out_at?->timezone($now->timezone);
-        // Letak di garis 24 jam. Shift malam yang mulai kemarin digambar dari tepi kiri.
-        $position = static fn ($time) => round(max(0, min(100, $now->copy()->startOfDay()->diffInMinutes($time) / 14.4)), 2);
-
-        return [
-            'in' => $in?->format('H:i'),
-            'out' => $out?->format('H:i'),
-            'from' => $in ? $position($in) : null,
-            'until' => $out ? $position($out) : null,
-            'journalMissing' => $record?->member_type === MemberType::Intern && blank($record->activity),
-            'present' => EmployeeAttendance::canAccess() ? Attendance::query()->whereDate('date', company_today()->toDateString())->count() : null,
-        ];
-    }
-
-    /**
      * Uang masuk dan keluar per bulan, enam bulan terakhir termasuk bulan ini.
      *
      * @return array{months: array<array{label: string, in: int, out: int}>, top: int, difference: int, unpaid: ?string}
@@ -168,7 +153,7 @@ class Overview extends Page
         }, range(0, 5));
 
         $current = $months[5];
-        $unpaid = (int) CashEntry::query()->where('is_paid', false)->sum('amount');
+        $unpaid = (int) CashEntry::query()->awaitingPayment()->sum('amount');
 
         return [
             'months' => $months,

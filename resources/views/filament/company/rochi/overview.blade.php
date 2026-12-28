@@ -1,16 +1,14 @@
 @php
     use App\Enums\Rochi\PortalApp;
-    use App\Filament\Company\Pages\Rochi\AttendancePage;
     use App\Filament\Company\Resources\Rochi\CashEntryResource;
     use App\Filament\Company\Resources\Rochi\ProjectResource;
 
-    $minute = round(($now->hour * 60 + $now->minute) / 14.4, 2);
     $nearest = $projects->first();
     $lateProjects = $projects->filter->isLate()->count();
     $hasProjects = in_array(PortalApp::Projects, $apps, true);
     $tiles = [
         PortalApp::Documents->value => ['heroicon-o-document-text', array_sum(array_column($documents, 'unsent')), 'surat belum dikirim'],
-        PortalApp::Attendance->value => ['heroicon-o-clock', ...($day && $day['present'] !== null ? [$day['present'], 'orang absen masuk'] : [$day['in'] ?? 'Belum', $day['in'] ?? null ? 'jam masuk Anda' : 'absen masuk'])],
+        PortalApp::Attendance->value => ['heroicon-o-clock', ...($present !== null ? [$present, 'orang absen masuk'] : [$day['in'] ?? 'Belum', $day['in'] ?? null ? 'jam masuk Anda' : 'absen masuk'])],
         PortalApp::Projects->value => ['heroicon-o-calendar-days', $projects->count(), $lateProjects ? "berjalan, {$lateProjects} terlambat" : 'proyek berjalan'],
         PortalApp::Cash->value => ['heroicon-o-banknotes', $cash ? $this::shortMoney($cash['difference']) : null, 'selisih kas bulan ini'],
     ];
@@ -19,21 +17,7 @@
 <x-filament-panels::page>
     <div
         class="portal"
-        x-data="{
-            offset: {{ $now->getTimestampMs() }} - Date.now(),
-            clock: '{{ $now->format('H:i') }}',
-            now: {{ $minute }},
-            timer: null,
-            init() {
-                const format = new Intl.DateTimeFormat('en-GB', { timeZone: @js($now->timezoneName), hour: '2-digit', minute: '2-digit' })
-                this.timer = setInterval(() => {
-                    this.clock = format.format(Date.now() + this.offset)
-                    const [hour, minute] = this.clock.split(':').map(Number)
-                    this.now = (hour * 60 + minute) / 14.4
-                }, 1000)
-            },
-            destroy() { clearInterval(this.timer) },
-        }"
+        x-data="@include('filament.company.rochi.clock-data')"
     >
         <header class="portal-top">
             <div>
@@ -173,32 +157,7 @@
             @if ($day || $hasProjects)
                 <div class="portal-side">
                     @if ($day)
-                        <section class="portal-card portal-shift" aria-labelledby="shift-heading">
-                            <h2 id="shift-heading">Absen Anda hari ini</h2>
-                            <p class="portal-shift-status">
-                                @if (! $day['in'])
-                                    Belum absen masuk
-                                @elseif (! $day['out'])
-                                    Masuk pukul {{ $day['in'] }}, belum absen pulang
-                                @else
-                                    Masuk pukul {{ $day['in'] }}, pulang pukul {{ $day['out'] }}
-                                @endif
-                            </p>
-                            {{-- Garis 24 jam: batang untuk jam kerja, garis tegak untuk jam sekarang. --}}
-                            <div class="portal-line" aria-hidden="true" wire:ignore>
-                                @if ($day['from'] !== null)
-                                    <span class="portal-line-work" style="left: {{ $day['from'] }}%; width: {{ max(0, ($day['until'] ?? $minute) - $day['from']) }}%" x-bind:style="{ left: '{{ $day['from'] }}%', width: Math.max(0, ({{ $day['until'] ?? 'now' }}) - {{ $day['from'] }}) + '%' }"></span>
-                                @endif
-                                <span class="portal-line-now" style="left: {{ $minute }}%" x-bind:style="{ left: now + '%' }"></span>
-                            </div>
-                            <div class="portal-hours" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-                            @if ($day['journalMissing'])
-                                <p>Jurnal MagangHub hari ini belum diisi.</p>
-                            @endif
-                            @if (! $day['out'] || $day['journalMissing'])
-                                <a class="portal-button" href="{{ AttendancePage::getUrl() }}">{{ ! $day['in'] ? 'Absen masuk' : (! $day['out'] ? 'Absen pulang' : 'Isi jurnal') }}</a>
-                            @endif
-                        </section>
+                        @include('filament.company.rochi.shift-card')
                     @endif
 
                     @if ($hasProjects)

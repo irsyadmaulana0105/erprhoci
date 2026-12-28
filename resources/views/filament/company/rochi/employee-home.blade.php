@@ -1,0 +1,46 @@
+@php
+    use App\Enums\Rochi\MemberType;
+    use App\Filament\Company\Pages\Rochi\AttendanceHistory;
+    use App\Filament\Company\Pages\Rochi\IdentityCard;
+    use App\Filament\Company\Pages\Rochi\Reimbursements;
+@endphp
+
+<x-filament-panels::page>
+    <div class="portal" x-data="@include('filament.company.rochi.clock-data')">
+        <header class="portal-top">
+            <div>
+                <h1>{{ $greeting }}</h1>
+                <p>{{ $now->locale('id')->translatedFormat('l, j F Y') }}, {{ $type->getLabel() }}</p>
+            </div>
+            <p class="portal-clock"><span class="sr-only">Pukul </span><span wire:ignore x-text="clock">{{ $now->format('H:i') }}</span></p>
+        </header>
+
+        @include('filament.company.rochi.shift-card')
+
+        <div class="portal-tiles">
+            <a class="portal-tile" href="{{ AttendanceHistory::getUrl() }}">
+                <span class="portal-icon"><x-filament::icon icon="heroicon-o-calendar-days" class="h-6 w-6" /></span>
+                <span class="portal-tile-text">
+                    <span class="portal-tile-name">Riwayat absen</span>
+                    <strong>{{ $daysPresent }} hari</strong>
+                    <span class="portal-small">hadir bulan ini, {{ $hours }}</span>
+                </span>
+            </a>
+            <a class="portal-tile" href="{{ Reimbursements::getUrl() }}">
+                <span class="portal-icon"><x-filament::icon icon="heroicon-o-receipt-percent" class="h-6 w-6" /></span>
+                <span class="portal-tile-text">
+                    <span class="portal-tile-name">Reimburse</span>
+                    <strong>{{ $waitingCount }}</strong>
+                    <span class="portal-small">{{ $waitingCount ? "menunggu diganti, {$waitingTotal}" : 'menunggu diganti' }}</span>
+                </span>
+            </a>
+            <a class="portal-tile" href="{{ IdentityCard::getUrl() }}">
+                <span class="portal-icon"><x-filament::icon icon="heroicon-o-identification" class="h-6 w-6" /></span>
+                <span class="portal-tile-text">
+                    <span class="portal-tile-name">Kartu identitas</span>
+                    <span class="portal-small">Lihat atau cetak</span>
+                </span>
+            </a>
+        </div>
+    </div>
+</x-filament-panels::page>

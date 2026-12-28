@@ -31,6 +31,7 @@ class Employeeship extends FilamentCompaniesEmployeeship
         'start_date',
         'department_id',
         'job_title',
+        'employee_number',
         'photo',
         'date_of_birth',
         'gender',

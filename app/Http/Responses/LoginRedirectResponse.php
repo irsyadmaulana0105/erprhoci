@@ -2,23 +2,23 @@
 
 namespace App\Http\Responses;
 
-use Filament\Exceptions\NoDefaultPanelSetException;
+use App\Filament\Company\Pages\Rochi\Overview;
 use Filament\Facades\Filament;
 use Filament\Http\Responses\Auth\LoginResponse;
 use Illuminate\Http\RedirectResponse;
 use Livewire\Features\SupportRedirects\Redirector;
-use Wallo\FilamentCompanies\FilamentCompanies;
 
 class LoginRedirectResponse extends LoginResponse
 {
     public function toResponse($request): RedirectResponse | Redirector
     {
-        try {
-            $defaultPanelUrl = Filament::getDefaultPanel()->getUrl();
-        } catch (NoDefaultPanelSetException) {
-            $defaultPanelUrl = Filament::getPanel(FilamentCompanies::getCompanyPanel())->getUrl();
-        }
+        $company = Filament::getUserDefaultTenant(Filament::auth()->user());
 
-        return redirect()->intended($defaultPanelUrl);
+        // Panel::getUrl() membuka menu pertama, dan di sini itu menu Dokumen.
+        $url = $company
+            ? Overview::getUrl(panel: 'company', tenant: $company)
+            : Filament::getPanel('company')->getUrl();
+
+        return redirect()->intended($url);
     }
 }

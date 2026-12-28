@@ -98,5 +98,5 @@
         </section>
     @endif
 
-    {{ $this->table }}
+    <p><a class="inline-flex min-h-11 items-center font-medium text-primary-600 underline underline-offset-4 dark:text-primary-400" href="{{ \App\Filament\Company\Pages\Rochi\AttendanceHistory::getUrl() }}">Lihat riwayat absen</a></p>
 </x-filament-panels::page>

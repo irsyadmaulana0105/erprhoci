@@ -20,6 +20,7 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -103,13 +104,14 @@ class Users extends Page implements HasTable
                     ->hidden(static fn (User $record) => $record->ownsCompany($company))
                     ->modalSubmitActionLabel('Simpan')
                     ->fillForm(static fn (User $record) => [
+                        ...(Employeeship::query()->whereBelongsTo($company)->whereBelongsTo($record)->first()?->only(['job_title', 'employee_number']) ?? []),
                         'role' => $company->users()->whereKey($record->id)->first()?->employeeship->role,
                         'member_type' => self::typeOf($record, $company)->value,
                         'apps' => array_column(AppAccess::appsFor($record, $company), 'value'),
                     ])
                     ->form(self::accessFields())
                     ->action(static function (User $record, array $data, TeamService $team) use ($company) {
-                        $team->changeAccess($company, $record, $data['role'], $data['apps'], MemberType::from($data['member_type']));
+                        $team->changeAccess($company, $record, $data['role'], $data['apps'], MemberType::from($data['member_type']), Arr::only($data, ['job_title', 'employee_number']));
 
                         Notification::make()->success()->title("Akses {$record->name} diubah")->send();
                     }),
@@ -147,6 +149,8 @@ class Users extends Page implements HasTable
                 ->options(MemberType::class)
                 ->default(MemberType::Employee->value)
                 ->required(),
+            TextInput::make('job_title')->label('Jabatan')->maxLength(255),
+            TextInput::make('employee_number')->label('Nomor karyawan')->helperText('Jabatan dan nomor ini tampil di kartu identitas. Boleh dikosongkan.')->maxLength(40),
             self::roleField(),
         ];
     }
@@ -157,8 +161,8 @@ class Users extends Page implements HasTable
             ->label('Peran')
             ->options(self::roles())
             ->descriptions([
-                'admin' => 'Bisa membuat, mengubah, dan menghapus. Di Absensi melihat rekap semua orang.',
-                'editor' => 'Bisa membuat dan mengubah. Tidak bisa menghapus PO, surat jalan, proyek, transaksi keuangan, dan pengingat. Di Absensi hanya melihat absennya sendiri.',
+                'admin' => 'Bisa membuat, mengubah, dan menghapus. Di Aplikasi karyawan melihat rekap semua orang.',
+                'editor' => 'Bisa membuat dan mengubah. Tidak bisa menghapus PO, surat jalan, proyek, transaksi keuangan, dan pengingat. Di Aplikasi karyawan hanya melihat absennya sendiri.',
             ])
             ->default('editor')
             ->required();

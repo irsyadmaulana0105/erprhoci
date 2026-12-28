@@ -3,38 +3,24 @@
 namespace App\Filament\Company\Pages\Rochi;
 
 use App\Enums\Rochi\MemberType;
-use App\Enums\Rochi\PortalApp;
-use App\Models\Rochi\Attendance;
 use App\Services\CompanySettingsService;
-use App\Services\Rochi\AppAccess;
 use App\Services\Rochi\AttendanceService;
 use App\Services\Rochi\AttendanceTable;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
-use Filament\Pages\Page;
-use Filament\Tables\Concerns\InteractsWithTable;
-use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Table;
 use Illuminate\Support\Facades\Validator;
 
-class AttendancePage extends Page implements HasTable
+class AttendancePage extends EmployeePage
 {
-    use InteractsWithTable;
+    protected static ?string $slug = 'karyawan/absen';
 
-    protected static ?string $slug = 'absensi';
+    protected static ?string $title = 'Absen';
 
-    protected static ?string $title = 'Absensi';
-
-    protected static ?string $navigationLabel = 'Absen saya';
+    protected static ?string $navigationLabel = 'Absen';
 
     protected static ?string $navigationIcon = 'heroicon-o-clock';
 
     protected static string $view = 'filament.company.rochi.attendance';
-
-    public static function canAccess(): bool
-    {
-        return AppAccess::allows(PortalApp::Attendance);
-    }
 
     public function clock(AttendanceService $service, string $side, mixed $latitude, mixed $longitude, mixed $accuracy): void
     {
@@ -72,15 +58,6 @@ class AttendancePage extends Page implements HasTable
 
                 Notification::make()->success()->title('Jurnal tersimpan')->send();
             });
-    }
-
-    public function table(Table $table): Table
-    {
-        $user = auth()->user();
-
-        return AttendanceTable::configure($table, showsNames: false, showsJournal: AttendanceService::typeOf($user) === MemberType::Intern)
-            ->heading('Riwayat saya')
-            ->query(static fn () => Attendance::query()->whereBelongsTo($user));
     }
 
     protected function getViewData(): array

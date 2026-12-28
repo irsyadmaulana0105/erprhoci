@@ -2,6 +2,7 @@
 
 use App\Enums\Rochi\MemberType;
 use App\Enums\Rochi\PortalApp;
+use App\Filament\Company\Pages\Rochi\AttendanceHistory;
 use App\Filament\Company\Pages\Rochi\AttendancePage;
 use App\Filament\Company\Pages\Rochi\EmployeeAttendance;
 use App\Filament\Company\Pages\Rochi\InternAttendance;
@@ -46,15 +47,15 @@ it('opens only the pages of the apps a member was given', function (array $apps,
         $this->get("{$this->base}/{$path}")->assertForbidden();
     }
 })->with([
-    'dokumen' => [['dokumen'], ['dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/klien', 'dokumen/pemasok', 'dokumen/pengaturan/company-profile', 'pengingat'], ['proyek', 'absensi', 'katalog-website']],
-    'proyek' => [['proyek'], ['proyek', 'pengingat'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/surat-jalan', 'katalog-website', 'reports', 'absensi']],
-    'biaya' => [['biaya'], ['opex-capex'], ['dokumen/penawaran', 'proyek', 'absensi', 'pengingat']],
-    'absensi' => [['absensi'], ['absensi'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'proyek', 'pengingat', 'manage-company']],
-    'kosong' => [[], [], ['absensi', 'proyek', 'dokumen/penawaran']],
+    'dokumen' => [['dokumen'], ['dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/klien', 'dokumen/pemasok', 'dokumen/pengaturan/company-profile', 'pengingat'], ['proyek', 'karyawan', 'katalog-website']],
+    'proyek' => [['proyek'], ['proyek', 'pengingat'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/surat-jalan', 'katalog-website', 'reports', 'karyawan/reimburse']],
+    'biaya' => [['biaya'], ['opex-capex'], ['dokumen/penawaran', 'proyek', 'karyawan/kartu-identitas', 'pengingat']],
+    'absensi' => [['absensi'], ['karyawan', 'karyawan/absen', 'karyawan/riwayat', 'karyawan/reimburse', 'karyawan/kartu-identitas', 'karyawan/profil'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'proyek', 'pengingat', 'manage-company']],
+    'kosong' => [[], [], ['karyawan', 'karyawan/absen', 'proyek', 'dokumen/penawaran']],
 ]);
 
 it('gives every app its own short address', function () {
-    foreach (['portal' => 'portal', 'dokumen' => 'dokumen/penawaran', 'proyek' => 'proyek', 'absensi' => 'absensi', 'opex-capex' => 'opex-capex'] as $short => $page) {
+    foreach (['portal' => 'portal', 'dokumen' => 'dokumen/penawaran', 'proyek' => 'proyek', 'karyawan' => 'karyawan', 'absensi' => 'karyawan/absen', 'opex-capex' => 'opex-capex'] as $short => $page) {
         $this->get("/{$short}")->assertRedirect(url("{$this->base}/{$page}"));
     }
 
@@ -68,7 +69,7 @@ it('sends addresses from before the split to the new ones', function () {
     $this->get("{$this->base}/purchase-orders/{$order->id}/edit?a=1")->assertRedirect("{$this->base}/dokumen/purchase-order/{$order->id}/edit?a=1");
     $this->followingRedirects()->get("{$this->base}/purchase-orders/{$order->id}")->assertOk();
 
-    foreach (['ringkasan', 'sales/estimates/create', 'sales/clients', 'purchases/vendors', 'delivery-notes', 'settings/company-profile', 'projects', 'reminders', 'common/offerings'] as $old) {
+    foreach (['ringkasan', 'sales/estimates/create', 'sales/clients', 'purchases/vendors', 'delivery-notes', 'settings/company-profile', 'projects', 'reminders', 'common/offerings', 'absensi', 'absensi/karyawan', 'absensi/magang'] as $old) {
         $this->followingRedirects()->get("{$this->base}/{$old}")->assertOk();
     }
 });
@@ -93,6 +94,7 @@ it('shows live figures of each app on the portal', function () {
         ->assertSee('Masuk pukul 06:00')
         ->assertSee('orang absen masuk')
         ->assertViewHas('day', fn (array $day) => $day['from'] === 25.0 && $day['until'] === null)
+        ->assertViewHas('present', 1)
         ->assertViewHas('cash', fn (array $cash) => array_column($cash['months'], 'in') === [0, 0, 0, 0, 999_000_00, 300_000_00]
                     && array_column($cash['months'], 'out') === [0, 0, 0, 0, 0, 100_000_00]
                     && $cash['difference'] === 200_000_00 && $cash['top'] === 1_000_000_00 && str_contains((string) $cash['unpaid'], '50'));
@@ -115,13 +117,13 @@ it('keeps printed letters behind the document app', function () {
 });
 
 it('shows the owner every app and members only theirs', function () {
-    livewire(Overview::class)->assertSeeHtml('id="app-dokumen"')->assertSeeHtml('id="app-proyek"')->assertSeeHtml('id="app-absensi"')->assertSeeHtml('id="app-opex-capex"');
+    livewire(Overview::class)->assertSeeHtml('id="app-dokumen"')->assertSeeHtml('id="app-proyek"')->assertSeeHtml('id="app-karyawan"')->assertSeeHtml('id="app-opex-capex"');
 
     PurchaseOrder::create(['number' => 'PO-RAHASIA', 'date' => today(), 'expected_date' => today(), 'status' => 'sent', 'currency_code' => 'IDR']);
     livewire(Overview::class)->assertSee('PO-RAHASIA');
 
     $this->actingAs(memberWith(['proyek']));
-    livewire(Overview::class)->assertSeeHtml('id="app-proyek"')->assertDontSeeHtml('id="app-dokumen"')->assertDontSeeHtml('id="app-absensi"')->assertDontSeeHtml('id="app-opex-capex"')->assertDontSee('PO-RAHASIA');
+    livewire(Overview::class)->assertSeeHtml('id="app-proyek"')->assertDontSeeHtml('id="app-dokumen"')->assertDontSeeHtml('id="app-karyawan"')->assertDontSeeHtml('id="app-opex-capex"')->assertDontSee('PO-RAHASIA');
 });
 
 it('gives no access to members added outside the user page', function () {
@@ -207,14 +209,14 @@ it('separates the recap of employees and interns, for administrators only', func
         $this->actingAs($viewer);
         livewire(EmployeeAttendance::class)->assertCanSeeTableRecords([$first])->assertCanNotSeeTableRecords([$second]);
         livewire(InternAttendance::class)->assertCanSeeTableRecords([$second])->assertCanNotSeeTableRecords([$first])->assertSee('1 dari 2 orang')->assertSee('Belum: Telat Absen');
-        $this->get("{$this->base}/absensi/magang")->assertOk();
+        $this->get("{$this->base}/karyawan/rekap-magang")->assertOk();
     }
 
     session()->forget('password_hash_web');
     $this->actingAs($intern->fresh());
-    livewire(AttendancePage::class)->assertCanSeeTableRecords([$second])->assertCanNotSeeTableRecords([$first]);
-    $this->get("{$this->base}/absensi/karyawan")->assertForbidden();
-    $this->get("{$this->base}/absensi/magang")->assertForbidden();
+    livewire(AttendanceHistory::class)->assertCanSeeTableRecords([$second])->assertCanNotSeeTableRecords([$first]);
+    $this->get("{$this->base}/karyawan/rekap-karyawan")->assertForbidden();
+    $this->get("{$this->base}/karyawan/rekap-magang")->assertForbidden();
 });
 
 it('asks interns for a daily journal and lets nobody else write it', function () {
@@ -269,5 +271,5 @@ it('lets only the superadmin correct a forgotten clock-out', function () {
     expect($record->fresh())->out_at->toDateTimeString()->toBe('2026-03-11 10:00:00')->in_at->toDateTimeString()->toBe('2026-03-11 01:00:00')->correction->toContain('12/03/2026: Lupa');
 
     $this->actingAs($user->fresh());
-    livewire(AttendancePage::class)->assertSee('Lupa')->assertTableActionHidden('correct', $record->fresh());
+    livewire(AttendanceHistory::class)->assertSee('Lupa')->assertTableActionHidden('correct', $record->fresh());
 });

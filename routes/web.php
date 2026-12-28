@@ -16,7 +16,7 @@ Route::get('katalog/{offering}', [PublicPortalController::class, 'show'])->where
 // Alamat pendek tiap aplikasi, misalnya /dokumen. Hak aksesnya diperiksa di halaman tujuan.
 Route::get('{app}', [PortalLinkController::class, 'open'])
     ->middleware('auth')
-    ->whereIn('app', ['portal', ...array_map(static fn (PortalApp $app) => $app->path(), PortalApp::cases())])
+    ->whereIn('app', ['portal', 'absensi', ...array_map(static fn (PortalApp $app) => $app->path(), PortalApp::cases())])
     ->name('portal.app');
 
 // Pengingat dan bookmark lama masih memakai alamat sebelum tiap aplikasi dipisah.

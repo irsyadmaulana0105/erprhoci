@@ -32,6 +32,27 @@ class AttendanceService
             ->first()?->member_type ?? MemberType::Employee;
     }
 
+    /**
+     * @return array{in: ?string, out: ?string, from: ?float, until: ?float, journalMissing: bool}
+     */
+    public function day(User $user): array
+    {
+        $now = company_now();
+        $record = $this->current($user);
+        $in = $record?->in_at->timezone($now->timezone);
+        $out = $record?->out_at?->timezone($now->timezone);
+        // Letak di garis 24 jam. Shift malam yang mulai kemarin digambar dari tepi kiri.
+        $position = static fn ($time) => round(max(0, min(100, $now->copy()->startOfDay()->diffInMinutes($time) / 14.4)), 2);
+
+        return [
+            'in' => $in?->format('H:i'),
+            'out' => $out?->format('H:i'),
+            'from' => $in ? $position($in) : null,
+            'until' => $out ? $position($out) : null,
+            'journalMissing' => $record?->member_type === MemberType::Intern && blank($record->activity),
+        ];
+    }
+
     public function clockIn(User $user, float $latitude, float $longitude, int $accuracy): bool
     {
         if ($this->current($user)) {
