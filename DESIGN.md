@@ -2,6 +2,7 @@
 
 Tema: Ocean Depths, dipilih pemilik produk.
 Dial: ENERGY 1 / RHYTHM 2 / MOTION 1
+Dial menu portal: ENERGY 2 / RHYTHM 3 / MOTION 2, diminta pemilik supaya lebih hidup. Halaman kerja di dalam aplikasi tetap memakai dial di atas.
 
 Reading this as: portal kerja dan halaman publik perusahaan, untuk tim internal dan calon pelanggan, dalam gaya dokumen bisnis yang tenang.
 
@@ -23,8 +24,11 @@ IBM Plex Sans untuk halaman publik dan cetak dokumen: angkanya sejajar di tabel 
 ## Aturan
 
 - Motif: garis teal pendek dengan tanda hari, diambil dari batang Gantt. Muncul di judul bagian publik dan kepala dokumen cetak.
+- Menu portal mengikuti contoh dashboard dari pemilik (28 Desember 2026): kartu aplikasi di atas, grafik garis, kartu bergradasi, dan cincin progres, dengan sudut 20px. Warnanya tetap Ocean Depths, bukan ungu seperti contoh. Isinya hanya data portal.
+- Gradasi navy ke teal hanya di kartu absen dan menu samping. Kartu absen diberi warna karena dipakai tiap hari.
+- Grafik kas: masuk `#008f8f`, keluar `#c2603a` (gelap: `#00a5a5` dan `#d9764f`). Pasangan ini lolos uji buta warna dan hanya dipakai di grafik.
 - Sudut 6px untuk tombol dan kolom isian, 10px untuk foto. Tidak ada bentuk pil.
 - Tidak ada bayangan di halaman publik. Pemisah memakai garis dan jarak.
-- Gerak hanya pada hover dan fokus.
+- Gerak hanya pada hover dan fokus. Di menu portal, batang data juga tumbuh sekali saat halaman dibuka, supaya nilainya terlihat lebih dulu. Semua gerak mati kalau perangkat meminta gerak dikurangi.
 - Foto disediakan pemilik. Selama kosong, tampil penanda "Foto belum diunggah".
 - Teks tidak memakai em dash, angka karangan, atau klaim tanpa bukti.

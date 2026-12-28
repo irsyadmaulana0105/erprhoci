@@ -11,6 +11,7 @@ use App\Utilities\Currency\CurrencyAccessor;
 use App\Utilities\Currency\CurrencyConverter;
 use App\Utilities\RateCalculator;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
 trait ManagesLineItems
@@ -23,7 +24,8 @@ trait ManagesLineItems
                 : $record->lineItems()->make();
 
             $lineItem->fill([
-                'offering_id' => $itemData['offering_id'],
+                // Hanya formulir keuangan yang memilih dari katalog. Baris penawaran lama tetap menyimpan asalnya.
+                ...Arr::only($itemData, ['offering_id']),
                 'name' => $itemData['name'] ?? null,
                 'description' => $itemData['description'],
                 'quantity' => $itemData['quantity'],

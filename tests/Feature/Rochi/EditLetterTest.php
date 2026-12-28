@@ -232,17 +232,17 @@ it('edits a saved client from the dropdown', function () {
         ->and($estimate->client->billingAddress()->sole()->address_line_1)->toBe('Jl. Baru 2');
 });
 
-it('fills each row from the catalog and keeps its own text', function () {
-    $offering = Offering::factory()->for($this->testCompany)->create(['name' => 'Kamera', 'description' => 'Kamera 5 MP', 'sellable' => true, 'unit' => 'unit', 'price' => 100_00]);
+it('takes the name and description of each row as typed', function () {
     $page = livewire(CreateEstimate::class)->set('data.client_id', Client::factory()->create(['company_id' => $this->testCompany->id])->id);
     $row = array_key_first($page->get('data.lineItems'));
 
-    $page->set("data.lineItems.{$row}.offering_id", $offering->id)
-        ->assertSet("data.lineItems.{$row}.name", 'Kamera')->assertSet("data.lineItems.{$row}.description", 'Kamera 5 MP')
-        ->set("data.lineItems.{$row}.name", 'Kamera khusus lini 2')
+    $page->assertDontSee('Dari katalog')
+        ->call('create')->assertHasFormErrors(["lineItems.{$row}.name" => 'required'])
+        ->set("data.lineItems.{$row}.name", 'Jasa kalibrasi')
+        ->set("data.lineItems.{$row}.description", 'Dua titik ukur')
         ->call('create')->assertHasNoFormErrors();
 
-    expect(Estimate::sole()->lineItems->sole()->name)->toBe('Kamera khusus lini 2')->and($offering->fresh()->name)->toBe('Kamera');
+    expect(Estimate::sole()->lineItems->sole())->name->toBe('Jasa kalibrasi')->description->toBe('Dua titik ukur')->offering_id->toBeNull();
 });
 
 it('keeps letter changes when the form is saved, and drops the old client name with the old client', function () {
@@ -418,22 +418,16 @@ it('opens the letter ready to type on the view pages until it is sent', function
     $this->get($url)->assertOk()->assertDontSee('data-edit=', false);
 });
 
-it('deletes a catalog item from the dropdown without touching the letters', function () {
+it('keeps rows that once came from the catalog', function () {
     $estimate = quotationToEdit();
     $offering = Offering::factory()->for($this->testCompany)->create(['name' => 'Jasa instalasi', 'sellable' => true]);
     $estimate->lineItems()->first()->update(['offering_id' => $offering->id]);
     $older = $estimate->lineItems()->make(['offering_id' => $offering->id, 'description' => 'Tiga hari kerja', 'quantity' => 1, 'unit_price' => 100_00, 'line_number' => 2]);
     $older->save();
 
-    $page = livewire(EditEstimate::class, ['record' => $estimate->id]);
-    $key = array_key_first($page->get('data.lineItems'));
+    livewire(EditEstimate::class, ['record' => $estimate->id])->call('save')->assertHasNoFormErrors();
 
-    $page->callFormComponentAction("lineItems.{$key}.offering_id", 'deleteOffering')
-        ->assertHasNoFormComponentActionErrors()
-        ->call('save')
-        ->assertHasNoFormErrors();
-
-    expect(Offering::find($offering->id))->toBeNull()
+    expect($estimate->lineItems()->pluck('offering_id')->unique()->all())->toBe([$offering->id])
         ->and(array_column(Letter::quotation($estimate->fresh())->items, 'detail', 'name'))->toBe(['Pompa' => 'Tipe A', 'Jasa instalasi' => 'Tiga hari kerja']);
 });
 
@@ -441,7 +435,7 @@ it('saves a service typed by hand without the catalog', function () {
     $order = PurchaseOrder::create(['number' => 'PO-JASA', 'date' => '2026-12-01', 'currency_code' => 'IDR', 'vendor_id' => Vendor::factory()->for($this->testCompany)->create()->id]);
 
     livewire(EditPurchaseOrder::class, ['record' => $order->id])
-        ->set('data.items', ['a' => ['offering_id' => null, 'description' => 'Jasa kalibrasi', 'quantity' => 1, 'unit' => 'paket', 'unit_price' => '500.000']])
+        ->set('data.items', ['a' => ['description' => 'Jasa kalibrasi', 'quantity' => 1, 'unit' => 'paket', 'unit_price' => '500.000']])
         ->call('save')
         ->assertHasNoFormErrors();
 

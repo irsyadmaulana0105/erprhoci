@@ -1,0 +1,16 @@
+/* Menu samping navy di kedua tema. */
+.fi-sidebar.fi-sidebar {
+    background: #16383f linear-gradient(180deg, #1a2332 0%, #14202d 60%, #16383f 100%);
+}
+
+@media (min-width: 1024px) { .fi-sidebar.fi-sidebar { border-start-end-radius: 1.75rem; } }
+
+.fi-sidebar .fi-sidebar-header.fi-sidebar-header { background: transparent !important; }
+.fi-sidebar :is(.fi-logo, .fi-sidebar-item-label, .fi-sidebar-group-label) { color: #e3ecf0; }
+.fi-sidebar :is(.fi-sidebar-item-icon, .fi-sidebar-group-icon, .fi-icon-btn, .fi-icon-btn-icon) { color: #a9bccb; }
+.fi-sidebar .fi-sidebar-item-button:is(:hover, :focus-visible) { background: rgb(255 255 255 / 0.08); }
+.fi-sidebar .fi-active > .fi-sidebar-item-button { background: rgb(255 255 255 / 0.14); }
+.fi-sidebar .fi-active > .fi-sidebar-item-button :is(.fi-sidebar-item-label, .fi-sidebar-item-icon) { color: #ffffff; font-weight: 600; }
+.fi-sidebar .fi-sidebar-item-grouped-border .w-px { background: #465871; }
+.fi-sidebar .fi-sidebar-item-grouped-border .rounded-full { background: #a8dadc; }
+.fi-sidebar :is(a, button):focus-visible { outline: 2px solid #a8dadc; outline-offset: 2px; }

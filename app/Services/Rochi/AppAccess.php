@@ -8,6 +8,7 @@ use App\Filament\Company\Pages\Rochi\EmployeeAttendance;
 use App\Filament\Company\Pages\Rochi\InternAttendance;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Users;
+use App\Filament\Company\Resources\Common\OfferingResource;
 use App\Filament\Company\Resources\Rochi\CashEntryResource;
 use App\Filament\Company\Resources\Rochi\ProjectResource;
 use App\Filament\Company\Resources\Rochi\ReminderResource;
@@ -66,7 +67,9 @@ class AppAccess
         $page = Str::before((string) $route?->getActionName(), '@');
 
         return match (true) {
-            in_array($page, [Overview::class, Users::class, RedirectToHomeController::class], true) => [],
+            in_array($page, [Overview::class, Users::class, RedirectToHomeController::class], true),
+            // Dibatasi untuk superadmin di halamannya sendiri.
+            str_starts_with($page, OfferingResource::class . '\\') => [],
             in_array($page, [AttendancePage::class, EmployeeAttendance::class, InternAttendance::class], true) => [PortalApp::Attendance],
             str_starts_with($page, ProjectResource::class . '\\') => [PortalApp::Projects],
             str_starts_with($page, CashEntryResource::class . '\\') => [PortalApp::Cash],

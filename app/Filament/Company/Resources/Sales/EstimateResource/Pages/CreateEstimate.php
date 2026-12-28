@@ -9,12 +9,9 @@ use App\Concerns\SavesLetterDetails;
 use App\Filament\Company\Resources\Sales\EstimateResource;
 use App\Models\Accounting\Estimate;
 use App\Models\Common\Client;
-use App\Models\Common\Offering;
 use App\Services\Rochi\LetterText;
 use App\Services\Rochi\QuotationTax;
 use App\Services\Rochi\Reader\ReadResult;
-use App\Utilities\Currency\CurrencyAccessor;
-use App\Utilities\Currency\CurrencyConverter;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Enums\MaxWidth;
 use Illuminate\Database\Eloquent\Model;
@@ -100,19 +97,16 @@ class CreateEstimate extends CreateRecord
         return 'estimate_number';
     }
 
-    protected function mapItem(array $item, ?Offering $offering, ReadResult $result): array
+    protected function mapItem(array $item, ReadResult $result): array
     {
         [$name, $detail] = self::splitItem($item['description']);
 
         return [
-            'offering_id' => $offering?->id,
             'name' => $name,
             'description' => $detail,
             'quantity' => self::formatQuantity($item['quantity']),
-            'unit' => $item['unit'] ?? $offering?->unit,
-            'unit_price' => $item['unit_price'] === null && $offering
-                ? CurrencyConverter::convertCentsToFormatSimple($offering->price, CurrencyAccessor::getFormCurrency())
-                : self::formatPrice($item['unit_price']),
+            'unit' => $item['unit'],
+            'unit_price' => self::formatPrice($item['unit_price']),
             'salesTaxes' => QuotationTax::ids(),
             'salesDiscounts' => [],
         ];

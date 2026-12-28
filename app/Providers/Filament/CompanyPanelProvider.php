@@ -175,7 +175,7 @@ class CompanyPanelProvider extends PanelProvider
             ->items([
                 ...Overview::getNavigationItems(),
                 ...match ($apps) {
-                    [PortalApp::Documents] => OfferingResource::getNavigationItems(),
+                    [PortalApp::Documents] => [],
                     [PortalApp::Projects] => [...ProjectResource::getNavigationItems(), ...ReminderResource::getNavigationItems()],
                     [PortalApp::Attendance] => [
                         ...AttendancePage::getNavigationItems(),
@@ -184,7 +184,7 @@ class CompanyPanelProvider extends PanelProvider
                     [PortalApp::Cash] => CashEntryResource::getNavigationItems(),
                     default => [
                         ...(AppAccess::allows(PortalApp::Documents, PortalApp::Projects) ? ReminderResource::getNavigationItems() : []),
-                        ...(Users::canAccess() ? Users::getNavigationItems() : []),
+                        ...(Users::canAccess() ? [...Users::getNavigationItems(), ...OfferingResource::getNavigationItems()] : []),
                     ],
                 },
             ])

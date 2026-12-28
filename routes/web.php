@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\Rochi\PortalApp;
 use App\Http\Controllers\DocumentPrintController;
+use App\Http\Controllers\Rochi\PortalLinkController;
 use App\Http\Controllers\Rochi\PrintController;
 use App\Http\Controllers\Rochi\PublicPortalController;
 use App\Http\Middleware\AllowSameOriginFrame;
@@ -10,6 +12,17 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PublicPortalController::class, 'home'])->name('portal.home');
 Route::get('katalog', [PublicPortalController::class, 'catalog'])->name('portal.catalog');
 Route::get('katalog/{offering}', [PublicPortalController::class, 'show'])->whereNumber('offering')->name('portal.offering');
+
+// Alamat pendek tiap aplikasi, misalnya /dokumen. Hak aksesnya diperiksa di halaman tujuan.
+Route::get('{app}', [PortalLinkController::class, 'open'])
+    ->middleware('auth')
+    ->whereIn('app', ['portal', ...array_map(static fn (PortalApp $app) => $app->path(), PortalApp::cases())])
+    ->name('portal.app');
+
+// Pengingat dan bookmark lama masih memakai alamat sebelum tiap aplikasi dipisah.
+Route::get('company/{company}/{path}', [PortalLinkController::class, 'moved'])
+    ->whereNumber('company')
+    ->where('path', '(' . implode('|', array_keys(PortalLinkController::MOVED)) . ')(/.*)?');
 
 // Hanya untuk yang diberi aplikasi Dokumen.
 Route::middleware(['auth', EnsureAppAccess::class])->group(function () {

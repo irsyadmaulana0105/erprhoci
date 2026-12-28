@@ -21,7 +21,7 @@ class ProjectResource extends Resource
 {
     protected static ?string $model = Project::class;
 
-    protected static ?string $slug = 'projects';
+    protected static ?string $slug = 'proyek';
 
     protected static ?string $modelLabel = 'proyek';
 

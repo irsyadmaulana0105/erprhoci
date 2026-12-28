@@ -3,7 +3,6 @@
 namespace App\Filament\Company\Resources\Sales;
 
 use App\Enums\Accounting\AdjustmentCategory;
-use App\Enums\Accounting\AdjustmentStatus;
 use App\Enums\Accounting\AdjustmentType;
 use App\Enums\Accounting\DocumentDiscountMethod;
 use App\Enums\Accounting\DocumentType;
@@ -15,7 +14,6 @@ use App\Filament\Exports\Accounting\EstimateExporter;
 use App\Filament\Forms\Components\CreateAdjustmentSelect;
 use App\Filament\Forms\Components\CreateClientSelect;
 use App\Filament\Forms\Components\CreateCurrencySelect;
-use App\Filament\Forms\Components\CreateOfferingSelect;
 use App\Filament\Forms\Components\CustomTableRepeater;
 use App\Filament\Forms\Components\DocumentTotals;
 use App\Filament\Forms\Components\LetterNote;
@@ -28,7 +26,6 @@ use App\Models\Accounting\Adjustment;
 use App\Models\Accounting\DocumentLineItem;
 use App\Models\Accounting\Estimate;
 use App\Models\Common\Client;
-use App\Models\Common\Offering;
 use App\Services\Rochi\LetterText;
 use App\Services\Rochi\QuotationTax;
 use App\Utilities\Currency\CurrencyAccessor;
@@ -52,6 +49,8 @@ class EstimateResource extends Resource
     private const VALIDITY_DAYS = [7, 14, 21, 30, 45, 60];
 
     protected static ?string $model = Estimate::class;
+
+    protected static ?string $slug = 'dokumen/penawaran';
 
     protected static ?string $modelLabel = 'penawaran';
 
@@ -219,77 +218,18 @@ class EstimateResource extends Resource
                             })
                             ->schema([
                                 Forms\Components\Group::make([
-                                    CreateOfferingSelect::make('offering_id')
-                                        ->label('Barang atau jasa')
-                                        ->hiddenLabel()
-                                        ->placeholder('Dari katalog')
-                                        ->live()
-                                        ->inlineSuffix()
-                                        ->sellable()
-                                        ->afterStateUpdated(function (Forms\Set $set, Forms\Get $get, $state, ?DocumentLineItem $record) {
-                                            $offeringId = $state;
-                                            $discountMethod = DocumentDiscountMethod::parse($get('../../discount_method'));
-                                            $isPerLineItem = $discountMethod->isPerLineItem();
-
-                                            $existingTaxIds = [];
-                                            $existingDiscountIds = [];
-
-                                            if ($record) {
-                                                $existingTaxIds = $record->salesTaxes()->pluck('adjustments.id')->toArray();
-                                                if ($isPerLineItem) {
-                                                    $existingDiscountIds = $record->salesDiscounts()->pluck('adjustments.id')->toArray();
-                                                }
-                                            }
-
-                                            $with = [
-                                                'salesTaxes' => static function ($query) use ($existingTaxIds) {
-                                                    $query->where(static function ($query) use ($existingTaxIds) {
-                                                        $query->where('status', AdjustmentStatus::Active)
-                                                            ->orWhereIn('adjustments.id', $existingTaxIds);
-                                                    });
-                                                },
-                                            ];
-
-                                            if ($isPerLineItem) {
-                                                $with['salesDiscounts'] = static function ($query) use ($existingDiscountIds) {
-                                                    $query->where(static function ($query) use ($existingDiscountIds) {
-                                                        $query->where('status', AdjustmentStatus::Active)
-                                                            ->orWhereIn('adjustments.id', $existingDiscountIds);
-                                                    });
-                                                };
-                                            }
-
-                                            $offeringRecord = Offering::with($with)->find($offeringId);
-
-                                            if (! $offeringRecord) {
-                                                return;
-                                            }
-
-                                            $unitPrice = CurrencyConverter::convertCentsToFormatSimple($offeringRecord->price, CurrencyAccessor::getFormCurrency());
-
-                                            $summary = $offeringRecord->summary();
-                                            $set('name', $offeringRecord->name);
-                                            $set('description', $summary === $offeringRecord->name ? null : $summary);
-                                            $set('unit', $offeringRecord->unit);
-                                            $set('unit_price', $unitPrice);
-                                            $set('salesTaxes', $offeringRecord->salesTaxes->pluck('id')->toArray() ?: QuotationTax::ids());
-
-                                            if ($isPerLineItem) {
-                                                $set('salesDiscounts', $offeringRecord->salesDiscounts->pluck('id')->toArray());
-                                            }
-                                        }),
                                     Forms\Components\TextInput::make('name')
                                         ->label('Nama barang atau jasa')
                                         ->hiddenLabel()
                                         ->placeholder('Nama barang atau jasa')
                                         ->maxLength(255)
                                         ->required()
-                                        ->validationMessages(['required' => 'Pilih barang dari katalog atau tulis namanya di sini.']),
+                                        ->validationMessages(['required' => 'Tulis nama barang atau jasanya.']),
                                     Forms\Components\Textarea::make('description')
                                         ->rows(2)
                                         ->autosize()
-                                        ->label('Spesifikasi')
-                                        ->placeholder('Spesifikasi, merek, atau tipe')
+                                        ->label('Deskripsi')
+                                        ->placeholder('Deskripsi, misalnya spesifikasi, merek, atau tipe')
                                         ->maxLength(2000)
                                         ->hiddenLabel(),
                                 ])->columnSpan(1),

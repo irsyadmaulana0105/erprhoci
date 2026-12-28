@@ -9,6 +9,7 @@ use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Users;
 use App\Models\Employeeship;
 use App\Models\Rochi\Attendance;
+use App\Models\Rochi\CashEntry;
 use App\Models\Rochi\PurchaseOrder;
 use App\Models\User;
 use App\Services\CompanySettingsService;
@@ -37,7 +38,7 @@ function memberWith(array $apps, string $role = 'editor', string $email = 'anggo
 it('opens only the pages of the apps a member was given', function (array $apps, array $open, array $closed) {
     $this->actingAs(memberWith($apps));
 
-    foreach (['ringkasan', ...$open] as $path) {
+    foreach (['portal', ...$open] as $path) {
         $this->get("{$this->base}/{$path}")->assertOk();
     }
 
@@ -45,12 +46,64 @@ it('opens only the pages of the apps a member was given', function (array $apps,
         $this->get("{$this->base}/{$path}")->assertForbidden();
     }
 })->with([
-    'dokumen' => [['dokumen'], ['sales/estimates', 'purchase-orders', 'reminders'], ['projects', 'absensi']],
-    'proyek' => [['proyek'], ['projects', 'reminders'], ['opex-capex', 'sales/estimates', 'purchase-orders', 'delivery-notes', 'common/offerings', 'reports', 'absensi']],
-    'biaya' => [['biaya'], ['opex-capex'], ['sales/estimates', 'projects', 'absensi', 'reminders']],
-    'absensi' => [['absensi'], ['absensi'], ['opex-capex', 'sales/estimates', 'purchase-orders', 'projects', 'reminders', 'manage-company']],
-    'kosong' => [[], [], ['absensi', 'projects', 'sales/estimates']],
+    'dokumen' => [['dokumen'], ['dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/klien', 'dokumen/pemasok', 'dokumen/pengaturan/company-profile', 'pengingat'], ['proyek', 'absensi', 'katalog-website']],
+    'proyek' => [['proyek'], ['proyek', 'pengingat'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/surat-jalan', 'katalog-website', 'reports', 'absensi']],
+    'biaya' => [['biaya'], ['opex-capex'], ['dokumen/penawaran', 'proyek', 'absensi', 'pengingat']],
+    'absensi' => [['absensi'], ['absensi'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'proyek', 'pengingat', 'manage-company']],
+    'kosong' => [[], [], ['absensi', 'proyek', 'dokumen/penawaran']],
 ]);
+
+it('gives every app its own short address', function () {
+    foreach (['portal' => 'portal', 'dokumen' => 'dokumen/penawaran', 'proyek' => 'proyek', 'absensi' => 'absensi', 'opex-capex' => 'opex-capex'] as $short => $page) {
+        $this->get("/{$short}")->assertRedirect(url("{$this->base}/{$page}"));
+    }
+
+    auth()->logout();
+    $this->get('/absensi')->assertRedirect('/company/login');
+});
+
+it('sends addresses from before the split to the new ones', function () {
+    $order = PurchaseOrder::create(['date' => today(), 'currency_code' => 'IDR']);
+
+    $this->get("{$this->base}/purchase-orders/{$order->id}/edit?a=1")->assertRedirect("{$this->base}/dokumen/purchase-order/{$order->id}/edit?a=1");
+    $this->followingRedirects()->get("{$this->base}/purchase-orders/{$order->id}")->assertOk();
+
+    foreach (['ringkasan', 'sales/estimates/create', 'sales/clients', 'purchases/vendors', 'delivery-notes', 'settings/company-profile', 'projects', 'reminders', 'common/offerings'] as $old) {
+        $this->followingRedirects()->get("{$this->base}/{$old}")->assertOk();
+    }
+});
+
+it('keeps the website catalog out of the document menu', function () {
+    $this->get("{$this->base}/dokumen/penawaran")->assertOk()->assertDontSee('katalog-website');
+    $this->get("{$this->base}/portal")->assertOk()->assertSee('katalog-website');
+});
+
+it('shows live figures of each app on the portal', function () {
+    Carbon::setTestNow(Carbon::parse('2026-03-11 09:00', 'Asia/Jakarta')->utc());
+    PurchaseOrder::create(['date' => today(), 'status' => 'sent', 'currency_code' => 'IDR']);
+    CashEntry::create(['type' => 'pemasukan', 'date' => '2026-03-02', 'description' => 'DP', 'category' => 'Uji', 'amount' => 300_000_00]);
+    CashEntry::create(['type' => 'operasional', 'date' => '2026-03-03', 'description' => 'Listrik', 'category' => 'Uji', 'amount' => 100_000_00]);
+    CashEntry::create(['type' => 'pemasukan', 'date' => '2026-02-27', 'description' => 'Bulan lalu', 'category' => 'Uji', 'amount' => 999_000_00]);
+    CashEntry::create(['type' => 'reimburse', 'is_paid' => false, 'date' => '2026-02-27', 'description' => 'Bensin', 'category' => 'Uji', 'amount' => 50_000_00]);
+    Attendance::create(['user_id' => $this->testUser->id, 'date' => '2026-03-11', 'in_at' => Carbon::parse('2026-03-11 06:00', 'Asia/Jakarta')->utc(), 'in_latitude' => 0, 'in_longitude' => 0, 'in_accuracy' => 5]);
+
+    livewire(Overview::class)
+        ->assertSee('Selamat pagi')
+        ->assertSee('1 menunggu barang')
+        ->assertSee('Masuk pukul 06:00')
+        ->assertSee('orang absen masuk')
+        ->assertViewHas('day', fn (array $day) => $day['from'] === 25.0 && $day['until'] === null)
+        ->assertViewHas('cash', fn (array $cash) => array_column($cash['months'], 'in') === [0, 0, 0, 0, 999_000_00, 300_000_00]
+                    && array_column($cash['months'], 'out') === [0, 0, 0, 0, 0, 100_000_00]
+                    && $cash['difference'] === 200_000_00 && $cash['top'] === 1_000_000_00 && str_contains((string) $cash['unpaid'], '50'));
+
+    $this->actingAs(memberWith(['proyek']));
+    livewire(Overview::class)->assertViewHas('cash', null)->assertViewHas('day', null)->assertViewHas('documents', []);
+});
+
+it('shortens money for the cards', function (int $cents, string $text) {
+    expect(Overview::shortMoney($cents))->toBe($text);
+})->with([[0, '0'], [85_000_00, '85 rb'], [20_500_000_00, '20,5 jt'], [-4_000_000_00, '-4 jt'], [1_000_000_000_00, '1 M']]);
 
 it('keeps printed letters behind the document app', function () {
     $order = PurchaseOrder::create(['date' => today(), 'currency_code' => 'IDR']);
@@ -62,13 +115,13 @@ it('keeps printed letters behind the document app', function () {
 });
 
 it('shows the owner every app and members only theirs', function () {
-    livewire(Overview::class)->assertSee('Buka Dokumen')->assertSee('Buka Tracking proyek')->assertSee('Buka Absensi');
+    livewire(Overview::class)->assertSeeHtml('id="app-dokumen"')->assertSeeHtml('id="app-proyek"')->assertSeeHtml('id="app-absensi"')->assertSeeHtml('id="app-opex-capex"');
 
     PurchaseOrder::create(['number' => 'PO-RAHASIA', 'date' => today(), 'expected_date' => today(), 'status' => 'sent', 'currency_code' => 'IDR']);
     livewire(Overview::class)->assertSee('PO-RAHASIA');
 
     $this->actingAs(memberWith(['proyek']));
-    livewire(Overview::class)->assertSee('Buka Tracking proyek')->assertDontSee('Buka Dokumen')->assertDontSee('Buka Absensi')->assertDontSee('PO-RAHASIA');
+    livewire(Overview::class)->assertSeeHtml('id="app-proyek"')->assertDontSeeHtml('id="app-dokumen"')->assertDontSeeHtml('id="app-absensi"')->assertDontSeeHtml('id="app-opex-capex"')->assertDontSee('PO-RAHASIA');
 });
 
 it('gives no access to members added outside the user page', function () {

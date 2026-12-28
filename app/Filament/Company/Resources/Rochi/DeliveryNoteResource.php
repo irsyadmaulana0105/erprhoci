@@ -6,10 +6,8 @@ use App\Enums\Rochi\DeliveryNoteStatus;
 use App\Enums\Rochi\PortalApp;
 use App\Filament\Company\Resources\Rochi\DeliveryNoteResource\Pages;
 use App\Filament\Forms\Components\CreateClientSelect;
-use App\Filament\Forms\Components\CreateOfferingSelect;
 use App\Filament\Forms\Components\LetterNumberInput;
 use App\Models\Common\Client;
-use App\Models\Common\Offering;
 use App\Models\Rochi\DeliveryNote;
 use App\Models\Rochi\Project;
 use App\Services\Rochi\AppAccess;
@@ -25,7 +23,7 @@ class DeliveryNoteResource extends Resource
 {
     protected static ?string $model = DeliveryNote::class;
 
-    protected static ?string $slug = 'delivery-notes';
+    protected static ?string $slug = 'dokumen/surat-jalan';
 
     protected static ?string $modelLabel = 'surat jalan';
 
@@ -86,18 +84,8 @@ class DeliveryNoteResource extends Resource
                         ->addActionLabel('Tambah barang')
                         ->columns(12)
                         ->schema([
-                            CreateOfferingSelect::make('offering_id')
-                                ->label('Dari katalog')
-                                ->live()
-                                ->afterStateUpdated(static function (Forms\Set $set, ?string $state) {
-                                    if ($offering = Offering::find($state)) {
-                                        $set('description', $offering->name);
-                                        $set('unit', $offering->unit);
-                                    }
-                                })
-                                ->columnSpan(['default' => 12, 'lg' => 4]),
                             Forms\Components\TextInput::make('code')->label('Kode atau part no.')->maxLength(60)->columnSpan(['default' => 12, 'lg' => 3]),
-                            Forms\Components\TextInput::make('description')->label('Nama barang')->required()->maxLength(255)->columnSpan(['default' => 12, 'lg' => 5]),
+                            Forms\Components\TextInput::make('description')->label('Nama barang atau jasa')->required()->maxLength(255)->columnSpan(['default' => 12, 'lg' => 9]),
                             Forms\Components\TextInput::make('quantity')->label('Jumlah')->numeric()->minValue(0.01)->maxValue(9999999999)->default(1)->required()->columnSpan(['default' => 6, 'lg' => 3]),
                             Forms\Components\TextInput::make('unit')->label('Satuan')->maxLength(30)->columnSpan(['default' => 6, 'lg' => 3]),
                             Forms\Components\TextInput::make('condition')->label('Keterangan atau kondisi')->placeholder('Misalnya baru, lengkap')->maxLength(255)->columnSpan(['default' => 12, 'lg' => 6]),

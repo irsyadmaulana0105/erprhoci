@@ -25,6 +25,8 @@ class VendorResource extends Resource
 {
     protected static ?string $model = Vendor::class;
 
+    protected static ?string $slug = 'dokumen/pemasok';
+
     protected static ?string $modelLabel = 'pemasok';
 
     protected static ?string $pluralModelLabel = 'Pemasok';

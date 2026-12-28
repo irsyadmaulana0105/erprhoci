@@ -5,7 +5,6 @@ namespace App\Filament\Company\Resources\Rochi\PurchaseOrderResource\Pages;
 use App\Concerns\FillsFromDocument;
 use App\Concerns\SavesLetterDetails;
 use App\Filament\Company\Resources\Rochi\PurchaseOrderResource;
-use App\Models\Common\Offering;
 use App\Models\Rochi\PurchaseOrder;
 use App\Services\Rochi\Reader\ReadResult;
 use App\Utilities\Currency\CurrencyAccessor;
@@ -69,17 +68,16 @@ class CreatePurchaseOrder extends CreateRecord
         ];
     }
 
-    protected function mapItem(array $item, ?Offering $offering, ReadResult $result): array
+    protected function mapItem(array $item, ReadResult $result): array
     {
         [$name, $detail] = self::splitItem($item['description']);
 
         return [
-            'offering_id' => $offering?->id,
             'code' => $item['code'],
             'description' => $name,
             'specification' => $detail,
             'quantity' => self::formatQuantity($item['quantity']),
-            'unit' => $item['unit'] ?? $offering?->unit,
+            'unit' => $item['unit'],
             'unit_price' => self::formatPrice($item['unit_price']),
         ];
     }

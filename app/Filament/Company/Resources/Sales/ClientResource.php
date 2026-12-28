@@ -25,6 +25,8 @@ class ClientResource extends Resource
 {
     protected static ?string $model = Client::class;
 
+    protected static ?string $slug = 'dokumen/klien';
+
     protected static ?string $modelLabel = 'klien';
 
     protected static ?string $pluralModelLabel = 'Klien';

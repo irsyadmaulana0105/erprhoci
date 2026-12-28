@@ -5,7 +5,6 @@ namespace App\Filament\Company\Resources\Rochi\DeliveryNoteResource\Pages;
 use App\Concerns\FillsFromDocument;
 use App\Concerns\SavesLetterDetails;
 use App\Filament\Company\Resources\Rochi\DeliveryNoteResource;
-use App\Models\Common\Offering;
 use App\Models\Rochi\DeliveryNote;
 use App\Models\Rochi\Project;
 use App\Services\Rochi\Reader\ReadResult;
@@ -75,14 +74,13 @@ class CreateDeliveryNote extends CreateRecord
         ];
     }
 
-    protected function mapItem(array $item, ?Offering $offering, ReadResult $result): array
+    protected function mapItem(array $item, ReadResult $result): array
     {
         return [
-            'offering_id' => $offering?->id,
             'code' => $item['code'],
             'description' => mb_substr(str_replace("\n", ', ', $item['description']), 0, 255),
             'quantity' => self::formatQuantity($item['quantity']),
-            'unit' => $item['unit'] ?? $offering?->unit,
+            'unit' => $item['unit'],
             'condition' => $item['remark'],
         ];
     }

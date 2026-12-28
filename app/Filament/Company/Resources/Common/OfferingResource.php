@@ -7,6 +7,7 @@ use App\Enums\Accounting\AccountType;
 use App\Enums\Accounting\AdjustmentCategory;
 use App\Enums\Accounting\AdjustmentType;
 use App\Enums\Common\OfferingType;
+use App\Filament\Company\Pages\Rochi\Users;
 use App\Filament\Company\Resources\Common\OfferingResource\Pages;
 use App\Filament\Forms\Components\Banner;
 use App\Filament\Forms\Components\CreateAccountSelect;
@@ -26,13 +27,23 @@ class OfferingResource extends Resource
 {
     protected static ?string $model = Offering::class;
 
+    protected static ?string $slug = 'katalog-website';
+
     protected static ?string $modelLabel = 'barang atau jasa';
 
     protected static ?string $pluralModelLabel = 'Katalog';
 
-    protected static ?string $navigationLabel = 'Katalog';
+    protected static ?string $navigationLabel = 'Katalog website';
 
     protected static ?string $navigationIcon = 'heroicon-o-square-3-stack-3d';
+
+    /**
+     * Hanya mengisi halaman publik. Barang dan jasa di dokumen diketik langsung.
+     */
+    public static function canAccess(): bool
+    {
+        return Users::canAccess();
+    }
 
     public static function form(Form $form): Form
     {

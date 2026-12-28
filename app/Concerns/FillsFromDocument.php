@@ -3,7 +3,6 @@
 namespace App\Concerns;
 
 use App\Models\Common\Client;
-use App\Models\Common\Offering;
 use App\Models\Common\Vendor;
 use App\Services\Rochi\Reader\DocumentReader;
 use App\Services\Rochi\Reader\ReadResult;
@@ -52,7 +51,7 @@ trait FillsFromDocument
     /**
      * @param  array{code: ?string, description: string, quantity: ?float, unit: ?string, unit_price: ?float, remark: ?string, problem: ?string}  $item
      */
-    abstract protected function mapItem(array $item, ?Offering $offering, ReadResult $result): array;
+    abstract protected function mapItem(array $item, ReadResult $result): array;
 
     protected function itemsField(): string
     {
@@ -254,13 +253,13 @@ trait FillsFromDocument
             $summary['empty'][] = 'Daftar barang';
 
             if ($overwrite) {
-                $this->data[$field] = [(string) Str::uuid() => $this->mapItem(['code' => null, 'description' => '', 'quantity' => 1.0, 'unit' => null, 'unit_price' => null, 'remark' => null, 'problem' => null], null, $result)];
+                $this->data[$field] = [(string) Str::uuid() => $this->mapItem(['code' => null, 'description' => '', 'quantity' => 1.0, 'unit' => null, 'unit_price' => null, 'remark' => null, 'problem' => null], $result)];
             }
 
             return;
         }
 
-        $hasItems = collect($this->data[$field] ?? [])->contains(static fn (array $row) => filled($row['offering_id'] ?? null) || filled($row['name'] ?? null) || filled($row['description'] ?? null));
+        $hasItems = collect($this->data[$field] ?? [])->contains(static fn (array $row) => filled($row['name'] ?? null) || filled($row['description'] ?? null));
 
         if ($hasItems && ! $overwrite) {
             $summary['kept'][] = 'Daftar barang';
@@ -268,13 +267,10 @@ trait FillsFromDocument
             return;
         }
 
-        $offerings = Offering::query()->get()->keyBy(static fn (Offering $offering) => self::comparable($offering->name));
-
         $this->data[$field] = collect($result->items)
             ->mapWithKeys(fn (array $item) => [
                 (string) Str::uuid() => $this->mapItem(
                     [...$item, 'description' => mb_substr($item['description'], 0, 2000)],
-                    $offerings[self::comparable($item['description'])] ?? $offerings[self::comparable(Str::before($item['description'], "\n"))] ?? null,
                     $result,
                 ),
             ])
@@ -299,11 +295,6 @@ trait FillsFromDocument
         [$name, $detail] = [...explode("\n", trim($text), 2), ''];
 
         return mb_strlen($name) > 255 ? [mb_substr($name, 0, 255), trim($text)] : [trim($name), trim($detail) ?: null];
-    }
-
-    private static function comparable(string $name): string
-    {
-        return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($name)));
     }
 
     protected static function formatPrice(?float $price): string

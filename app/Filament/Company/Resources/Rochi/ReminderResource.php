@@ -19,7 +19,7 @@ class ReminderResource extends Resource
 {
     protected static ?string $model = Reminder::class;
 
-    protected static ?string $slug = 'reminders';
+    protected static ?string $slug = 'pengingat';
 
     protected static ?string $modelLabel = 'pengingat';
 

@@ -27,7 +27,7 @@
                     Untuk semua surat, ubah di <a href="{{ $settings::getUrl(panel: 'company', tenant: $letter->company) }}" target="{{ $target }}" data-leave>pengaturan perusahaan</a>.
                 @endif
             </li>
-            <li>Pajak, diskon, dan pilihan dari katalog diatur di <a href="{{ $letter->editUrl() }}" target="{{ $isPreview ? '_top' : '_self' }}" data-leave>formulir lengkap</a>.</li>
+            <li>Pajak dan diskon diatur di <a href="{{ $letter->editUrl() }}" target="{{ $isPreview ? '_top' : '_self' }}" data-leave>formulir lengkap</a>.</li>
         </ul>
     </details>
 </div>

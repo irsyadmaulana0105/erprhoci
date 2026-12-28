@@ -5,11 +5,9 @@ namespace App\Filament\Company\Resources\Rochi;
 use App\Enums\Rochi\PortalApp;
 use App\Enums\Rochi\PurchaseOrderStatus;
 use App\Filament\Company\Resources\Rochi\PurchaseOrderResource\Pages;
-use App\Filament\Forms\Components\CreateOfferingSelect;
 use App\Filament\Forms\Components\CreateVendorSelect;
 use App\Filament\Forms\Components\LetterNumberInput;
 use App\Filament\Forms\Components\LetterSignatory;
-use App\Models\Common\Offering;
 use App\Models\Rochi\Project;
 use App\Models\Rochi\PurchaseOrder;
 use App\Services\Rochi\AppAccess;
@@ -26,7 +24,7 @@ class PurchaseOrderResource extends Resource
 {
     protected static ?string $model = PurchaseOrder::class;
 
-    protected static ?string $slug = 'purchase-orders';
+    protected static ?string $slug = 'dokumen/purchase-order';
 
     protected static ?string $modelLabel = 'purchase order';
 
@@ -97,29 +95,18 @@ class PurchaseOrderResource extends Resource
                         ->addActionLabel('Tambah barang')
                         ->columns(12)
                         ->schema([
-                            CreateOfferingSelect::make('offering_id')
-                                ->label('Dari katalog')
-                                ->live()
-                                ->afterStateUpdated(static function (Forms\Set $set, ?string $state) {
-                                    if ($offering = Offering::find($state)) {
-                                        $summary = $offering->summary();
-                                        $set('description', $offering->name);
-                                        $set('specification', $summary === $offering->name ? null : $summary);
-                                        $set('unit', $offering->unit);
-                                    }
-                                })
-                                ->columnSpan(['default' => 12, 'lg' => 3]),
                             Forms\Components\TextInput::make('code')
                                 ->label('Kode atau tipe')
                                 ->maxLength(60)
-                                ->columnSpan(['default' => 12, 'lg' => 2]),
+                                ->columnSpan(['default' => 12, 'lg' => 3]),
                             Forms\Components\TextInput::make('description')
-                                ->label('Nama barang')
+                                ->label('Nama barang atau jasa')
                                 ->required()
                                 ->maxLength(255)
-                                ->columnSpan(['default' => 12, 'lg' => 7]),
+                                ->columnSpan(['default' => 12, 'lg' => 9]),
                             Forms\Components\Textarea::make('specification')
-                                ->label('Spesifikasi')
+                                ->label('Deskripsi')
+                                ->placeholder('Misalnya spesifikasi, merek, atau tipe')
                                 ->rows(2)
                                 ->autosize()
                                 ->maxLength(2000)

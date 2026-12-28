@@ -8,6 +8,8 @@
 @import 'tooltip.css';
 @import 'top-navigation.css';
 @import 'gantt.css';
+@import 'portal.css';
+@import 'sidebar.css';
 
 @config 'tailwind.config.js';
 
