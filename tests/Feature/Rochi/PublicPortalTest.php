@@ -63,3 +63,7 @@ it('stores prices above the old integer limit', function () {
 
     expect($offering->fresh()->price)->toBe(75_000_000_00);
 });
+
+it('links photos without a host, so they load from any address of the server', function () {
+    expect(Illuminate\Support\Facades\Storage::disk('public')->url('catalog/a.jpg'))->toBe('/storage/catalog/a.jpg');
+});

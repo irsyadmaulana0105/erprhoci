@@ -29,6 +29,19 @@ sudo bash deploy/pasang-ubuntu.sh
 
 Kalau ada halaman yang error, lihat `storage/logs/laravel.log`.
 
+## Membuka portal dari luar kantor lewat Tailscale
+
+Portal tetap tertutup dari internet. Hanya perangkat di akun Tailscale yang sama yang bisa membukanya.
+
+```
+curl -fsSL https://tailscale.com/install.sh | sudo sh
+sudo tailscale up
+sudo ufw allow in on tailscale0 to any port 80 proto tcp
+tailscale ip -4
+```
+
+`tailscale up` menampilkan tautan untuk masuk. Setelah itu buka `http://ALAMAT-TAILSCALE/company` dari perangkat yang Tailscale-nya menyala. Di halaman admin Tailscale, pilih **Disable key expiry** untuk server ini supaya koneksinya tidak putus setelah beberapa bulan. Jangan pakai Tailscale Funnel, karena itu membuka portal ke internet.
+
 ## Yang harus ada di server
 
 - PHP 8.3, 8.4, atau 8.5 dengan ekstensi bcmath, curl, fileinfo, gd, intl, mbstring, openssl, pdo_mysql, pdo_sqlite, zip
@@ -54,7 +67,7 @@ Di Windows Server, Laragon sudah berisi PHP, MySQL, dan Apache. Internet diperlu
    DB_PASSWORD=...
    ```
 
-   `APP_URL` harus sama dengan alamat yang diketik di browser. Kalau berbeda, foto tidak muncul.
+   `APP_URL` adalah alamat utama portal di jaringan kantor.
 
 4. Jalankan dari folder proyek:
 

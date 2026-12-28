@@ -41,7 +41,8 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => env('APP_URL') . '/storage',
+            // Tanpa nama host, supaya foto muncul dari alamat kantor maupun Tailscale.
+            'url' => '/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
