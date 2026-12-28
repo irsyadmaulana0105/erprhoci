@@ -132,6 +132,8 @@ class CompanyPanelProvider extends PanelProvider
             ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $this->portalNavigation($builder))
             ->globalSearch(false)
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, static fn () => view('filament.company.rochi.sidebar-footer'))
+            ->renderHook(PanelsRenderHook::BODY_END, static fn () => view('filament.company.rochi.employee-nav'))
+            ->renderHook(PanelsRenderHook::HEAD_END, static fn () => view('filament.company.rochi.install-head'))
             ->sidebarCollapsibleOnDesktop()
             ->databaseNotifications(isLazy: false)
             ->viteTheme('resources/css/filament/company/theme.css')

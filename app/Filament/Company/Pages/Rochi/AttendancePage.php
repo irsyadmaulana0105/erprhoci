@@ -3,10 +3,12 @@
 namespace App\Filament\Company\Pages\Rochi;
 
 use App\Enums\Rochi\MemberType;
+use App\Models\Rochi\Attendance;
 use App\Services\CompanySettingsService;
 use App\Services\Rochi\AttendanceService;
 use App\Services\Rochi\AttendanceTable;
 use App\Services\Rochi\TaskService;
+use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Validator;
@@ -65,6 +67,38 @@ class AttendancePage extends EmployeePage
             });
     }
 
+    public function getHeading(): string
+    {
+        return '';
+    }
+
+    /**
+     * Hari kerja dari Senin sampai hari ini.
+     *
+     * @return array<array{name: string, time: ?string, isToday: bool}>
+     */
+    private function week(string $timezone): array
+    {
+        $today = company_today();
+        $start = $today->copy()->startOfWeek(CarbonInterface::MONDAY);
+        $records = Attendance::query()
+            ->whereBelongsTo(auth()->user())
+            ->whereBetween('date', [$start->toDateString(), $today->toDateString()])
+            ->get()
+            ->keyBy(static fn (Attendance $record) => $record->date->toDateString());
+
+        return array_map(static function (int $index) use ($start, $today, $records, $timezone) {
+            $date = $start->copy()->addDays($index);
+            $record = $records->get($date->toDateString());
+
+            return [
+                'name' => $date->locale('id')->translatedFormat('l, j M'),
+                'time' => $record ? $record->in_at->timezone($timezone)->format('H:i') . ($record->out_at ? ' sampai ' . $record->out_at->timezone($timezone)->format('H:i') : ', belum absen pulang') : null,
+                'isToday' => $date->isSameDay($today),
+            ];
+        }, range(0, (int) $start->diffInDays($today)));
+    }
+
     protected function getViewData(): array
     {
         $attendance = app(AttendanceService::class)->current(auth()->user());
@@ -79,6 +113,8 @@ class AttendancePage extends EmployeePage
             'inAt' => $attendance?->in_at->timezone($timezone)->format('H:i'),
             'outAt' => $attendance?->out_at?->timezone($timezone)->format('H:i'),
             'now' => company_now(),
+            'day' => app(AttendanceService::class)->day(auth()->user()),
+            'week' => $this->week($timezone),
             'type' => $attendance?->member_type ?? AttendanceService::typeOf(auth()->user()),
             'journal' => filled($attendance?->activity) ? [
                 'Uraian aktivitas' => $attendance->activity,

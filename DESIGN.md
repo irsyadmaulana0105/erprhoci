@@ -39,3 +39,5 @@ IBM Plex Sans untuk halaman publik dan cetak dokumen: angkanya sejajar di tabel 
 - Kaki menu samping berisi Ganti aplikasi dan Keluar, sama di semua aplikasi. Saat menu diciutkan tinggal ikonnya.
 - Kalender riwayat: tanggal yang terisi berlatar, garis putus-putus berarti belum absen pulang, garis bawah berarti hari ini. Keterangannya juga dibaca pembaca layar.
 - Kartu identitas tetap terang di mode gelap karena dicetak. Ukuran cetaknya 85,6 x 54 mm.
+- Halaman absen diutamakan untuk HP: satu tombol setinggi 72px, jam besar, dan menu bawah berisi lima halaman yang dipakai harian. Menu bawah hanya ada di Aplikasi karyawan dan hilang di layar lebar.
+- Ikon portal di layar utama HP memakai tulisan RHOCI dan batang Gantt. Ini sementara, sampai pemilik memberi ikon sendiri.
