@@ -10,6 +10,10 @@ use App\Models\Rochi\MailSetting;
 use App\Models\User;
 use App\Services\Rochi\AppAccess;
 use App\Services\Rochi\PortalMail;
+use App\Services\Rochi\Reader\EmployeeReader;
+use App\Services\Rochi\Reader\ScannedText;
+use App\Services\Rochi\Reader\TextExtractor;
+use App\Services\Rochi\Reader\UnreadableDocument;
 use App\Services\Rochi\TeamService;
 use App\Support\PhoneNumber;
 use App\Support\PortalTheme;
@@ -18,8 +22,14 @@ use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Section;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\View;
+use Filament\Forms\Get;
+use Filament\Forms\Set;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Tables;
@@ -31,6 +41,7 @@ use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 use Livewire\Attributes\Locked;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class Users extends Page implements HasTable
 {
@@ -57,13 +68,103 @@ class Users extends Page implements HasTable
             Action::make('createUser')
                 ->label('Tambah karyawan')
                 ->modalSubmitActionLabel('Simpan')
+                ->beforeFormFilled(fn () => $this->employeeReading = null)
                 ->form([
+                    $this->autofillSection(),
                     ...self::identityFields(isNew: true),
                     ...self::accessFields(),
                 ])
                 ->action(function (array $data, TeamService $team) {
                     $this->issuePassword($team->addMember(auth()->user(), Filament::getTenant(), $data), $team, isNew: true);
                 }),
+        ];
+    }
+
+    /** @var array{problem: ?string, rows: list<array{label: string, value: string, note: ?string}>, missing: list<string>, several: bool}|null */
+    #[Locked]
+    public ?array $employeeReading = null;
+
+    private function autofillSection(): Section
+    {
+        return Section::make('Isi otomatis')
+            ->description('Tempel balasan karyawan atau pilih fotonya. Isian di bawah terisi sendiri.')
+            ->compact()
+            ->schema([
+                Textarea::make('reply')
+                    ->label('Balasan karyawan')
+                    ->placeholder("Nama lengkap: ...\nNIK: ...\nNomor WhatsApp: ...\nEmail: ...")
+                    ->rows(5)
+                    ->maxLength(5000)
+                    ->live(debounce: 600)
+                    ->dehydrated(false)
+                    ->afterStateUpdated(function (?string $state, Get $get, Set $set) {
+                        $this->employeeReading = null;
+
+                        if (filled($state)) {
+                            $this->fillEmployee(new ScannedText(mb_substr($state, 0, 5000)), $get, $set);
+                        }
+                    }),
+                FileUpload::make('photo')
+                    ->label('Foto KTP atau tangkapan layar chat')
+                    ->helperText('JPG, PNG, atau WebP. Foto dibaca di server kantor lalu langsung dihapus.')
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                    // Foto dari HP diputar tegak dan dikecilkan di browser sebelum dikirim.
+                    ->imageResizeMode('contain')
+                    ->imageResizeTargetWidth('2200')
+                    ->imageResizeTargetHeight('2200')
+                    ->imageResizeUpscale(false)
+                    ->maxSize(12288)
+                    ->storeFiles(false)
+                    ->dehydrated(false)
+                    ->afterStateUpdated(function (mixed $state, Get $get, Set $set) {
+                        $file = is_array($state) ? Arr::first($state) : $state;
+
+                        if (! $file instanceof TemporaryUploadedFile) {
+                            return;
+                        }
+
+                        try {
+                            $scan = app(TextExtractor::class)->fromFile($file->getRealPath());
+                            $this->fillEmployee($scan, $get, $set);
+                        } catch (UnreadableDocument $exception) {
+                            $this->employeeReading = ['problem' => $exception->getMessage(), 'rows' => [], 'missing' => [], 'several' => false];
+                        } finally {
+                            $file->delete();
+                            $set('photo', []);
+                        }
+                    }),
+                View::make('filament.company.rochi.employee-reading'),
+            ]);
+    }
+
+    private function fillEmployee(ScannedText $scan, Get $get, Set $set): void
+    {
+        $labels = ['name' => 'Nama', 'nik' => 'NIK', 'phone' => 'Telepon', 'email' => 'Email', 'job_title' => 'Jabatan'];
+        ['fields' => $fields, 'several' => $several] = app(EmployeeReader::class)->read($scan);
+        $rows = [];
+
+        foreach ($fields as $field => ['value' => $value, 'sure' => $isSure]) {
+            $before = $get($field);
+            $set($field, $value);
+
+            $rows[] = [
+                'label' => $labels[$field],
+                'value' => $value,
+                'note' => match (true) {
+                    filled($before) && $before !== $value => "Menggantikan {$before}",
+                    $field === 'nik' && strlen($value) !== 16 => 'Terbaca ' . strlen($value) . ' angka, seharusnya 16',
+                    ! $isSure => 'Perlu dicek',
+                    default => null,
+                },
+            ];
+        }
+
+        $this->employeeReading = [
+            'problem' => $rows ? null : 'Tidak ada data karyawan yang terbaca. Isi sendiri di bawah, atau coba foto yang lebih terang dan lurus.',
+            'rows' => $rows,
+            // Jabatan tidak wajib, jadi tidak ditagih.
+            'missing' => array_values(array_diff_key(Arr::except($labels, 'job_title'), $fields, array_filter(['name' => $get('name'), 'nik' => $get('nik'), 'phone' => $get('phone'), 'email' => $get('email')]))),
+            'several' => $several,
         ];
     }
 
@@ -87,6 +188,7 @@ class Users extends Page implements HasTable
             "Kata sandi sementara: {$password}",
             '',
             PortalMail::addressNote(),
+            ...PortalMail::firstVisitNote(),
             'Begitu masuk, Anda diminta membuat kata sandi sendiri. Jangan teruskan pesan ini ke orang lain.',
         ], static fn (?string $line) => $line !== null));
 
@@ -165,15 +267,17 @@ class Users extends Page implements HasTable
 
                         Notification::make()->success()->title("Data {$record->name} disimpan")->send();
                     }),
+                Tables\Actions\Action::make('temporaryPassword')
+                    ->label(new HtmlString('Reset<span class="max-md:sr-only"> sandi</span>'))
+                    ->hidden(static fn (User $record) => $record->ownsCompany($company))
+                    ->requiresConfirmation()
+                    ->modalHeading(static fn (User $record) => "Reset kata sandi {$record->name}?")
+                    ->modalDescription(static fn (User $record) => 'Kata sandi lamanya langsung tidak berlaku. ' . (MailSetting::of($company)
+                        ? "Kata sandi sementara otomatis dikirim ke {$record->email}, lalu diganti sendiri oleh {$record->name} saat masuk."
+                        : "Pengiriman email belum aktif, jadi kata sandi sementaranya harus Anda kirim sendiri ke {$record->name}."))
+                    ->modalSubmitActionLabel(static fn () => MailSetting::of($company) ? 'Reset dan kirim email' : 'Reset kata sandi')
+                    ->action(fn (User $record, TeamService $team) => $this->issuePassword($record, $team)),
                 Tables\Actions\ActionGroup::make([
-                    Tables\Actions\Action::make('temporaryPassword')
-                        ->label('Beri kata sandi sementara')
-                        ->hidden(static fn (User $record) => $record->ownsCompany($company))
-                        ->requiresConfirmation()
-                        ->modalHeading(static fn (User $record) => "Beri {$record->name} kata sandi sementara?")
-                        ->modalDescription(static fn (User $record) => "Kata sandi lamanya langsung tidak berlaku. {$record->name} harus masuk lagi dengan kata sandi sementara, lalu membuat yang baru.")
-                        ->modalSubmitActionLabel('Buat kata sandi')
-                        ->action(fn (User $record, TeamService $team) => $this->issuePassword($record, $team)),
                     Tables\Actions\Action::make('remove')
                         ->label('Cabut akses')
                         ->color('danger')
@@ -217,7 +321,7 @@ class Users extends Page implements HasTable
             TextInput::make('nik')->label('NIK')->helperText('16 angka di KTP. Hanya terlihat oleh superadmin.')->rule('digits:16')->validationMessages(['digits' => 'NIK harus 16 angka.'])->extraInputAttributes(['inputmode' => 'numeric'])->autocomplete(false)->required($isNew),
             TextInput::make('phone')
                 ->label('Telepon')
-                ->helperText('Pakai nomor WhatsApp, karena kata sandi sementara dikirim ke sini. Karyawan juga bisa masuk dengan nomor ini.')
+                ->helperText('Pakai nomor WhatsApp. Karyawan juga bisa masuk dengan nomor ini.')
                 ->placeholder('Misalnya 0812 3456 7890')
                 ->extraInputAttributes(['inputmode' => 'tel'])
                 ->autocomplete(false)

@@ -54,7 +54,7 @@ it('emails the temporary password to the employee', function () {
     Mail::fake();
     useMail();
     $user = memberWith(['absensi']);
-    $issued = livewire(Users::class)->callTableAction('temporaryPassword', $user)->assertSee('Sudah dikirim ke anggota@example.com')->get('issued');
+    $issued = livewire(Users::class)->mountTableAction('temporaryPassword', $user)->assertSee('otomatis dikirim ke anggota@example.com')->callMountedTableAction()->assertSee('Sudah dikirim ke anggota@example.com')->get('issued');
 
     expect($issued['mailed'])->toBeTrue();
     Mail::assertSent(PortalMessage::class, static fn (PortalMessage $mail) => $mail->hasTo('anggota@example.com') && str_contains($mail->render(), $issued['password']) && str_contains($mail->render(), 'Wi-Fi kantor'));
@@ -63,7 +63,7 @@ it('emails the temporary password to the employee', function () {
 it('still shows the password when the email fails or is not set up', function () {
     Mail::fake();
     $user = memberWith(['absensi']);
-    $issued = livewire(Users::class)->callTableAction('temporaryPassword', $user)->assertSee('aktifkan')->get('issued');
+    $issued = livewire(Users::class)->mountTableAction('temporaryPassword', $user)->assertSee('Pengiriman email belum aktif')->callMountedTableAction()->assertSee('aktifkan')->get('issued');
     expect($issued['mailed'])->toBeFalse()->and($issued['failure'])->toBeNull();
     Mail::assertNothingSent();
 

@@ -64,6 +64,24 @@ class PortalMail
         return $isLocal ? 'Alamat portal hanya bisa dibuka lewat Wi-Fi kantor.' : null;
     }
 
+    /**
+     * Sertifikat alamat kantor dibuat sendiri, jadi HP memperingatkan saat pertama dibuka.
+     *
+     * @return list<string>
+     */
+    public static function firstVisitNote(): array
+    {
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+        return self::addressNote() === null ? [] : [
+            '',
+            "Saat pertama dibuka, HP menampilkan peringatan keamanan karena portal ini hanya ada di jaringan kantor. Periksa dulu alamatnya {$host}, lalu:",
+            "Android: tekan Lanjutan, lalu Lanjutkan ke {$host}.",
+            'iPhone: tekan Tampilkan Detail, lalu kunjungi situs web ini.',
+            '',
+        ];
+    }
+
     private static function reason(Throwable $exception): string
     {
         return str_contains($exception->getMessage(), '535') || str_contains($exception->getMessage(), 'authenticate')

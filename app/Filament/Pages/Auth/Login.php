@@ -106,7 +106,7 @@ class Login extends BaseLogin
             $company->owner,
             $company,
             "{$user->name} lupa kata sandi",
-            'Pastikan orangnya memang meminta, lalu pilih Beri kata sandi sementara di Data karyawan.',
+            'Pastikan orangnya memang meminta, lalu tekan Reset sandi di Data karyawan.',
             Users::getUrl(panel: 'company', tenant: $company),
         );
     }

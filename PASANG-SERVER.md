@@ -137,7 +137,7 @@ Untuk mencoba tanpa menunggu: `php artisan rochi:send-reminders`.
 1. Buka `https://192.168.1.10/portal` dan masuk.
 2. **Company profile** di menu utama: periksa isi dan foto lewat **Pratinjau**, lalu nyalakan **Tampilkan tanpa login**. Alamat dan kop surat ada di **Dokumen > Pengaturan > Identitas dan kop surat**.
 3. **Pengaturan perusahaan > Pajak dan diskon**: tarif bawaannya contoh dari aplikasi asal (8%). Ganti sebelum membuat penawaran.
-4. **Data karyawan > Tambah karyawan**: isi nama, NIK, telepon, dan email. Portal membuat kata sandi sementara yang hanya tampil sekali. Kalau **Pengiriman email** aktif, pesannya langsung terkirim ke email karyawan. Kalau belum, kirim lewat WhatsApp atau salin. Karyawan wajib menggantinya saat pertama masuk.
+4. **Data karyawan > Tambah karyawan**: isi nama, NIK, telepon, dan email. Bisa juga tempel balasan karyawan atau pilih foto KTP, lalu periksa hasilnya sebelum disimpan. Portal membuat kata sandi sementara yang hanya tampil sekali. Kalau **Pengiriman email** aktif, pesannya langsung terkirim ke email karyawan. Kalau belum, kirim lewat WhatsApp atau salin. Karyawan wajib menggantinya saat pertama masuk.
 5. **Aplikasi karyawan > Lokasi absen**: buka dari HP di kantor, lalu tambahkan lokasinya. Selama kosong, absen diterima dari mana saja. Tombol **Cetak QR absen** di halaman yang sama membuat lembar untuk ditempel di kantor. QR memakai `APP_URL` di `.env`, jadi cetak ulang kalau alamat portal berubah.
 
 ## Pengiriman email
@@ -152,7 +152,7 @@ Server harus tersambung ke internet. Kata sandi aplikasi disimpan terenkripsi de
 
 ## Karyawan lupa kata sandi
 
-Karyawan menekan **Lupa kata sandi?** di halaman masuk, lalu superadmin menerima notifikasi di portal dan di email. Pastikan dulu orangnya memang meminta. Buka **Data karyawan**, pilih **Tindakan lain > Beri kata sandi sementara**. Pesannya terkirim lewat email kalau **Pengiriman email** aktif. Kata sandi lama langsung tidak berlaku.
+Karyawan menekan **Lupa kata sandi?** di halaman masuk, lalu superadmin menerima notifikasi di portal dan di email. Pastikan dulu orangnya memang meminta. Buka **Data karyawan**, tekan **Reset sandi** di baris orangnya. Pesannya terkirim lewat email kalau **Pengiriman email** aktif. Kata sandi lama langsung tidak berlaku.
 
 ## Cadangan
 
