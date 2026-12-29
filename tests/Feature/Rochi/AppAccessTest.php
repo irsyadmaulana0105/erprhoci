@@ -273,3 +273,7 @@ it('lets only the superadmin correct a forgotten clock-out', function () {
     $this->actingAs($user->fresh());
     livewire(AttendanceHistory::class)->assertSee('Lupa')->assertTableActionHidden('correct', $record->fresh());
 });
+
+it('puts a close button inside the side menu', function () {
+    $this->get("/company/{$this->testCompany->id}/karyawan")->assertOk()->assertSeeInOrder(['fi-sidebar-header', 'sidebar-close', 'fi-sidebar-nav-groups'], false);
+});

@@ -14,3 +14,25 @@
 .fi-sidebar .fi-sidebar-item-grouped-border .w-px { background: #3d597c; }
 .fi-sidebar .fi-sidebar-item-grouped-border .rounded-full { background: #f5b544; }
 .fi-sidebar :is(a, button):focus-visible { outline: 2px solid #f5b544; outline-offset: 2px; }
+
+/* Hanya untuk menu yang menutupi halaman. Di laptop sudah ada panah untuk mengecilkan menu. */
+.sidebar-close {
+    position: absolute;
+    top: 0.625rem;
+    inset-inline-end: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    border-radius: 0.375rem;
+    color: #e3ecf0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sidebar-close:hover { background: rgb(255 255 255 / 0.08); }
+.sidebar-close:active { background: rgb(255 255 255 / 0.16); }
+
+@media (min-width: 1024px) { .sidebar-close { display: none; } }
