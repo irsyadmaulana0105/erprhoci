@@ -47,9 +47,18 @@
     padding-right: 0;
 }
 
+/* Amber untuk tombol utama di mode gelap, sama seperti kartu di menu portal. */
+.dark .fi-btn.fi-color-primary:not(.fi-btn-outlined), .dark .fi-btn.fi-btn-color-primary:not(.fi-btn-outlined) {
+    background-color: #f5b544;
+    color: #0a1a2f;
+}
+
+.dark .fi-btn:is(.fi-color-primary, .fi-btn-color-primary):not(.fi-btn-outlined) .fi-btn-icon { color: #0a1a2f; }
+.dark .fi-btn:is(.fi-color-primary, .fi-btn-color-primary):not(.fi-btn-outlined):hover { background-color: #ffcb70; }
+
 :not(.dark) .fi-body {
     position: relative;
-    background-color: #f1f6f5;
+    background-color: #f7f9fb;
     z-index: 1;
 }
 
@@ -90,7 +99,7 @@
     }
 
     .fi-ta-cell:has(.fi-ta-text-input):focus-within {
-        outline: 2px solid #2d8b8b;
+        outline: 2px solid #17958a;
         outline-offset: -2px;
         z-index: 1;
     }

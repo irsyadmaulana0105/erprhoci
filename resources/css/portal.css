@@ -1,11 +1,11 @@
 /* Halaman publik. Token dan alasannya ada di DESIGN.md. */
 :root {
-    --navy: #1a2332;
-    --teal: #2d8b8b;
-    --teal-dark: #216b6b;
-    --seafoam: #a8dadc;
-    --cream: #f1faee;
-    --muted: #4a5668;
+    --navy: #0a1a2f;
+    --teal: #17958a;
+    --teal-dark: #0b6f67;
+    --amber: #f5b544;
+    --cream: #f7f9fb;
+    --muted: #475a6b;
     --line: #c9d6d6;
     --section: clamp(3.5rem, 2.25rem + 5vw, 6.5rem);
     color-scheme: light;
@@ -40,7 +40,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip-link { position: absolute; left: -999px; padding: 0.75rem 1rem; background: #fff; }
 .skip-link:focus { left: 1rem; top: 1rem; z-index: 3; }
-.draft { padding: 0.75rem 1.25rem; background: var(--seafoam); text-align: center; font-weight: 600; }
+.draft { padding: 0.75rem 1.25rem; background: var(--amber); text-align: center; font-weight: 600; }
 
 /* Kepala putih, karena tulisan di bawah logo berwarna hitam. */
 .site-header { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1px solid var(--line); }
@@ -58,30 +58,30 @@ ul { list-style: none; margin: 0; padding: 0; }
 .menu nav a:last-child { border: 0; }
 
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0.625rem 1.375rem; border: 2px solid; border-radius: 6px; font-weight: 600; text-align: center; text-decoration: none; transition: background-color 150ms, color 150ms; }
-.button-light { border-color: var(--seafoam); background: var(--seafoam); color: var(--navy); }
+.button-light { border-color: var(--amber); background: var(--amber); color: var(--navy); }
 .button-light:hover { border-color: #fff; background: #fff; }
 .button-line { border-color: #6f8796; color: var(--cream); }
 .button-line:hover { border-color: var(--cream); background: var(--cream); color: var(--navy); }
 .button:active { border-color: var(--teal); background: var(--teal-dark); color: #fff; }
 
 .intro { overflow: hidden; background: var(--navy); color: var(--cream); }
-.intro :focus-visible, .vision :focus-visible, .site-footer :focus-visible, .contact :focus-visible { outline-color: var(--seafoam); }
+.intro :focus-visible, .vision :focus-visible, .site-footer :focus-visible, .contact :focus-visible { outline-color: var(--amber); }
 .intro > .wrap:first-child { display: grid; gap: 2.5rem; padding-block: clamp(2.75rem, 1.5rem + 5vw, 5.5rem); }
-.legal { margin-top: 1.25rem; color: var(--seafoam); font-size: 1.125rem; }
+.legal { margin-top: 1.25rem; color: var(--amber); font-size: 1.125rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
-.photo-note { padding-bottom: 1.5rem; color: var(--seafoam); }
+.photo-note { padding-bottom: 1.5rem; color: var(--amber); }
 
 /* Bingkai foto dari garis di huruf R logo RHOCI: makin ke bawah makin tebal. */
 .intro-photo {
     aspect-ratio: 4 / 3;
-    background: linear-gradient(200deg, var(--teal-dark), var(--seafoam));
+    background: linear-gradient(200deg, var(--teal-dark), var(--teal));
     --bar: linear-gradient(#000, #000);
     -webkit-mask: var(--bar) 100% 0 / 58% 5% no-repeat, var(--bar) 60% 9.7% / 74% 10% no-repeat, var(--bar) 100% 26.8% / 84% 16% no-repeat, var(--bar) 40% 54.2% / 88% 22% no-repeat, var(--bar) 100% 100% / 100% 32% no-repeat;
     mask: var(--bar) 100% 0 / 58% 5% no-repeat, var(--bar) 60% 9.7% / 74% 10% no-repeat, var(--bar) 100% 26.8% / 84% 16% no-repeat, var(--bar) 40% 54.2% / 88% 22% no-repeat, var(--bar) 100% 100% / 100% 32% no-repeat;
 }
 .intro-photo img { width: 100%; height: 100%; object-fit: cover; }
 
-.proof { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; border-top: 1px solid #465871; padding-block: 1rem 1.5rem; font-weight: 600; }
+.proof { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; border-top: 1px solid #3d597c; padding-block: 1rem 1.5rem; font-weight: 600; }
 .proof li { padding-block: 0.5rem; }
 
 .services, .certificates { padding-block: var(--section); }
@@ -123,7 +123,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .statement + .beliefs { margin-top: clamp(3rem, 6vw, 5rem); }
 .beliefs h2 { font-size: 1.5rem; }
 .beliefs dl { margin-top: 1rem; }
-.beliefs dl > div { padding-block: 1rem; border-top: 1px solid #465871; }
+.beliefs dl > div { padding-block: 1rem; border-top: 1px solid #3d597c; }
 .beliefs dt { font-weight: 600; }
 .beliefs dd { margin-top: 0.25rem; color: #d5e3e6; }
 
@@ -139,7 +139,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 .site-footer { background: var(--navy); color: var(--cream); }
 .site-footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 2rem; padding-block: 1.25rem; }
-.site-footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--seafoam); }
+.site-footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--amber); }
 
 @media (min-width: 40rem) {
     .services ul, .certificates dl { grid-template-columns: 1fr 1fr; column-gap: 3rem; }

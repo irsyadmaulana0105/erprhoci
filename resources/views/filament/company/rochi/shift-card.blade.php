@@ -16,7 +16,9 @@
     @if ($day['journalMissing'])
         <p>Jurnal MagangHub hari ini belum diisi.</p>
     @endif
-    @if (! $day['out'] || $day['journalMissing'])
-        <a class="portal-button" href="{{ \App\Filament\Company\Pages\Rochi\AttendancePage::getUrl() }}">{{ ! $day['in'] ? 'Absen masuk' : (! $day['out'] ? 'Absen pulang' : 'Isi jurnal') }}</a>
+    @if ($next = $this->nextClock())
+        @include('filament.company.rochi.clock-actions', ['next' => $next, 'places' => $this->clockPlaces()])
+    @elseif ($day['journalMissing'])
+        <a class="portal-button" href="{{ \App\Filament\Company\Pages\Rochi\AttendancePage::getUrl() }}">Isi jurnal</a>
     @endif
 </section>

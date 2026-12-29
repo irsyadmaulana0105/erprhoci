@@ -8,10 +8,10 @@
     $lateProjects = $projects->filter->isLate()->count();
     $hasProjects = in_array(PortalApp::Projects, $apps, true);
     $tiles = [
-        PortalApp::Documents->value => ['heroicon-o-document-text', array_sum(array_column($documents, 'unsent')), 'surat belum dikirim', 'Buka dokumen'],
-        PortalApp::Attendance->value => ['heroicon-o-clock', ...($present !== null ? [$present, 'orang absen masuk'] : [$day['in'] ?? 'Belum', $day['in'] ?? null ? 'jam masuk Anda' : 'absen masuk']), 'Buka absen'],
-        PortalApp::Projects->value => ['heroicon-o-calendar-days', $projects->count(), $lateProjects ? "berjalan, {$lateProjects} terlambat" : 'proyek berjalan', 'Buka proyek'],
-        PortalApp::Cash->value => ['heroicon-o-banknotes', $cash ? $this::shortMoney($cash['difference']) : null, 'selisih kas bulan ini', 'Buka catatan kas'],
+        PortalApp::Documents->value => ['heroicon-s-document-text', array_sum(array_column($documents, 'unsent')), 'surat belum dikirim', 'Buka dokumen'],
+        PortalApp::Attendance->value => ['heroicon-s-clock', ...($present !== null ? [$present, 'orang absen masuk'] : [$day['in'] ?? 'Belum', $day['in'] ?? null ? 'jam masuk Anda' : 'absen masuk']), $isSuperadmin ? 'Kelola absen' : 'Buka absen'],
+        PortalApp::Projects->value => ['heroicon-s-chart-bar-square', $projects->count(), $lateProjects ? "berjalan, {$lateProjects} terlambat" : 'proyek berjalan', 'Buka proyek'],
+        PortalApp::Cash->value => ['heroicon-s-banknotes', $cash ? $this::shortMoney($cash['difference']) : null, 'selisih kas bulan ini', 'Buka catatan kas'],
     ];
 @endphp
 
@@ -36,10 +36,10 @@
             @foreach ($apps as $app)
                 @php([$icon, $figure, $note, $open] = $tiles[$app->value])
                 <a id="app-{{ $app->path() }}" class="portal-tile" href="{{ $app->getUrl($company) }}">
-                    <span class="portal-icon"><x-filament::icon :icon="$icon" class="h-6 w-6" /></span>
+                    <span class="portal-icon"><x-filament::icon :icon="$icon" class="h-7 w-7" /></span>
                     <span class="portal-tile-text">
                         <span class="portal-tile-name">{{ $app->getLabel() }}</span>
-                        <strong>{{ $figure }}</strong>
+                        <strong @class(['is-long' => mb_strlen((string) $figure) > 6])>{{ $figure }}</strong>
                         <span class="portal-small">{{ $note }}</span>
                     </span>
                     <span class="portal-open">{{ $open }}</span>
@@ -47,7 +47,7 @@
             @endforeach
             @if (Users::canAccess())
                 <a id="app-pengguna" class="portal-tile" href="{{ Users::getUrl() }}">
-                    <span class="portal-icon"><x-filament::icon icon="heroicon-o-users" class="h-6 w-6" /></span>
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-users" class="h-7 w-7" /></span>
                     <span class="portal-tile-text">
                         <span class="portal-tile-name">Data karyawan</span>
                         <strong>{{ $company->allUsers()->count() }}</strong>
@@ -57,6 +57,10 @@
                 </a>
             @endif
         </nav>
+
+        @if ($schedule)
+            @include('filament.company.rochi.schedule-card')
+        @endif
 
         <div @class(['portal-cols', 'has-main' => $cash || $documents || $showsAttention, 'has-side' => $day || $hasProjects])>
             @if ($cash || $documents || $showsAttention)
@@ -170,10 +174,15 @@
             @if ($day || $hasProjects)
                 <div class="portal-side">
                     @if ($day)
-                        @include('filament.company.rochi.shift-card')
+                        @if ($isSuperadmin)
+                            @include('filament.company.rochi.team-attendance')
+                            @include('filament.company.rochi.rules-card')
+                        @else
+                            @include('filament.company.rochi.shift-card')
+                        @endif
                     @endif
 
-                    @if ($hasProjects)
+                    @if ($hasProjects && ! $isSuperadmin)
                         <section class="portal-card" aria-labelledby="projects-heading">
                             <h2 id="projects-heading">Progres proyek</h2>
                             @if ($nearest)

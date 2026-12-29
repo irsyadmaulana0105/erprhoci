@@ -2,6 +2,7 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
+use App\Concerns\ClocksAttendance;
 use App\Enums\Accounting\EstimateStatus;
 use App\Enums\Rochi\CashType;
 use App\Enums\Rochi\DeliveryNoteStatus;
@@ -9,6 +10,7 @@ use App\Enums\Rochi\PortalApp;
 use App\Enums\Rochi\ProjectStatus;
 use App\Enums\Rochi\PurchaseOrderStatus;
 use App\Filament\Company\Resources\Rochi\DeliveryNoteResource;
+use App\Filament\Company\Resources\Rochi\ProjectResource;
 use App\Filament\Company\Resources\Rochi\PurchaseOrderResource;
 use App\Filament\Company\Resources\Sales\EstimateResource;
 use App\Models\Accounting\Estimate;
@@ -21,6 +23,8 @@ use App\Services\Rochi\AppAccess;
 use App\Services\Rochi\AttendanceService;
 use App\Services\Rochi\AttentionItem;
 use App\Services\Rochi\AttentionService;
+use App\Services\Rochi\GanttChart;
+use App\Services\Rochi\TeamAttendance;
 use App\Utilities\Currency\CurrencyAccessor;
 use App\Utilities\Currency\CurrencyConverter;
 use Filament\Facades\Filament;
@@ -29,6 +33,8 @@ use Illuminate\Support\Str;
 
 class Overview extends Page
 {
+    use ClocksAttendance;
+
     protected static ?string $slug = 'portal';
 
     protected static ?string $title = 'Menu portal';
@@ -50,6 +56,7 @@ class Overview extends Page
         $user = auth()->user();
         $apps = AppAccess::appsFor($user, $company);
         $now = company_now();
+        $isSuperadmin = $user->ownsCompany($company);
         $has = static fn (PortalApp $app) => in_array($app, $apps, true);
 
         $items = $attention->dueReminders($company)
@@ -59,6 +66,7 @@ class Overview extends Page
 
         return [
             'company' => $company,
+            'isSuperadmin' => $isSuperadmin,
             'apps' => $apps,
             'now' => $now,
             'greeting' => self::greeting(),
@@ -68,12 +76,21 @@ class Overview extends Page
             'daysBefore' => config('portal.reminders.days_before'),
             'documents' => $has(PortalApp::Documents) ? $this->documents() : [],
             'day' => $has(PortalApp::Attendance) ? app(AttendanceService::class)->day($user) : null,
+            'team' => $isSuperadmin ? app(TeamAttendance::class)->week($company) : null,
+            'schedule' => $isSuperadmin ? $this->schedule() : null,
             'present' => EmployeeAttendance::canAccess() ? Attendance::query()->whereDate('date', company_today()->toDateString())->count() : null,
             'cash' => $has(PortalApp::Cash) ? $this->cash() : null,
             'projects' => $has(PortalApp::Projects)
                 ? Project::query()->with(['tasks', 'client'])->where('status', ProjectStatus::Active)->orderBy('end_date')->get()
                 : collect(),
         ];
+    }
+
+    private function schedule(): GanttChart
+    {
+        $projects = Project::query()->with(['tasks', 'client'])->whereNot('status', ProjectStatus::Completed)->orderBy('start_date')->get();
+
+        return GanttChart::forProjects($projects, static fn (Project $project) => ProjectResource::getUrl('view', ['record' => $project]));
     }
 
     public static function greeting(): string

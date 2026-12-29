@@ -3,7 +3,9 @@
 namespace App\Filament\Company\Pages\Rochi;
 
 use App\Enums\Rochi\EmployeeFeature;
+use App\Enums\Rochi\MemberType;
 use App\Models\Rochi\EmployeeSetting;
+use App\Models\Rochi\WorkPlace;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Section;
@@ -34,6 +36,26 @@ class EmployeeSettings extends EmployeePage implements HasForms
         return self::isSuperadmin();
     }
 
+    /**
+     * Ringkasan untuk kartu di beranda superadmin. Null berarti belum diatur.
+     *
+     * @return array<string, ?string>
+     */
+    public static function rules(): array
+    {
+        $setting = EmployeeSetting::current();
+        $hours = static fn (MemberType $type) => implode(' - ', array_filter([$setting->inTimeFor($type), $setting->outTimeFor($type)])) ?: null;
+        $names = [1 => 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+        return [
+            'Jam karyawan' => $hours(MemberType::Employee),
+            'Jam magang' => $hours(MemberType::Intern),
+            'Toleransi terlambat' => "{$setting->tolerance} menit",
+            'Hari kerja' => implode(', ', array_intersect_key($names, array_flip(array_map(intval(...), $setting->work_days ?? [])))) ?: null,
+            'Lokasi absen' => WorkPlace::query()->orderBy('name')->pluck('name')->implode(', ') ?: null,
+        ];
+    }
+
     public function mount(): void
     {
         $setting = EmployeeSetting::current();
@@ -49,16 +71,7 @@ class EmployeeSettings extends EmployeePage implements HasForms
         $time = static fn (string $name, string $label) => TimePicker::make($name)->label($label)->seconds(false);
 
         return $form->statePath('data')->schema([
-            Section::make('Fitur yang tampil')
-                ->description('Yang tidak dicentang hilang dari menu semua orang, termasuk Anda. Datanya tidak dihapus dan muncul lagi saat dinyalakan. Absen, riwayat, dan profil selalu ada.')
-                ->schema([
-                    CheckboxList::make('features')
-                        ->hiddenLabel()
-                        ->options(EmployeeFeature::class)
-                        ->descriptions(array_combine(array_column(EmployeeFeature::cases(), 'value'), array_map(static fn (EmployeeFeature $feature) => $feature->getDescription(), EmployeeFeature::cases())))
-                        ->nestedRecursiveRules([Rule::enum(EmployeeFeature::class)]),
-                ]),
-            Section::make('Jam kerja')
+            Section::make('Jam absen')
                 ->description('Selama jam masuk kosong, portal tidak menghitung terlambat dan alpa.')
                 ->columns(['default' => 1, 'sm' => 2])
                 ->schema([
@@ -82,6 +95,15 @@ class EmployeeSettings extends EmployeePage implements HasForms
                 ->schema([
                     TextInput::make('signer_name')->label('Nama')->maxLength(255)->requiredWith('signer_title'),
                     TextInput::make('signer_title')->label('Jabatan')->maxLength(255)->requiredWith('signer_name'),
+                ]),
+            Section::make('Fitur yang tampil')
+                ->description('Yang tidak dicentang hilang dari menu semua orang, termasuk Anda. Datanya tidak dihapus dan muncul lagi saat dinyalakan. Absen, riwayat, dan profil selalu ada.')
+                ->schema([
+                    CheckboxList::make('features')
+                        ->hiddenLabel()
+                        ->options(EmployeeFeature::class)
+                        ->descriptions(array_combine(array_column(EmployeeFeature::cases(), 'value'), array_map(static fn (EmployeeFeature $feature) => $feature->getDescription(), EmployeeFeature::cases())))
+                        ->nestedRecursiveRules([Rule::enum(EmployeeFeature::class)]),
                 ]),
         ]);
     }

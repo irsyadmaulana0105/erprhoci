@@ -121,7 +121,7 @@ it('shows a month calendar of only your own attendance', function () {
         ->assertViewHas('blanks', 6)
         ->call('showDay', 10)->assertCanSeeTableRecords([$tenth])->assertCanNotSeeTableRecords([$second])
         ->call('showDay', 10)->assertCanSeeTableRecords([$second])
-        ->call('nextMonth')->assertSee('Maret 2026')
+        ->call('nextMonth')->assertSee('April 2026')->call('previousMonth')
         ->call('previousMonth')->assertSee('Februari 2026')->assertCanSeeTableRecords([$february])
         ->call('showDay', 31)->assertNotFound();
 });
@@ -171,7 +171,7 @@ it('logs in from the two sided page', function () {
 });
 
 it('gives every app a visible button and the employee list to the superadmin only', function () {
-    livewire(Overview::class)->assertSeeInOrder(['Buka dokumen', 'Buka absen', 'Buka proyek', 'Buka catatan kas', 'Buka data karyawan']);
+    livewire(Overview::class)->assertSeeInOrder(['Buka dokumen', 'Kelola absen', 'Buka proyek', 'Buka catatan kas', 'Buka data karyawan']);
     livewire(Users::class)->assertSee('Data karyawan')->assertSee('Teknisi')->assertSee('K-07');
 
     ($this->loginAs)($this->employee);

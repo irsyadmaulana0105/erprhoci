@@ -88,7 +88,7 @@ it('shows live figures of each app on the portal', function () {
     livewire(Overview::class)
         ->assertSee('Selamat pagi')
         ->assertSee('1 menunggu barang')
-        ->assertSee('Masuk pukul 06:00')
+        ->assertSee('Aturan absen')
         ->assertSee('orang absen masuk')
         ->assertViewHas('day', fn (array $day) => $day['from'] === 25.0 && $day['until'] === null)
         ->assertViewHas('present', 1)

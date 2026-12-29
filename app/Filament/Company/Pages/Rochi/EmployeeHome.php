@@ -2,6 +2,7 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
+use App\Concerns\ClocksAttendance;
 use App\Enums\Rochi\LeaveStatus;
 use App\Models\Rochi\Attendance;
 use App\Models\Rochi\CashEntry;
@@ -12,6 +13,8 @@ use App\Services\Rochi\AttendanceService;
 
 class EmployeeHome extends EmployeePage
 {
+    use ClocksAttendance;
+
     protected static ?string $slug = 'karyawan';
 
     protected static ?string $title = 'Beranda';
@@ -42,7 +45,9 @@ class EmployeeHome extends EmployeePage
             'lateTaskCount' => $tasks->filter->isLate()->count(),
             'now' => company_now(),
             'greeting' => Overview::greeting(),
-            'type' => AttendanceService::typeOf($user),
+            'isSuperadmin' => self::isSuperadmin(),
+            'role' => self::isSuperadmin() ? 'Superadmin' : AttendanceService::typeOf($user)->getLabel(),
+            'leavesToReview' => self::isSuperadmin() && LeaveApprovals::canAccess() ? LeaveRequest::query()->where('status', LeaveStatus::Pending)->count() : null,
             'day' => app(AttendanceService::class)->day($user),
             'daysPresent' => $month->count(),
             'hours' => AttendanceCalendar::hours($minutes),

@@ -52,7 +52,7 @@ class AttendanceCalendar
         $ids = $users->pluck('id')->all();
 
         $setting = EmployeeSetting::current();
-        $holidays = Holiday::query()->whereBetween('date', [$from, $until])->get()->mapWithKeys(static fn (Holiday $holiday) => [$holiday->date->toDateString() => $holiday->name]);
+        $holidays = Holiday::query()->whereBetween('date', [$from, $until])->get()->mapWithKeys(static fn (Holiday $holiday) => [$holiday->date->toDateString() => $holiday->label()]);
         $records = Attendance::query()->whereIn('user_id', $ids)->whereBetween('date', [$from, $until])->get()->groupBy('user_id');
         $leaves = $this->leaves($ids, $from, $until)->groupBy('user_id');
         $members = Employeeship::query()->whereBelongsTo($company)->whereIn('user_id', $ids)->get()->keyBy('user_id');

@@ -24,7 +24,7 @@
                         wire:click="showDay({{ $date['number'] }})"
                         aria-pressed="{{ $date['isChosen'] ? 'true' : 'false' }}"
                         aria-label="{{ $date['name'] }}{{ $date['isToday'] ? ', hari ini' : '' }}: {{ $date['in'] ? "masuk {$date['in']}, " . ($date['out'] ? "pulang {$date['out']}" : 'belum absen pulang') : ($date['status']?->getLabel() ?? 'tidak ada absen') }}{{ $date['note'] ? ", {$date['note']}" : '' }}"
-                        @class(['portal-date', 'is-present' => $date['in'], 'is-open' => $date['in'] && ! $date['out'], 'is-today' => $date['isToday'], "is-{$date['status']?->value}" => $date['status']])
+                        @class(['portal-date', 'is-present' => $date['in'], 'is-open' => $date['in'] && ! $date['out'], 'is-today' => $date['isToday'], 'is-red' => $date['isRed'], "is-{$date['status']?->value}" => $date['status']])
                     >
                         <strong>{{ $date['number'] }}</strong>
                         @if ($date['in'])
@@ -37,6 +37,16 @@
                     </button>
                 @endforeach
             </div>
+            @if ($holidays->isNotEmpty())
+                <div class="red-dates">
+                    <h3>Tanggal merah dan cuti bersama</h3>
+                    <ul>
+                        @foreach ($holidays as $holiday)
+                            <li><strong>{{ $holiday->date->locale('id')->translatedFormat('l, j F') }}</strong> <span>{{ $holiday->label() }}</span></li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
             <p class="portal-small">Angka di tanggal adalah jam masuk dan jam pulang. Tekan tanggalnya untuk melihat lokasi dan lama kerja di bawah. {{ $hasSchedule ? 'Alpa adalah hari kerja tanpa absen dan tanpa izin yang disetujui.' : 'Terlambat dan alpa belum dihitung karena jam kerja belum diisi superadmin.' }}</p>
         </section>
     </div>

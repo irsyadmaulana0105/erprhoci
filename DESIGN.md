@@ -1,6 +1,6 @@
 # Arah desain portal RHOCI
 
-Tema: Ocean Depths, dipilih pemilik produk.
+Tema: navy, teal, amber. Dipilih pemilik produk (29 Desember 2026) menggantikan Ocean Depths, karena tombolnya paling menonjol dan navy tetap netral untuk logo perusahaan lain.
 Dial: ENERGY 1 / RHYTHM 2 / MOTION 1
 Dial halaman publik dan halaman masuk: ENERGY 2 / RHYTHM 3 / MOTION 2 untuk halaman masuk, MOTION 1 untuk halaman publik. Diminta pemilik (29 Desember 2026) karena versi sebelumnya kurang menarik.
 Dial menu portal: ENERGY 2 / RHYTHM 3 / MOTION 2, diminta pemilik supaya lebih hidup. Halaman kerja di dalam aplikasi tetap memakai dial di atas.
@@ -11,11 +11,11 @@ Reading this as: portal kerja dan halaman publik perusahaan, untuk tim internal 
 
 | Token | Nilai | Dipakai untuk |
 |---|---|---|
-| Navy | `#1a2332` | Teks utama, kepala dan kaki halaman publik, latar mode gelap |
-| Teal | `#2d8b8b` | Batang Gantt, garis penanda. Bukan untuk teks kecil |
-| Teal tua | `#216b6b` | Tombol, tautan, menu aktif (kontras putih di atasnya lolos AA) |
-| Seafoam | `#a8dadc` | Penanda di atas navy |
-| Krem | `#f1faee` | Latar bagian, teks di atas navy |
+| Navy | `#0a1a2f` | Teks utama, kepala dan kaki halaman publik, latar mode gelap |
+| Teal | `#17958a` | Batang Gantt, garis penanda. Bukan untuk teks kecil |
+| Teal tua | `#0b6f67` | Tombol dan tautan di mode terang, menu aktif (kontras putih di atasnya lolos AA) |
+| Amber | `#f5b544` | Tombol utama dan penanda di atas navy, teksnya navy. Tidak dipakai sebagai teks di atas putih |
+| Putih kebiruan | `#f7f9fb` | Latar bagian, teks di atas navy |
 | Merah | `#b42318` | Hanya untuk yang terlambat |
 
 ## Tipografi
@@ -26,8 +26,12 @@ IBM Plex Sans untuk halaman publik dan cetak dokumen: angkanya sejajar di tabel 
 
 - Motif: garis teal pendek dengan tanda hari, diambil dari batang Gantt. Muncul di kepala dokumen cetak.
 - Motif garis logo: lima garis mendatar di huruf R logo RHOCI, makin ke bawah makin tebal. Di halaman publik menjadi bingkai foto utama, di halaman masuk menjadi daftar aplikasi. Dipakai karena sudah milik merek ini, jadi halamannya tidak bisa tertukar dengan perusahaan lain.
-- Menu portal mengikuti contoh dashboard dari pemilik (28 Desember 2026): kartu aplikasi di atas, grafik garis, kartu bergradasi, dan cincin progres, dengan sudut 20px. Warnanya tetap Ocean Depths, bukan ungu seperti contoh. Isinya hanya data portal.
+- Menu portal mengikuti contoh dashboard dari pemilik (28 Desember 2026): kartu aplikasi di atas, grafik garis, kartu bergradasi, dan cincin progres, dengan sudut 20px. Warnanya tetap tema portal, bukan ungu seperti contoh. Isinya hanya data portal.
+- Ikon kartu aplikasi berupa bidang warna penuh dengan ikon padat, diminta pemilik (29 Desember 2026) karena versi garis tipis kurang kontras. Tiap aplikasi memakai satu dari lima garis warna di huruf R logo: biru `#1ec0ed`, hijau muda `#6fbe44`, hijau tua `#007f4e`, sage `#a3b887`, abu `#c3c5ca` (dua terakhir diterangkan). Warna ini hanya untuk ikon kartu. Di dalam Aplikasi karyawan ikonnya satu warna.
+- Logo di menu samping: `public/images/logo-portal.png`, papan logo tanpa slogan karena slogannya hitam. Tanpa file ini, yang tampil nama perusahaan.
 - Gradasi navy ke teal hanya di kartu absen dan menu samping. Kartu absen diberi warna karena dipakai tiap hari.
+- Dashboard superadmin: lima kartu aplikasi, lalu Gantt semua proyek selebar halaman, grafik kas, kehadiran tim tujuh hari, dan aturan absen. Superadmin tidak melihat tombol absen, karena tugasnya mengatur, bukan mengisi. Anggota lain tetap melihat tombol absen dan cincin progres.
+- Grafik kehadiran: tepat waktu `#0a8f86`, terlambat `#b97700`, izin `#4f7fd1`, alpa `#c8372d` (gelap: `#0f9f95`, `#c98d12`, `#5b8def`, `#e0584c`). Lolos uji buta warna, ada tabelnya, dan hanya dipakai di grafik ini.
 - Grafik kas: masuk `#008f8f`, keluar `#c2603a` (gelap: `#00a5a5` dan `#d9764f`). Pasangan ini lolos uji buta warna dan hanya dipakai di grafik.
 - Sudut 6px untuk tombol dan kolom isian, 10px untuk foto. Tidak ada bentuk pil.
 - Tidak ada bayangan di halaman publik. Pemisah memakai garis dan jarak.

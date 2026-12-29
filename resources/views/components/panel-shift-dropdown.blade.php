@@ -3,7 +3,6 @@
     $items = filament()->getUserMenuItems();
     $logoutItem = $items['logout'] ?? null;
     $currentTenant = filament()->getTenant();
-    $currentTenantName = $currentTenant ? filament()->getTenantName($currentTenant) : null;
 
     $navigation = $component->getNavigation();
     $hasDisplayAndAccessibility = $component->hasDisplayAndAccessibility();
@@ -18,28 +17,13 @@
             type="button"
             class="flex items-center justify-center gap-x-3 rounded-lg p-2 text-sm font-medium outline-none transition duration-75 hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-white/5 dark:focus-visible:bg-white/5"
         >
-            @if($currentTenant)
-                <x-filament-panels::avatar.tenant
-                    :tenant="$currentTenant"
-                    class="shrink-0"
-                />
-            @else
-                <x-filament-panels::avatar.user
-                    :user="$user"
-                    class="shrink-0"
-                />
-            @endif
+            <x-filament-panels::avatar.user
+                :user="$user"
+                class="shrink-0"
+            />
 
-            <span class="grid justify-items-start text-start">
-                @if ($currentTenant instanceof \Filament\Models\Contracts\HasCurrentTenantLabel)
-                    <span class="text-xs text-gray-500 dark:text-gray-400">
-                        {{ $currentTenant->getCurrentTenantLabel() }}
-                    </span>
-                @endif
-
-                <span class="text-gray-950 dark:text-white">
-                    {{ $currentTenantName ?? filament()->getUserName($user) }}
-                </span>
+            <span class="max-w-24 truncate text-gray-950 sm:max-w-48 dark:text-white">
+                {{ filament()->getUserName($user) }}
             </span>
 
             <x-filament::icon

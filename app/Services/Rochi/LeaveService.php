@@ -30,6 +30,25 @@ class LeaveService
         return $leave;
     }
 
+    /**
+     * Superadmin mencatat sakit, izin, atau cuti untuk orang lain. Langsung disetujui.
+     */
+    public function record(User $owner, User $employee, array $data): LeaveRequest
+    {
+        $company = $owner->currentCompany;
+
+        abort_unless($owner->ownsCompany($company) && $company->allUsers()->contains($employee), 403);
+
+        if ($this->overlaps($employee, $data['start_date'], $data['end_date'])) {
+            throw ValidationException::withMessages(['start_date' => "{$employee->name} sudah punya pengajuan di tanggal ini."]);
+        }
+
+        $leave = LeaveRequest::create([...Arr::only($data, ['type', 'start_date', 'end_date', 'reason']), 'user_id' => $employee->id]);
+        $this->decide($owner, $leave, LeaveStatus::Approved, 'Dicatat oleh superadmin');
+
+        return $leave;
+    }
+
     public function overlaps(User $user, string $from, string $until): bool
     {
         return LeaveRequest::query()->whereBelongsTo($user)->where('status', '!=', LeaveStatus::Rejected)->touching($from, $until)->exists();

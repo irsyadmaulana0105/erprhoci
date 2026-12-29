@@ -69,6 +69,8 @@ class UserPanelProvider extends PanelProvider
             ->viteTheme('resources/css/filament/user/theme.css')
             ->font('Inter', url: asset('fonts/fonts.css'), provider: LocalFontProvider::class)
             ->brandName(static fn () => PortalTheme::brandName())
+            ->brandLogo(static fn () => PortalTheme::brandLogo())
+            ->brandLogoHeight('2.25rem')
             ->discoverResources(in: app_path('Filament/User/Resources'), for: 'App\\Filament\\User\\Resources')
             ->discoverPages(in: app_path('Filament/User/Pages'), for: 'App\\Filament\\User\\Pages')
             ->discoverClusters(in: app_path('Filament/User/Clusters'), for: 'App\\Filament\\User\\Clusters')

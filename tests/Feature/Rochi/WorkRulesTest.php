@@ -237,3 +237,58 @@ it('refuses to delete an account that has attendance', function () {
     expect(fn () => app(DeletesUsers::class)->delete($this->employee->fresh()))->toThrow(Illuminate\Validation\ValidationException::class);
     expect(DB::table('attendances')->count())->toBe(1);
 });
+
+it('has a complete official calendar with matching dates', function () {
+    foreach (Holiday::official() as $year => $types) {
+        $dates = [...array_keys($types['nasional']), ...array_keys($types['cuti-bersama'])];
+
+        expect($types['nasional'])->toHaveCount($year === 2026 ? 17 : 18)
+            ->and($types['cuti-bersama'])->toHaveCount(8)
+            ->and(array_unique($dates))->toHaveCount(count($dates))
+            ->and(array_filter($dates, static fn (string $date) => Carbon::createFromFormat('Y-m-d', $date)->format('Y-m-d') !== $date || ! str_starts_with($date, "{$year}-")))->toBe([])
+            // Cuti bersama selalu jatuh di hari kerja.
+            ->and(array_filter(array_keys($types['cuti-bersama']), static fn (string $date) => Carbon::parse($date)->isWeekend()))->toBe([]);
+    }
+});
+
+it('fills holidays from the official calendar without touching existing ones', function () {
+    Holiday::create(['date' => '2027-01-01', 'name' => 'Libur awal tahun', 'type' => 'perusahaan']);
+
+    livewire(Holidays::class)->mountTableAction('official')
+        ->setTableActionData(['year' => 2027])
+        ->assertDontSee('Tahun Baru 2027 Masehi')->assertSee('Jumat, 5 Februari: Tahun Baru Imlek 2578 Kongzili')
+        ->set('mountedTableActionsData.0.cuti-bersama', ['2027-02-05'])
+        ->callMountedTableAction()->assertHasNoTableActionErrors()->assertNotified('18 tanggal ditambahkan')->assertSee('Isra Mikraj');
+
+    expect(Holiday::whereYear('date', 2027)->count())->toBe(19)
+        ->and(Holiday::whereDate('date', '2027-01-01')->sole()->name)->toBe('Libur awal tahun')
+        ->and(Holiday::where('type', 'cuti-bersama')->sole()->label())->toBe('Cuti bersama Tahun Baru Imlek 2578 Kongzili');
+
+    ($this->loginAs)($this->employee);
+    $this->get("{$this->base}/hari-libur")->assertForbidden();
+});
+
+it('shows red dates to employees and does not count them as absent', function () {
+    schedule();
+    Holiday::create(['date' => '2026-03-03', 'name' => 'Ulang tahun kantor', 'type' => 'cuti-bersama']);
+    ($this->at)('2026-03-05 09:00');
+    Employeeship::query()->where('user_id', $this->employee->id)->update(['created_at' => '2026-03-01']);
+    ($this->loginAs)($this->employee);
+
+    $page = livewire(AttendanceHistory::class)->assertSee('Selasa, 3 Maret')->assertSee('Cuti bersama Ulang tahun kantor');
+    expect($page->viewData('totals')['alpa'])->toBe(2);
+    $page->call('nextMonth')->assertSee('April 2026');
+});
+
+it('lets only the owner record leave for an employee', function () {
+    $admin = ($this->add)('Admin', 'admin');
+    $data = ['user_id' => $this->employee->id, 'type' => 'cuti', 'start_date' => '2026-03-04', 'end_date' => '2026-03-05', 'reason' => 'Cuti tahunan'];
+
+    livewire(LeaveApprovals::class)->callAction('record', $data)->assertHasNoActionErrors();
+    expect(LeaveRequest::sole())->status->toBe(LeaveStatus::Approved)->user_id->toBe($this->employee->id)->decided_by->toBe($this->testUser->id)
+        ->and($this->employee->notifications()->count())->toBe(1);
+    livewire(LeaveApprovals::class)->callAction('record', $data)->assertHasActionErrors(['start_date']);
+
+    ($this->loginAs)($admin);
+    livewire(LeaveApprovals::class)->assertActionHidden('record');
+});

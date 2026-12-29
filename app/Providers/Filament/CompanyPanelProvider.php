@@ -153,6 +153,8 @@ class CompanyPanelProvider extends PanelProvider
             ->font('Inter', url: asset('fonts/fonts.css'), provider: LocalFontProvider::class)
             ->homeUrl(static fn () => ($company = auth()->user()?->currentCompany) ? Overview::getUrl(panel: 'company', tenant: $company) : null)
             ->brandName(static fn () => PortalTheme::brandName())
+            ->brandLogo(static fn () => PortalTheme::brandLogo())
+            ->brandLogoHeight('2.25rem')
             ->tenant(Company::class)
             ->tenantProfile(ManageCompany::class)
             ->tenantRegistration(CreateCompany::class)
@@ -200,19 +202,16 @@ class CompanyPanelProvider extends PanelProvider
             ->items(match ($apps) {
                 [PortalApp::Documents] => [],
                 [PortalApp::Projects] => [...ProjectResource::getNavigationItems(), ...ReminderResource::getNavigationItems()],
-                [PortalApp::Attendance] => [
-                    ...self::menuOf(
-                        EmployeeHome::class,
-                        AttendancePage::class,
-                        MyTasks::class,
-                        AttendanceHistory::class,
-                        LeaveRequests::class,
-                        Reimbursements::class,
-                        IdentityCard::class,
-                        WorkCertificates::class,
-                        EmployeeProfile::class,
-                    ),
-                ],
+                [PortalApp::Attendance] => self::menuOf(...[
+                    EmployeeHome::class,
+                    ...($this->isSuperadmin() ? [] : [AttendancePage::class, AttendanceHistory::class]),
+                    MyTasks::class,
+                    LeaveRequests::class,
+                    Reimbursements::class,
+                    IdentityCard::class,
+                    WorkCertificates::class,
+                    EmployeeProfile::class,
+                ]),
                 [PortalApp::Cash] => CashEntryResource::getNavigationItems(),
                 default => [
                     ...Overview::getNavigationItems(),
@@ -228,6 +227,16 @@ class CompanyPanelProvider extends PanelProvider
                 ],
                 default => [],
             });
+    }
+
+    /**
+     * Superadmin mengatur absen dan tidak wajib absen, jadi menunya tidak memuat absen pribadi.
+     */
+    private function isSuperadmin(): bool
+    {
+        $company = filament()->getTenant();
+
+        return $company instanceof Company && auth()->user()->ownsCompany($company);
     }
 
     /**
