@@ -33,7 +33,7 @@ class AttendanceService
     }
 
     /**
-     * @return array{in: ?string, out: ?string, from: ?float, until: ?float, late: ?string, journalMissing: bool}
+     * @return array{in: ?string, out: ?string, from: ?float, until: ?float, late: ?string, isYesterday: bool}
      */
     public function day(User $user): array
     {
@@ -50,7 +50,7 @@ class AttendanceService
             'from' => $in ? $position($in) : null,
             'until' => $out ? $position($out) : null,
             'late' => $record?->lateText(),
-            'journalMissing' => $record?->member_type === MemberType::Intern && blank($record->activity),
+            'isYesterday' => $in !== null && $in->lt($now->copy()->startOfDay()),
         ];
     }
 

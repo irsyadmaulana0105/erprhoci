@@ -9,8 +9,8 @@
                 'Rekap' => [Rochi\MonthlyRecap::class, 'heroicon-o-table-cells'],
                 'Atur absen' => [Rochi\EmployeeSettings::class, 'heroicon-o-cog-6-tooth'],
             ] : [
-                'Absen' => [Rochi\AttendancePage::class, 'heroicon-o-clock'],
                 'Riwayat' => [Rochi\AttendanceHistory::class, 'heroicon-o-calendar-days'],
+                'Izin' => [Rochi\LeaveRequests::class, 'heroicon-o-calendar'],
             ]),
             'Profil' => [Rochi\EmployeeProfile::class, 'heroicon-o-user-circle'],
         ] as $label => [$page, $icon])

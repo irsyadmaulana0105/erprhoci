@@ -14,10 +14,13 @@
                 <h1>{{ $greeting }}</h1>
                 <p>{{ $now->locale('id')->translatedFormat('l, j F Y') }}, {{ $role }}</p>
             </div>
-            <p class="portal-clock"><span class="sr-only">Pukul </span><span wire:ignore x-text="clock">{{ $now->format('H:i') }}</span></p>
+            {{-- Untuk anggota lain, jamnya ada di kartu absen. --}}
+            @if ($isSuperadmin)
+                <p class="portal-clock"><span class="sr-only">Pukul </span><span wire:ignore x-text="clock">{{ $now->format('H:i') }}</span></p>
+            @endif
         </header>
 
-        @include($isSuperadmin ? 'filament.company.rochi.rules-card' : 'filament.company.rochi.shift-card')
+        @include($isSuperadmin ? 'filament.company.rochi.rules-card' : 'filament.company.rochi.clock-card')
 
         <div class="portal-tiles">
             @if (MyTasks::canAccess())

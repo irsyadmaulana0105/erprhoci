@@ -2,7 +2,6 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
-use App\Concerns\ClocksAttendance;
 use App\Enums\Accounting\EstimateStatus;
 use App\Enums\Rochi\CashType;
 use App\Enums\Rochi\DeliveryNoteStatus;
@@ -33,8 +32,6 @@ use Illuminate\Support\Str;
 
 class Overview extends Page
 {
-    use ClocksAttendance;
-
     protected static ?string $slug = 'portal';
 
     protected static ?string $title = 'Menu portal';

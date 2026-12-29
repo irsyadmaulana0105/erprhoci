@@ -2,7 +2,6 @@
 
 namespace App\Concerns;
 
-use App\Filament\Company\Pages\Rochi\AttendancePage;
 use App\Models\Rochi\WorkPlace;
 use App\Services\Rochi\AttendanceService;
 use App\Services\Rochi\WorkPlaceService;
@@ -12,14 +11,14 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Tombol absen yang sama dipakai di halaman Absen, beranda karyawan, dan halaman depan portal.
+ * Tombol absen di beranda karyawan.
  */
 trait ClocksAttendance
 {
     public function clock(AttendanceService $service, WorkPlaceService $places, string $side, mixed $latitude, mixed $longitude, mixed $accuracy): void
     {
-        // Halaman depan juga dibuka orang yang tidak punya akses absen.
-        abort_unless(AttendancePage::canAccess(), 403);
+        // Aksesnya bisa dicabut saat halaman masih terbuka.
+        abort_unless(static::canAccess(), 403);
 
         $place = Validator::make(compact('side', 'latitude', 'longitude', 'accuracy'), [
             'side' => ['required', 'in:in,out'],

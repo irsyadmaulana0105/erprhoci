@@ -1,6 +1,5 @@
 <?php
 
-use App\Filament\Company\Pages\Rochi\AttendancePage;
 use App\Filament\Company\Pages\Rochi\EmployeeHome;
 use App\Filament\Company\Pages\Rochi\MyTasks;
 use App\Filament\Company\Pages\Rochi\TeamTasks;
@@ -77,7 +76,7 @@ it('reports progress, tells the giver when done and fills the journal', function
     livewire(MyTasks::class)->callTableAction('report', $task, ['progress' => 101])->assertHasTableActionErrors(['progress']);
     livewire(MyTasks::class)->callTableAction('report', $task, ['progress' => 50, 'result' => 'Enam foto jadi.'])->assertHasNoTableActionErrors();
     expect($this->testUser->notifications()->count())->toBe(0);
-    livewire(AttendancePage::class)->mountAction('journal')->assertActionDataSet(['activity' => 'Foto katalog, progres 50%. Enam foto jadi.']);
+    livewire(EmployeeHome::class)->mountAction('journal')->assertActionDataSet(['activity' => 'Foto katalog, progres 50%. Enam foto jadi.']);
 
     livewire(MyTasks::class)->callTableAction('finish', $task);
     expect($task->fresh())->progress->toBe(100)->result->toBe('Enam foto jadi.')

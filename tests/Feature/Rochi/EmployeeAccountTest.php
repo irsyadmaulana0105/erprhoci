@@ -1,6 +1,6 @@
 <?php
 
-use App\Filament\Company\Pages\Rochi\AttendancePage;
+use App\Filament\Company\Pages\Rochi\EmployeeHome;
 use App\Filament\Company\Pages\Rochi\NewPassword;
 use App\Filament\Company\Pages\Rochi\Users;
 use App\Filament\Pages\Auth\Login;
@@ -68,7 +68,7 @@ it('holds a temporary password at the new password page until it is replaced', f
     $user = memberWith(['absensi', 'dokumen']);
     $temporary = app(TeamService::class)->issueTemporaryPassword($user);
     $gate = NewPassword::getUrl(panel: 'company', tenant: $this->testCompany);
-    $attendance = AttendancePage::getUrl(panel: 'company', tenant: $this->testCompany);
+    $attendance = EmployeeHome::getUrl(panel: 'company', tenant: $this->testCompany);
     guestPanel();
     $this->actingAs($user->fresh());
 
@@ -141,3 +141,15 @@ it('prints the attendance QR for the owner only', function () {
 
 it('normalizes phone numbers', fn () => expect(array_map(PhoneNumber::normalize(...), ['0812 3456 7890', '+62 (0)812 3456 7890', '812', 'abc', null]))
     ->toBe(['6281234567890', '6281234567890', null, null, null]));
+
+it('shows the signed-in person in the top bar, not the company', function () {
+    $company = $this->testCompany;
+    $company->update(['name' => 'Perusahaan Uji']);
+    $user = memberWith(['absensi']);
+    $user->update(['name' => 'Rina Uji']);
+
+    $page = $this->actingAs($user)->get("/company/{$company->id}/karyawan")->assertOk()->getContent();
+    $button = str($page)->after('x-data="panelShiftDropdown"')->before('</button>')->toString();
+
+    expect($button)->toContain('Rina Uji', $user->profile_photo_url)->not->toContain('Perusahaan Uji');
+});

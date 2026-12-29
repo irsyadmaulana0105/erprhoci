@@ -6,10 +6,11 @@
 
     $nearest = $projects->first();
     $lateProjects = $projects->filter->isLate()->count();
+    $rulesShown = $isSuperadmin && $day;
     $hasProjects = in_array(PortalApp::Projects, $apps, true);
     $tiles = [
         PortalApp::Documents->value => ['heroicon-s-document-text', array_sum(array_column($documents, 'unsent')), 'surat belum dikirim', 'Buka dokumen'],
-        PortalApp::Attendance->value => ['heroicon-s-clock', ...($present !== null ? [$present, 'orang absen masuk'] : [$day['in'] ?? 'Belum', $day['in'] ?? null ? 'jam masuk Anda' : 'absen masuk']), $isSuperadmin ? 'Kelola absen' : 'Buka absen'],
+        PortalApp::Attendance->value => ['heroicon-s-clock', ...($present !== null ? [$present, 'orang absen masuk'] : [$day['in'] ?? 'Belum', match (true) { ! ($day['in'] ?? null) => 'absen masuk', $day['isYesterday'] => 'masuk kemarin, belum pulang', default => 'jam masuk Anda' }]), $isSuperadmin ? 'Kelola absen' : 'Buka absen'],
         PortalApp::Projects->value => ['heroicon-s-chart-bar-square', $projects->count(), $lateProjects ? "berjalan, {$lateProjects} terlambat" : 'proyek berjalan', 'Buka proyek'],
         PortalApp::Cash->value => ['heroicon-s-banknotes', $cash ? $this::shortMoney($cash['difference']) : null, 'selisih kas bulan ini', 'Buka catatan kas'],
     ];
@@ -62,7 +63,7 @@
             @include('filament.company.rochi.schedule-card')
         @endif
 
-        <div @class(['portal-cols', 'has-main' => $cash || $documents || $showsAttention, 'has-side' => $day || $hasProjects])>
+        <div @class(['portal-cols', 'has-main' => $cash || $documents || $showsAttention, 'has-side' => $rulesShown || $hasProjects])>
             @if ($cash || $documents || $showsAttention)
                 <div class="portal-main">
                     @if ($cash)
@@ -171,15 +172,11 @@
                 </div>
             @endif
 
-            @if ($day || $hasProjects)
+            @if ($rulesShown || $hasProjects)
                 <div class="portal-side">
-                    @if ($day)
-                        @if ($isSuperadmin)
-                            @include('filament.company.rochi.team-attendance')
-                            @include('filament.company.rochi.rules-card')
-                        @else
-                            @include('filament.company.rochi.shift-card')
-                        @endif
+                    @if ($rulesShown)
+                        @include('filament.company.rochi.team-attendance')
+                        @include('filament.company.rochi.rules-card')
                     @endif
 
                     @if ($hasProjects && ! $isSuperadmin)

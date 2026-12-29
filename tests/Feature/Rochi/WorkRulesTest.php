@@ -3,8 +3,8 @@
 use App\Enums\Rochi\EmployeeFeature;
 use App\Enums\Rochi\LeaveStatus;
 use App\Filament\Company\Pages\Rochi\AttendanceHistory;
-use App\Filament\Company\Pages\Rochi\AttendancePage;
 use App\Filament\Company\Pages\Rochi\EmployeeAttendance;
+use App\Filament\Company\Pages\Rochi\EmployeeHome;
 use App\Filament\Company\Pages\Rochi\EmployeeSettings;
 use App\Filament\Company\Pages\Rochi\Holidays;
 use App\Filament\Company\Pages\Rochi\LeaveApprovals;
@@ -59,7 +59,7 @@ function schedule(array $data = []): void
 
 function clockIn(): ?int
 {
-    livewire(AttendancePage::class)->call('clock', 'in', -7.4, 112.7, 10);
+    livewire(EmployeeHome::class)->call('clock', 'in', -7.4, 112.7, 10);
 
     return Attendance::query()->latest('id')->first()->late_minutes;
 }
@@ -94,7 +94,7 @@ it('recalculates late when the superadmin corrects the time', function () {
     ($this->at)('2026-03-03 09:00');
     ($this->loginAs)($this->employee);
     expect(clockIn())->toBe(60);
-    livewire(AttendancePage::class)->assertSee('Terlambat 1 jam 0 menit')->assertSee('jam kerja 08:00 sampai 17:00');
+    livewire(EmployeeHome::class)->assertSee('Terlambat 1 jam 0 menit')->assertSee('08:00 - 17:00');
 
     ($this->loginAs)($this->testUser);
     livewire(EmployeeAttendance::class)->callTableAction('correct', Attendance::sole(), ['in_at' => '2026-03-03 08:00:00', 'out_at' => null, 'reason' => 'HP mati'])->assertHasNoTableActionErrors();

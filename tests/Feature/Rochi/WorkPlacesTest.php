@@ -1,7 +1,7 @@
 <?php
 
+use App\Enums\Rochi\MemberType;
 use App\Enums\Rochi\ProjectStatus;
-use App\Filament\Company\Pages\Rochi\AttendancePage;
 use App\Filament\Company\Pages\Rochi\EmployeeAttendance;
 use App\Filament\Company\Pages\Rochi\EmployeeHome;
 use App\Filament\Company\Pages\Rochi\EmployeeSettings;
@@ -15,6 +15,7 @@ use App\Models\Rochi\Project;
 use App\Models\Rochi\WorkPlace;
 use App\Models\User;
 use App\Services\Rochi\TeamAttendance;
+use App\Services\Rochi\TeamService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -35,8 +36,8 @@ it('accepts attendance at the office and names the place in the recap', function
     addOffice();
     addOffice(['name' => 'Workshop', 'latitude' => -7.46]);
 
-    livewire(AttendancePage::class)->assertSee('Absen hanya bisa di Kantor utama atau Workshop')->call('clock', 'in', -7.4480, 112.7184, 12);
-    livewire(AttendancePage::class)->call('clock', 'out', -7.4601, 112.7183, 12);
+    livewire(EmployeeHome::class)->call('clock', 'in', -7.4480, 112.7184, 12);
+    livewire(EmployeeHome::class)->call('clock', 'out', -7.4601, 112.7183, 12);
 
     expect(Attendance::sole())->in_place->toBe('Kantor utama')->out_place->toBe('Workshop');
     livewire(EmployeeAttendance::class)->assertSee('Kantor utama')->assertSee('Workshop');
@@ -45,18 +46,18 @@ it('accepts attendance at the office and names the place in the recap', function
 it('refuses attendance outside the office, in and out', function () {
     addOffice();
 
-    livewire(AttendancePage::class)->call('clock', 'in', -7.4568, 112.7183, 10)->assertNotified();
+    livewire(EmployeeHome::class)->call('clock', 'in', -7.4568, 112.7183, 10)->assertNotified();
     expect(Attendance::count())->toBe(0);
 
-    livewire(AttendancePage::class)->call('clock', 'in', -7.4478, 112.7183, 10);
-    livewire(AttendancePage::class)->call('clock', 'out', -6.2, 106.8, 10);
+    livewire(EmployeeHome::class)->call('clock', 'in', -7.4478, 112.7183, 10);
+    livewire(EmployeeHome::class)->call('clock', 'out', -6.2, 106.8, 10);
     expect(Attendance::sole()->out_at)->toBeNull();
 });
 
 it('allows for GPS error near the edge but not for a rough position', function (float $latitude, int $accuracy, int $saved) {
     addOffice(['latitude' => 0, 'longitude' => 0]);
 
-    livewire(AttendancePage::class)->call('clock', 'in', $latitude, 0, $accuracy);
+    livewire(EmployeeHome::class)->call('clock', 'in', $latitude, 0, $accuracy);
 
     expect(Attendance::count())->toBe($saved);
 })->with([
@@ -70,7 +71,7 @@ it('ignores places of another company', function () {
     $other = Company::factory()->create(['user_id' => $this->testUser->id, 'personal_company' => false]);
     DB::table('work_places')->insert(['company_id' => $other->id, 'name' => 'Lain', 'latitude' => 10, 'longitude' => 10, 'radius' => 100]);
 
-    livewire(AttendancePage::class)->assertDontSee('Absen hanya bisa di')->call('clock', 'in', 0, 0, 5000);
+    livewire(EmployeeHome::class)->assertDontSee('Absen hanya bisa di')->call('clock', 'in', 0, 0, 5000);
     expect(Attendance::count())->toBe(1);
     livewire(WorkPlaces::class)->assertCanNotSeeTableRecords(DB::table('work_places')->get()->map(fn ($row) => (new WorkPlace)->forceFill((array) $row)));
 });
@@ -112,12 +113,12 @@ it('shows the superadmin the attendance rules instead of the clock button', func
 
 });
 
-it('keeps the clock button for everyone else, admins included', function () {
+it('keeps one clock button for everyone else, admins included', function () {
     $url = "/company/{$this->testCompany->id}";
 
     $this->actingAs(memberWith(['absensi'], 'admin'));
     $this->get("{$url}/karyawan")->assertOk()->assertSee('Absen masuk')->assertSee('Riwayat absen')->assertDontSee('Atur jam absen');
-    $this->get("{$url}/portal")->assertOk()->assertSee('Absen masuk')->assertSee('Buka absen')->assertDontSee('Atur jam absen');
+    $this->get("{$url}/portal")->assertOk()->assertDontSee('Absen masuk')->assertSee('Buka absen')->assertDontSee('Atur jam absen');
 });
 
 it('draws the project schedule and the last seven days of team attendance for the superadmin only', function () {
@@ -152,21 +153,25 @@ it('leaves the schedule and team attendance off the dashboard of members', funct
     livewire(Overview::class)->assertDontSee('Jadwal proyek')->assertDontSee('Kehadiran tim')->assertSee('Progres proyek');
 });
 
-it('clocks in and out straight from the home cards, with the same location check', function () {
+it('clocks in and out from the employee home, with the location check', function () {
     $this->actingAs(memberWith(['absensi']));
     WorkPlace::create(['name' => 'Kantor', 'latitude' => -7.4478, 'longitude' => 112.7183, 'radius' => 100]);
+    WorkPlace::create(['name' => 'Workshop', 'latitude' => -7.46, 'longitude' => 112.7183, 'radius' => 100]);
 
-    livewire(EmployeeHome::class)->call('clock', 'in', -6.2, 106.8, 10)->assertNotified('Absen belum tercatat');
+    livewire(EmployeeHome::class)->assertSee('Absen hanya bisa di Kantor atau Workshop')->call('clock', 'in', -6.2, 106.8, 10)->assertNotified('Absen belum tercatat');
     expect(Attendance::count())->toBe(0);
 
     livewire(EmployeeHome::class)->call('clock', 'in', -7.4478, 112.7183, 10)->assertSee('belum absen pulang')->assertSee('Ya, absen pulang');
-    livewire(Overview::class)->call('clock', 'out', -7.4478, 112.7183, 10)->assertDontSee('Ya, absen pulang');
+    livewire(EmployeeHome::class)->call('clock', 'out', -7.4478, 112.7183, 10)->assertDontSee('Ya, absen pulang');
     expect(Attendance::sole()->out_at)->not->toBeNull();
 });
 
-it('refuses clocking from the front page without access to attendance', function () {
-    $this->actingAs(memberWith(['dokumen']));
+it('refuses clocking once access to attendance is taken away', function () {
+    $user = memberWith(['absensi']);
+    $this->actingAs($user);
+    $page = livewire(EmployeeHome::class);
 
-    livewire(Overview::class)->call('clock', 'in', -7.4478, 112.7183, 10)->assertForbidden();
+    app(TeamService::class)->changeAccess($this->testCompany, $user, 'editor', ['dokumen'], MemberType::Employee);
+    $page->call('clock', 'in', -7.4478, 112.7183, 10)->assertForbidden();
     expect(Attendance::count())->toBe(0);
 });

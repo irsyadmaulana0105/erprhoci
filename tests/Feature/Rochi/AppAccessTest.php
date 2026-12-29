@@ -3,8 +3,8 @@
 use App\Enums\Rochi\MemberType;
 use App\Enums\Rochi\PortalApp;
 use App\Filament\Company\Pages\Rochi\AttendanceHistory;
-use App\Filament\Company\Pages\Rochi\AttendancePage;
 use App\Filament\Company\Pages\Rochi\EmployeeAttendance;
+use App\Filament\Company\Pages\Rochi\EmployeeHome;
 use App\Filament\Company\Pages\Rochi\InternAttendance;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Users;
@@ -42,12 +42,12 @@ it('opens only the pages of the apps a member was given', function (array $apps,
     'dokumen' => [['dokumen'], ['dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/klien', 'dokumen/pemasok', 'dokumen/pengaturan/company-profile', 'pengingat'], ['proyek', 'karyawan', 'katalog-website']],
     'proyek' => [['proyek'], ['proyek', 'pengingat'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/surat-jalan', 'katalog-website', 'reports', 'karyawan/reimburse']],
     'biaya' => [['biaya'], ['opex-capex'], ['dokumen/penawaran', 'proyek', 'karyawan/kartu-identitas', 'pengingat']],
-    'absensi' => [['absensi'], ['karyawan', 'karyawan/absen', 'karyawan/tugas', 'karyawan/riwayat', 'karyawan/reimburse', 'karyawan/kartu-identitas', 'karyawan/profil'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'proyek', 'pengingat', 'manage-company']],
-    'kosong' => [[], [], ['karyawan', 'karyawan/absen', 'proyek', 'dokumen/penawaran']],
+    'absensi' => [['absensi'], ['karyawan', 'karyawan/tugas', 'karyawan/riwayat', 'karyawan/reimburse', 'karyawan/kartu-identitas', 'karyawan/profil'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'proyek', 'pengingat', 'manage-company']],
+    'kosong' => [[], [], ['karyawan', 'proyek', 'dokumen/penawaran']],
 ]);
 
 it('gives every app its own short address', function () {
-    foreach (['portal' => 'portal', 'dokumen' => 'dokumen/penawaran', 'proyek' => 'proyek', 'karyawan' => 'karyawan', 'absensi' => 'karyawan/absen', 'opex-capex' => 'opex-capex'] as $short => $page) {
+    foreach (['portal' => 'portal', 'dokumen' => 'dokumen/penawaran', 'proyek' => 'proyek', 'karyawan' => 'karyawan', 'absensi' => 'karyawan', 'absen' => 'karyawan', 'opex-capex' => 'opex-capex'] as $short => $page) {
         $this->get("/{$short}")->assertRedirect(url("{$this->base}/{$page}"));
     }
 
@@ -61,7 +61,7 @@ it('sends addresses from before the split to the new ones', function () {
     $this->get("{$this->base}/purchase-orders/{$order->id}/edit?a=1")->assertRedirect("{$this->base}/dokumen/purchase-order/{$order->id}/edit?a=1");
     $this->followingRedirects()->get("{$this->base}/purchase-orders/{$order->id}")->assertOk();
 
-    foreach (['ringkasan', 'sales/estimates/create', 'sales/clients', 'purchases/vendors', 'delivery-notes', 'settings/company-profile', 'projects', 'reminders', 'common/offerings', 'absensi', 'absensi/karyawan', 'absensi/magang'] as $old) {
+    foreach (['ringkasan', 'sales/estimates/create', 'sales/clients', 'purchases/vendors', 'delivery-notes', 'settings/company-profile', 'projects', 'reminders', 'common/offerings', 'absensi', 'absensi/karyawan', 'absensi/magang', 'karyawan/absen'] as $old) {
         $this->followingRedirects()->get("{$this->base}/{$old}")->assertOk();
     }
 });
@@ -155,15 +155,16 @@ it('sends document reminders only to people who can open them', function () {
 });
 
 it('records one clock-in and one clock-out with server time and place', function () {
+    $this->actingAs(memberWith(['absensi']));
     Carbon::setTestNow(Carbon::parse('2026-03-11 07:55', 'Asia/Jakarta')->utc());
-    livewire(AttendancePage::class)
+    livewire(EmployeeHome::class)
         ->assertSee('Absen masuk')
         ->call('clock', 'in', -7.4478, 112.7183, 12.4)
         ->call('clock', 'in', -1, 100, 5)
         ->assertSee('Absen pulang');
 
     Carbon::setTestNow(Carbon::parse('2026-03-11 17:05', 'Asia/Jakarta')->utc());
-    livewire(AttendancePage::class)->call('clock', 'out', -7.45, 112.72, 20)->call('clock', 'out', 0, 0, 1)->assertSee('sudah lengkap');
+    livewire(EmployeeHome::class)->call('clock', 'out', -7.45, 112.72, 20)->call('clock', 'out', 0, 0, 1)->assertSee('sudah lengkap');
 
     $record = Attendance::sole();
     expect($record->date->toDateString())->toBe('2026-03-11')
@@ -175,19 +176,20 @@ it('records one clock-in and one clock-out with server time and place', function
 });
 
 it('closes a night shift on the next day and then allows a new day', function () {
+    $this->actingAs(memberWith(['absensi']));
     Carbon::setTestNow(Carbon::parse('2026-03-11 20:00', 'Asia/Jakarta')->utc());
-    livewire(AttendancePage::class)->call('clock', 'in', 0, 0, 5);
+    livewire(EmployeeHome::class)->call('clock', 'in', 0, 0, 5);
     Carbon::setTestNow(Carbon::parse('2026-03-12 04:00', 'Asia/Jakarta')->utc());
-    livewire(AttendancePage::class)->call('clock', 'out', 0, 0, 5)->assertSee('Absen masuk');
+    livewire(EmployeeHome::class)->assertSee('Masuk kemarin')->assertSee('Absen pulang dulu')->call('clock', 'out', 0, 0, 5)->assertSee('Absen masuk')->assertDontSee('Masuk kemarin');
     Carbon::setTestNow(Carbon::parse('2026-03-12 20:00', 'Asia/Jakarta')->utc());
-    livewire(AttendancePage::class)->call('clock', 'in', 0, 0, 5);
+    livewire(EmployeeHome::class)->call('clock', 'in', 0, 0, 5);
 
     expect(Attendance::whereNotNull('out_at')->count())->toBe(1)->and(Attendance::count())->toBe(2);
 });
 
 it('refuses attendance without a valid place', function () {
-    livewire(AttendancePage::class)->call('clock', 'in', null, null, null)->assertHasErrors(['latitude', 'longitude', 'accuracy']);
-    livewire(AttendancePage::class)->call('clock', 'in', 95, 0, 5)->assertHasErrors('latitude');
+    livewire(EmployeeHome::class)->call('clock', 'in', null, null, null)->assertHasErrors(['latitude', 'longitude', 'accuracy']);
+    livewire(EmployeeHome::class)->call('clock', 'in', 95, 0, 5)->assertHasErrors('latitude');
 
     expect(Attendance::count())->toBe(0);
 });
@@ -222,14 +224,14 @@ it('asks interns for a daily journal and lets nobody else write it', function ()
     $this->actingAs($intern->fresh());
     $journal = ['activity' => 'Merapikan katalog', 'learning' => 'Cara memberi kode barang', 'obstacle' => 'Tiga foto belum ada'];
 
-    livewire(AttendancePage::class)
+    livewire(EmployeeHome::class)
         ->assertSee('Magang (MagangHub)')
         ->assertDontSee('Jurnal MagangHub')
         ->call('clock', 'in', 0, 0, 5)
         ->assertSee('Jurnal MagangHub')
         ->callAction('journal', ['activity' => 'Saja'])
         ->assertHasActionErrors(['learning', 'obstacle']);
-    livewire(AttendancePage::class)->callAction('journal', $journal)->assertHasNoActionErrors()->assertSee('Merapikan katalog');
+    livewire(EmployeeHome::class)->callAction('journal', $journal)->assertHasNoActionErrors()->assertSee('Merapikan katalog');
 
     $record = Attendance::sole();
     expect($record->only(array_keys($journal)))->toBe($journal)->and($record->member_type)->toBe(MemberType::Intern);
@@ -242,10 +244,10 @@ it('asks interns for a daily journal and lets nobody else write it', function ()
 it('shows no journal to employees and moves today when the status changes', function () {
     $user = memberWith(['absensi']);
     $this->actingAs($user->fresh());
-    livewire(AttendancePage::class)->call('clock', 'in', 0, 0, 5)->assertDontSee('Jurnal MagangHub');
+    livewire(EmployeeHome::class)->call('clock', 'in', 0, 0, 5)->assertDontSee('Jurnal MagangHub');
 
     app(TeamService::class)->changeAccess($this->testCompany, $user, 'editor', ['absensi'], MemberType::Intern);
-    livewire(AttendancePage::class)->assertSee('Jurnal MagangHub');
+    livewire(EmployeeHome::class)->assertSee('Jurnal MagangHub');
 });
 
 it('lets only the superadmin correct a forgotten clock-out', function () {

@@ -30,7 +30,7 @@ IBM Plex Sans untuk halaman publik dan cetak dokumen: angkanya sejajar di tabel 
 - Ikon kartu aplikasi berupa bidang warna penuh dengan ikon padat, diminta pemilik (29 Desember 2026) karena versi garis tipis kurang kontras. Tiap aplikasi memakai satu dari lima garis warna di huruf R logo: biru `#1ec0ed`, hijau muda `#6fbe44`, hijau tua `#007f4e`, sage `#a3b887`, abu `#c3c5ca` (dua terakhir diterangkan). Warna ini hanya untuk ikon kartu. Di dalam Aplikasi karyawan ikonnya satu warna.
 - Logo di menu samping: `public/images/logo-portal.png`, papan logo tanpa slogan karena slogannya hitam. Tanpa file ini, yang tampil nama perusahaan.
 - Gradasi navy ke teal hanya di kartu absen dan menu samping. Kartu absen diberi warna karena dipakai tiap hari.
-- Dashboard superadmin: lima kartu aplikasi, lalu Gantt semua proyek selebar halaman, grafik kas, kehadiran tim tujuh hari, dan aturan absen. Superadmin tidak melihat tombol absen, karena tugasnya mengatur, bukan mengisi. Anggota lain tetap melihat tombol absen dan cincin progres.
+- Dashboard superadmin: lima kartu aplikasi, lalu Gantt semua proyek selebar halaman, grafik kas, kehadiran tim tujuh hari, dan aturan absen. Superadmin tidak melihat tombol absen, karena tugasnya mengatur, bukan mengisi. Anggota lain melihat kartu aplikasinya dan cincin progres.
 - Grafik kehadiran: tepat waktu `#0a8f86`, terlambat `#b97700`, izin `#4f7fd1`, alpa `#c8372d` (gelap: `#0f9f95`, `#c98d12`, `#5b8def`, `#e0584c`). Lolos uji buta warna, ada tabelnya, dan hanya dipakai di grafik ini.
 - Grafik kas: masuk `#008f8f`, keluar `#c2603a` (gelap: `#00a5a5` dan `#d9764f`). Pasangan ini lolos uji buta warna dan hanya dipakai di grafik.
 - Sudut 6px untuk tombol dan kolom isian, 10px untuk foto. Tidak ada bentuk pil.
@@ -46,7 +46,7 @@ IBM Plex Sans untuk halaman publik dan cetak dokumen: angkanya sejajar di tabel 
 - Kaki menu samping berisi Ganti aplikasi dan Keluar, sama di semua aplikasi. Saat menu diciutkan tinggal ikonnya.
 - Kalender riwayat: tanggal yang terisi berlatar, garis putus-putus berarti belum absen pulang, garis bawah berarti hari ini. Keterangannya juga dibaca pembaca layar.
 - Kartu identitas tetap terang di mode gelap karena dicetak. Ukuran cetaknya 85,6 x 54 mm.
-- Halaman absen diutamakan untuk HP: satu tombol setinggi 72px, jam besar, dan menu bawah berisi lima halaman yang dipakai harian. Menu bawah hanya ada di Aplikasi karyawan dan hilang di layar lebar.
+- Absen hanya ada di beranda karyawan, dengan satu tombol setinggi 72px dan satu jam di dalam lingkaran 24 jam. Busur amber menunjukkan jam kerja yang sudah lewat. Menu bawah berisi lima halaman yang dipakai harian. Menu bawah hanya ada di Aplikasi karyawan dan hilang di layar lebar.
 - Ikon portal di layar utama HP memakai tulisan RHOCI dan batang Gantt. Ini sementara, sampai pemilik memberi ikon sendiri.
 
 ## Company profile dari sisi calon klien

@@ -24,7 +24,6 @@ use App\Filament\Company\Pages\CreateCompany;
 use App\Filament\Company\Pages\ManageCompany;
 use App\Filament\Company\Pages\Reports;
 use App\Filament\Company\Pages\Rochi\AttendanceHistory;
-use App\Filament\Company\Pages\Rochi\AttendancePage;
 use App\Filament\Company\Pages\Rochi\AttendanceRecap;
 use App\Filament\Company\Pages\Rochi\CompanyProfilePage;
 use App\Filament\Company\Pages\Rochi\EmailSettings;
@@ -204,7 +203,7 @@ class CompanyPanelProvider extends PanelProvider
                 [PortalApp::Projects] => [...ProjectResource::getNavigationItems(), ...ReminderResource::getNavigationItems()],
                 [PortalApp::Attendance] => self::menuOf(...[
                     EmployeeHome::class,
-                    ...($this->isSuperadmin() ? [] : [AttendancePage::class, AttendanceHistory::class]),
+                    ...($this->isSuperadmin() ? [] : [AttendanceHistory::class]),
                     MyTasks::class,
                     LeaveRequests::class,
                     Reimbursements::class,

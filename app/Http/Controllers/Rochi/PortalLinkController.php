@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Rochi;
 
 use App\Enums\Rochi\PortalApp;
-use App\Filament\Company\Pages\Rochi\AttendancePage;
+use App\Filament\Company\Pages\Rochi\EmployeeHome;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
@@ -30,7 +30,8 @@ class PortalLinkController extends Controller
         // Yang lebih panjang harus lebih dulu.
         'absensi/karyawan' => 'karyawan/rekap-karyawan',
         'absensi/magang' => 'karyawan/rekap-magang',
-        'absensi' => 'karyawan/absen',
+        'absensi' => 'karyawan',
+        'karyawan/absen' => 'karyawan',
     ];
 
     public function open(Request $request, string $app): RedirectResponse
@@ -42,7 +43,7 @@ class PortalLinkController extends Controller
         }
 
         if (in_array($app, ['absen', 'absensi'], true)) {
-            return redirect(AttendancePage::getUrl(panel: 'company', tenant: $company));
+            return redirect(EmployeeHome::getUrl(panel: 'company', tenant: $company));
         }
 
         $target = Arr::first(PortalApp::cases(), static fn (PortalApp $case) => $case->path() === $app);
