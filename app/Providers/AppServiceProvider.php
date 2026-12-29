@@ -20,6 +20,8 @@ use Filament\Notifications\Livewire\Notifications;
 use Filament\Support\Assets\Js;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Facades\FilamentAsset;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -52,6 +54,8 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Notifications::alignment(Alignment::Center);
+
+        FilamentView::registerRenderHook(PanelsRenderHook::BODY_END, static fn () => view('filament.company.rochi.loading-screen'));
 
         FilamentAsset::register([
             Js::make('top-navigation', __DIR__ . '/../../resources/js/top-navigation.js'),
