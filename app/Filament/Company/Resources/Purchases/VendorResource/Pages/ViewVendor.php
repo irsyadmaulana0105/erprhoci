@@ -21,9 +21,9 @@ class ViewVendor extends ViewRecord
 
     protected function getAllRelationManagers(): array
     {
-        return [
+        return config('portal.show_accounting_menu') ? [
             RelationManagers\BillsRelationManager::class,
-        ];
+        ] : [];
     }
 
     public function getTitle(): string
@@ -42,6 +42,7 @@ class ViewVendor extends ViewRecord
                     Action::make('newBill')
                         ->label('New bill')
                         ->icon('heroicon-m-document-plus')
+                        ->visible(config('portal.show_accounting_menu'))
                         ->url(CreateBill::getUrl(['vendor' => $this->record->getKey()])),
                 ])->dropdown(false),
                 DeleteAction::make(),
@@ -57,9 +58,9 @@ class ViewVendor extends ViewRecord
 
     protected function getHeaderWidgets(): array
     {
-        return [
+        return config('portal.show_accounting_menu') ? [
             VendorResource\Widgets\BillOverview::class,
-        ];
+        ] : [];
     }
 
     public function infolist(Infolist $infolist): Infolist

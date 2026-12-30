@@ -46,9 +46,18 @@ class CashEntryResource extends Resource
 
     public static function form(Form $form): Form
     {
+        // Pengajuan karyawan hanya berubah lewat Setujui, Tolak, dan Sudah dibayar.
+        $isRequest = static fn (?CashEntry $record) => $record?->requested_by !== null;
+
         return $form->columns(2)->schema([
+            Forms\Components\Placeholder::make('locked')
+                ->hiddenLabel()
+                ->content('Ini pengajuan karyawan. Yang bisa diubah hanya kategori, proyek, dan catatan.')
+                ->visible($isRequest)
+                ->columnSpanFull(),
             Forms\Components\Radio::make('type')
                 ->label('Jenis')
+                ->disabled($isRequest)
                 ->options(CashType::class)
                 ->default(CashType::Operational->value)
                 ->columns(['default' => 1, 'sm' => 2])
@@ -76,9 +85,9 @@ class CashEntryResource extends Resource
                 ->afterStateUpdated(static fn (?string $state, Forms\Set $set, ?CashEntry $record) => self::fillFromOrder($state, $set, $record))
                 ->helperText('Opsional. Nama, penerima, proyek, dan sisa nilai PO yang belum dicatat akan terisi.')
                 ->columnSpanFull(),
-            Forms\Components\TextInput::make('description')->label('Untuk apa')->required()->maxLength(255)->columnSpanFull(),
-            self::amountField(),
-            Forms\Components\DatePicker::make('date')->label('Tanggal')->default(static fn () => company_today()->toDateString())->required(),
+            Forms\Components\TextInput::make('description')->label('Untuk apa')->disabled($isRequest)->required()->maxLength(255)->columnSpanFull(),
+            self::amountField()->disabled($isRequest),
+            Forms\Components\DatePicker::make('date')->label('Tanggal')->disabled($isRequest)->default(static fn () => company_today()->toDateString())->required(),
             Forms\Components\TextInput::make('category')
                 ->label('Kategori')
                 ->required()
@@ -86,12 +95,14 @@ class CashEntryResource extends Resource
                 ->datalist(static fn (Forms\Get $get) => self::categories(self::type($get('type'))))
                 ->helperText('Pilih dari saran atau ketik kategori baru.'),
             Forms\Components\TextInput::make('paid_to')
+                ->disabled($isRequest)
                 ->label(static fn (Forms\Get $get) => self::type($get('type'))->personLabel())
                 ->required(static fn (Forms\Get $get) => self::type($get('type'))->isForEmployee())
                 ->datalist(static fn (Forms\Get $get) => self::people(self::type($get('type'))))
                 ->maxLength(255),
             Forms\Components\Toggle::make('is_paid')
                 ->label('Sudah diganti')
+                ->disabled($isRequest)
                 ->helperText('Selama belum diganti, jumlahnya tidak dihitung sebagai uang keluar.')
                 ->default(false)
                 ->visible(static fn (Forms\Get $get) => self::type($get('type')) === CashType::Reimbursement)
@@ -103,7 +114,7 @@ class CashEntryResource extends Resource
                 ->searchable(['number', 'name'])
                 ->preload()
                 ->columnSpanFull(),
-            self::receiptField()->columnSpanFull(),
+            self::receiptField()->disabled($isRequest)->columnSpanFull(),
             Forms\Components\Textarea::make('notes')->label('Catatan')->rows(2)->maxLength(2000)->columnSpanFull(),
         ]);
     }
@@ -167,7 +178,7 @@ class CashEntryResource extends Resource
             ->actions([
                 Tables\Actions\Action::make('approve')
                     ->label('Setujui')
-                    ->visible(static fn (CashEntry $record) => $record->needsApproval())
+                    ->visible(static fn (CashEntry $record) => $record->needsApproval() && ReimbursementService::canDecide(auth()->user(), $record))
                     ->modalHeading(static fn (CashEntry $record) => "Setujui reimburse {$record->paid_to}")
                     ->modalDescription(static fn (CashEntry $record) => "{$record->description}. Diajukan {$money($record->amount)}.")
                     ->modalSubmitActionLabel('Setujui')
@@ -186,24 +197,24 @@ class CashEntryResource extends Resource
                 Tables\Actions\Action::make('markAsPaid')
                     ->label('Sudah dibayar')
                     ->icon('heroicon-m-check')
-                    ->visible(static fn (CashEntry $record) => $record->isAwaitingPayment() && ! $record->needsApproval())
+                    ->visible(static fn (CashEntry $record) => $record->isAwaitingPayment() && ! $record->needsApproval() && ReimbursementService::canDecide(auth()->user(), $record))
                     ->modalHeading(static fn (CashEntry $record) => "Bayar {$record->paid_to}")
                     ->modalDescription(static fn (CashEntry $record) => "{$money($record->amount)}" . ($record->bank_account ? " ke {$record->bank_account}" : '') . '. Tanggalnya diganti menjadi hari ini.')
                     ->modalSubmitActionLabel('Catat sudah dibayar')
                     ->form([
                         self::receiptField('transfer_proof')->label('Bukti transfer')->helperText('Opsional. Terlihat oleh yang mengajukan.'),
                     ])
-                    ->action(static fn (CashEntry $record, array $data, ReimbursementService $service) => $service->pay($record, $data['transfer_proof'] ?? null)),
+                    ->action(static fn (CashEntry $record, array $data, ReimbursementService $service) => $service->pay(auth()->user(), $record, $data['transfer_proof'] ?? null)),
                 Tables\Actions\Action::make('reject')
                     ->label('Tolak')
                     ->color('danger')
-                    ->visible(static fn (CashEntry $record) => $record->requested_by !== null && $record->isAwaitingPayment())
+                    ->visible(static fn (CashEntry $record) => $record->requested_by !== null && $record->isAwaitingPayment() && ReimbursementService::canDecide(auth()->user(), $record))
                     ->modalHeading(static fn (CashEntry $record) => "Tolak reimburse {$record->paid_to}")
                     ->modalSubmitActionLabel('Tolak pengajuan')
                     ->form([
                         Forms\Components\TextInput::make('reason')->label('Alasan')->helperText('Terlihat oleh yang mengajukan.')->required()->maxLength(300),
                     ])
-                    ->action(static fn (CashEntry $record, array $data, ReimbursementService $service) => $service->reject($record, $data['reason'])),
+                    ->action(static fn (CashEntry $record, array $data, ReimbursementService $service) => $service->reject(auth()->user(), $record, $data['reason'])),
                 self::kwitansiAction(),
                 Tables\Actions\EditAction::make()->iconButton(),
                 Tables\Actions\DeleteAction::make()->iconButton(),

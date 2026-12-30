@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\Rochi\PurchaseOrderStatus;
+use App\Models\Rochi\CashEntry;
 use App\Models\Rochi\DeliveryNote;
 use App\Models\Rochi\PurchaseOrder;
 use App\Models\User;
@@ -43,6 +44,11 @@ class RochiRecordPolicy
         // Dokumen yang sudah keluar tetap disimpan sebagai arsip.
         if ($record instanceof PurchaseOrder) {
             return $record->isEditable() || $record->status === PurchaseOrderStatus::Cancelled;
+        }
+
+        // Pengajuan karyawan adalah bukti siapa meminta dan siapa menyetujui.
+        if ($record instanceof CashEntry && $record->requested_by !== null) {
+            return $user->ownsCompany($record->company);
         }
 
         return ! $record instanceof DeliveryNote || $record->isEditable();

@@ -8,14 +8,22 @@ use App\Enums\Rochi\PortalApp;
 use App\Models\Employeeship;
 use App\Models\Rochi\Attendance;
 use App\Models\Rochi\LeaveRequest;
+use App\Models\User;
 use App\Services\Rochi\AppAccess;
+use App\Services\Rochi\AttendanceService;
 use App\Services\Rochi\AttendanceTable;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 abstract class AttendanceRecap extends Page implements HasTable
 {
@@ -53,15 +61,49 @@ abstract class AttendanceRecap extends Page implements HasTable
             ]);
     }
 
-    protected function getViewData(): array
+    protected function getHeaderActions(): array
     {
-        $members = Employeeship::query()
+        return [
+            Action::make('record')
+                ->label('Tambah absen')
+                ->visible(static fn () => AppAccess::isSuperadmin())
+                ->modalHeading('Tambah absen yang terlewat')
+                ->modalDescription('Untuk orang yang lupa atau tidak bisa absen masuk. Kalau absen masuknya sudah ada, pakai Koreksi jam di tabel.')
+                ->modalSubmitActionLabel('Simpan absen')
+                ->form([
+                    Select::make('user_id')->label('Nama')->options(fn () => $this->members()->sort())->in(fn () => $this->members()->keys()->all())->searchable()->required(),
+                    ...AttendanceTable::timeFields('Misalnya HP tertinggal di rumah'),
+                ])
+                ->action(static function (array $data, AttendanceService $service, Action $action) {
+                    try {
+                        $service->record(auth()->user(), User::findOrFail($data['user_id']), static::memberType(), Carbon::parse($data['in_at']), $data['out_at'] ? Carbon::parse($data['out_at']) : null, $data['reason']);
+                    } catch (ValidationException $exception) {
+                        Notification::make()->danger()->title($exception->getMessage())->send();
+                        $action->halt();
+                    }
+
+                    Notification::make()->success()->title('Absen ditambahkan')->send();
+                }),
+        ];
+    }
+
+    /**
+     * @return Collection<int, string>
+     */
+    private function members(): Collection
+    {
+        return Employeeship::query()
             ->with('user')
             ->whereBelongsTo(Filament::getTenant())
             ->where('member_type', static::memberType())
             ->whereJsonContains('apps', PortalApp::Attendance->value)
             ->get()
             ->pluck('user.name', 'user_id');
+    }
+
+    protected function getViewData(): array
+    {
+        $members = $this->members();
 
         $present = Attendance::query()->whereDate('date', company_today()->toDateString())->pluck('user_id');
 

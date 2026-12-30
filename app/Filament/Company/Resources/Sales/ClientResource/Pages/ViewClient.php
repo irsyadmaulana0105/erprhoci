@@ -25,8 +25,10 @@ class ViewClient extends ViewRecord
     protected function getAllRelationManagers(): array
     {
         return [
-            RelationManagers\InvoicesRelationManager::class,
-            RelationManagers\RecurringInvoicesRelationManager::class,
+            ...(config('portal.show_accounting_menu') ? [
+                RelationManagers\InvoicesRelationManager::class,
+                RelationManagers\RecurringInvoicesRelationManager::class,
+            ] : []),
             RelationManagers\EstimatesRelationManager::class,
         ];
     }
@@ -47,14 +49,16 @@ class ViewClient extends ViewRecord
                     Action::make('newInvoice')
                         ->label('New invoice')
                         ->icon('heroicon-m-document-plus')
+                        ->visible(config('portal.show_accounting_menu'))
                         ->url(CreateInvoice::getUrl(['client' => $this->record->getKey()])),
                     Action::make('newEstimate')
-                        ->label('New estimate')
+                        ->label('Buat penawaran')
                         ->icon('heroicon-m-document-duplicate')
                         ->url(CreateEstimate::getUrl(['client' => $this->record->getKey()])),
                     Action::make('newRecurringInvoice')
                         ->label('New recurring invoice')
                         ->icon('heroicon-m-arrow-path')
+                        ->visible(config('portal.show_accounting_menu'))
                         ->url(CreateRecurringInvoice::getUrl(['client' => $this->record->getKey()])),
                 ])->dropdown(false),
                 DeleteAction::make(),
@@ -70,9 +74,9 @@ class ViewClient extends ViewRecord
 
     protected function getHeaderWidgets(): array
     {
-        return [
+        return config('portal.show_accounting_menu') ? [
             ClientResource\Widgets\InvoiceOverview::class,
-        ];
+        ] : [];
     }
 
     public function infolist(Infolist $infolist): Infolist

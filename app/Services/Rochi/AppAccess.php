@@ -12,9 +12,15 @@ use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Users;
 use App\Filament\Company\Pages\Rochi\WorkPlaces;
 use App\Filament\Company\Resources\Common\OfferingResource;
+use App\Filament\Company\Resources\Purchases\VendorResource;
 use App\Filament\Company\Resources\Rochi\CashEntryResource;
+use App\Filament\Company\Resources\Rochi\DeliveryNoteResource;
 use App\Filament\Company\Resources\Rochi\ProjectResource;
+use App\Filament\Company\Resources\Rochi\PurchaseOrderResource;
 use App\Filament\Company\Resources\Rochi\ReminderResource;
+use App\Filament\Company\Resources\Sales\ClientResource;
+use App\Filament\Company\Resources\Sales\EstimateResource;
+use App\Http\Controllers\Rochi\PrintController;
 use App\Models\Company;
 use App\Models\Employeeship;
 use App\Models\User;
@@ -62,7 +68,7 @@ class AppAccess
 
     /**
      * Aplikasi yang membuka sebuah halaman. Kosong berarti terbuka untuk semua anggota.
-     * Halaman yang tidak disebut masuk Dokumen, supaya halaman baru tidak terbuka tanpa sengaja.
+     * Halaman yang tidak disebut masuk Dokumen, dan isForSuperadmin() menutupnya dari anggota.
      *
      * @return array<PortalApp>
      */
@@ -80,5 +86,31 @@ class AppAccess
             str_starts_with($page, ReminderResource::class . '\\') => [PortalApp::Documents, PortalApp::Projects],
             default => [PortalApp::Documents],
         };
+    }
+
+    /**
+     * Pengaturan, akuntansi lama, dan halaman baru yang belum didaftarkan hanya untuk superadmin.
+     */
+    public static function isForSuperadmin(?Route $route): bool
+    {
+        $page = Str::before((string) $route?->getActionName(), '@');
+
+        return self::appsForRoute($route) === [PortalApp::Documents]
+            && $page !== PrintController::class
+            && ! Str::startsWith($page, array_map(static fn (string $resource) => "{$resource}\\", [
+                EstimateResource::class,
+                DeliveryNoteResource::class,
+                ClientResource::class,
+                PurchaseOrderResource::class,
+                VendorResource::class,
+            ]));
+    }
+
+    public static function isSuperadmin(): bool
+    {
+        $user = auth()->user();
+        $company = Filament::getTenant() ?? $user?->currentCompany;
+
+        return $company instanceof Company && $user->ownsCompany($company);
     }
 }

@@ -33,6 +33,10 @@
             <p class="max-w-prose text-gray-700 dark:text-gray-300">Akun Anda belum diberi akses ke aplikasi apa pun. Minta superadmin membukanya di menu Data karyawan.</p>
         @endif
 
+        @if ($backup && $backup['isProblem'])
+            <p class="portal-warning"><x-filament::icon icon="heroicon-m-exclamation-triangle" class="h-5 w-5" />{{ $backup['text'] }}</p>
+        @endif
+
         <nav aria-label="Aplikasi" class="portal-tiles">
             @foreach ($apps as $app)
                 @php([$icon, $figure, $note, $open] = $tiles[$app->value])
@@ -214,5 +218,9 @@
                 </div>
             @endif
         </div>
+
+        @if ($backup && ! $backup['isProblem'])
+            <p class="portal-small">{{ $backup['text'] }}</p>
+        @endif
     </div>
 </x-filament-panels::page>

@@ -8,15 +8,22 @@ use App\Filament\Company\Pages\Rochi\EmployeeHome;
 use App\Filament\Company\Pages\Rochi\InternAttendance;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Pages\Rochi\Users;
+use App\Models\Common\Client;
+use App\Models\Common\Vendor;
 use App\Models\Employeeship;
 use App\Models\Rochi\Attendance;
 use App\Models\Rochi\CashEntry;
+use App\Models\Rochi\EmployeeSetting;
 use App\Models\Rochi\PurchaseOrder;
 use App\Models\User;
 use App\Services\CompanySettingsService;
 use App\Services\Rochi\AppAccess;
+use App\Services\Rochi\AttendanceService;
+use App\Services\Rochi\BackupStatus;
 use App\Services\Rochi\TeamService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\File;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function Pest\Livewire\livewire;
 
@@ -39,7 +46,7 @@ it('opens only the pages of the apps a member was given', function (array $apps,
         $this->get("{$this->base}/{$path}")->assertForbidden();
     }
 })->with([
-    'dokumen' => [['dokumen'], ['dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/klien', 'dokumen/pemasok', 'dokumen/pengaturan/company-profile', 'pengingat'], ['proyek', 'karyawan', 'katalog-website']],
+    'dokumen' => [['dokumen'], ['dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/klien', 'dokumen/pemasok', 'pengingat'], ['proyek', 'karyawan', 'katalog-website']],
     'proyek' => [['proyek'], ['proyek', 'pengingat'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'dokumen/surat-jalan', 'katalog-website', 'reports', 'karyawan/reimburse']],
     'biaya' => [['biaya'], ['opex-capex'], ['dokumen/penawaran', 'proyek', 'karyawan/kartu-identitas', 'pengingat']],
     'absensi' => [['absensi'], ['karyawan', 'karyawan/tugas', 'karyawan/riwayat', 'karyawan/reimburse', 'karyawan/kartu-identitas', 'karyawan/profil'], ['opex-capex', 'dokumen/penawaran', 'dokumen/purchase-order', 'proyek', 'pengingat', 'manage-company']],
@@ -277,3 +284,91 @@ it('lets only the superadmin correct a forgotten clock-out', function () {
 it('puts a close button inside the side menu', function () {
     $this->get("/company/{$this->testCompany->id}/karyawan")->assertOk()->assertSeeInOrder(['fi-sidebar-header', 'sidebar-close', 'fi-sidebar-nav-groups'], false);
 });
+
+it('keeps settings and the old accounting pages for the superadmin', function () {
+    $client = Client::factory()->create(['company_id' => $this->testCompany->id]);
+    $vendor = Vendor::factory()->create(['company_id' => $this->testCompany->id]);
+    $closed = [
+        'dokumen/pengaturan', 'dokumen/pengaturan/company-profile', 'dokumen/pengaturan/localization', 'dokumen/pengaturan/company-default',
+        'dokumen/pengaturan/currencies', 'dokumen/pengaturan/adjustments', 'dokumen/pengaturan/document-defaults',
+        'reports', 'reports/income-statement', 'accounting/transactions', 'accounting/budgets', 'accounting/chart', 'banking/accounts',
+        'hr/departments', 'sales/invoices', 'sales/recurring-invoices', 'purchases/bills', 'services/connected-accounts', 'services/live-currency', 'manage-company',
+    ];
+
+    $this->get("{$this->base}/dokumen/penawaran")->assertOk()->assertSee('Pengaturan perusahaan');
+    $this->get("{$this->base}/dokumen/pengaturan/localization")->assertOk();
+    $this->get("{$this->base}/reports")->assertOk();
+
+    $this->actingAs(memberWith(['dokumen'], 'admin')->fresh());
+    session()->forget('password_hash_web');
+
+    foreach ($closed as $path) {
+        expect($this->get("{$this->base}/{$path}")->status())->toBe(403, $path);
+    }
+
+    $this->get(route('documents.print', ['invoice', 1]))->assertForbidden();
+    $this->get("{$this->base}/dokumen/penawaran")->assertOk()->assertDontSee('Pengaturan perusahaan');
+    $this->get("{$this->base}/dokumen/klien/{$client->id}")->assertOk()->assertSee('Buat penawaran')->assertDontSee('sales/invoices');
+    $this->get("{$this->base}/dokumen/pemasok/{$vendor->id}")->assertOk()->assertDontSee('purchases/bills');
+});
+
+it('lets only the superadmin add attendance that was missed', function () {
+    Carbon::setTestNow(Carbon::parse('2026-03-12 09:00', 'Asia/Jakarta')->utc());
+    $user = memberWith(['absensi']);
+    $admin = memberWith(['absensi'], 'admin', 'kepala@example.com');
+    EmployeeSetting::create(['in_time' => '08:00', 'out_time' => '17:00']);
+    $data = ['user_id' => $user->id, 'in_at' => '2026-03-11 08:20', 'out_at' => '2026-03-11 17:00', 'reason' => 'HP rusak'];
+
+    $this->actingAs($admin->fresh());
+    livewire(EmployeeAttendance::class)->assertActionHidden('record');
+    expect(fn () => app(AttendanceService::class)->record($admin->fresh(), $user, MemberType::Employee, now(), null, 'x'))->toThrow(HttpException::class);
+
+    session()->forget('password_hash_web');
+    $this->actingAs($this->testUser);
+    livewire(EmployeeAttendance::class)->callAction('record', [...$data, 'in_at' => '2026-03-12 09:30', 'out_at' => null])->assertHasActionErrors(['in_at']);
+    livewire(EmployeeAttendance::class)->callAction('record', [...$data, 'reason' => ''])->assertHasActionErrors(['reason']);
+    livewire(EmployeeAttendance::class)->callAction('record', [...$data, 'user_id' => $this->testUser->id])->assertHasActionErrors(['user_id']);
+    livewire(EmployeeAttendance::class)->callAction('record', $data)->assertHasNoActionErrors()->assertSee('Diisi superadmin');
+    livewire(EmployeeAttendance::class)->callAction('record', $data)->assertNotified('Anggota sudah punya absen di tanggal ini. Pakai Koreksi jam di tabel.');
+
+    expect(Attendance::sole())
+        ->user_id->toBe($user->id)
+        ->date->toDateString()->toBe('2026-03-11')
+        ->in_at->toDateTimeString()->toBe('2026-03-11 01:20:00')
+        ->out_at->toDateTimeString()->toBe('2026-03-11 10:00:00')
+        ->late_minutes->toBe(20)
+        ->in_latitude->toBeNull()
+        ->correction->toContain('Ditambahkan', '12/03/2026: HP rusak');
+
+    // Yang ditambahkan jam 09.00 hari ini tetap bisa absen pulang sendiri.
+    livewire(EmployeeAttendance::class)->callAction('record', [...$data, 'in_at' => '2026-03-12 09:00', 'out_at' => null])->assertHasNoActionErrors();
+    session()->forget('password_hash_web');
+    $this->actingAs($user->fresh());
+    livewire(AttendanceHistory::class)->assertSee('HP rusak');
+    livewire(EmployeeHome::class)->assertSee('Absen pulang')->call('clock', 'out', 0, 0, 5)->assertSee('sudah lengkap');
+});
+
+it('tells the superadmin when the backup needs attention', function (?array $status, ?string $text, ?bool $isProblem) {
+    Carbon::setTestNow(Carbon::parse('2026-03-12 09:00', 'Asia/Jakarta')->utc());
+    $member = memberWith(['absensi']);
+    $path = storage_path('app/backup.json');
+    File::ensureDirectoryExists(dirname($path));
+    $status === null ? File::delete($path) : File::put($path, json_encode($status));
+
+    try {
+        expect(BackupStatus::current()['isProblem'] ?? null)->toBe($isProblem);
+        $text === null ? livewire(Overview::class)->assertDontSee('Backup') : livewire(Overview::class)->assertSee($text);
+        session()->forget('password_hash_web');
+        $this->actingAs($member->fresh());
+        livewire(Overview::class)->assertDontSee('Backup');
+    } finally {
+        File::delete($path);
+    }
+})->with([
+    'belum dipakai' => [null, null, null],
+    'aman' => [['at' => '2026-03-11T18:15:00Z', 'second' => 'ok'], 'Backup terakhir 12 Maret 2026, 01.15. Salinan keduanya ada di disk lain.', false],
+    'satu disk' => [['at' => '2026-03-11T18:15:00Z', 'second' => 'none'], 'Salinannya baru ada di server ini', true],
+    'disk kedua lepas' => [['at' => '2026-03-11T18:15:00Z', 'second' => 'failed'], 'Salinan ke disk kedua gagal', true],
+    'terlewat' => [['at' => '2026-03-09T18:15:00Z', 'second' => 'ok'], 'Backup setelah itu gagal', true],
+    'rusak' => [['at' => []], 'Catatan backup tidak bisa dibaca', true],
+]);

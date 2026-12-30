@@ -22,6 +22,7 @@ use App\Services\Rochi\AppAccess;
 use App\Services\Rochi\AttendanceService;
 use App\Services\Rochi\AttentionItem;
 use App\Services\Rochi\AttentionService;
+use App\Services\Rochi\BackupStatus;
 use App\Services\Rochi\GanttChart;
 use App\Services\Rochi\TeamAttendance;
 use App\Utilities\Currency\CurrencyAccessor;
@@ -64,6 +65,7 @@ class Overview extends Page
         return [
             'company' => $company,
             'isSuperadmin' => $isSuperadmin,
+            'backup' => $isSuperadmin ? BackupStatus::current() : null,
             'apps' => $apps,
             'now' => $now,
             'greeting' => self::greeting(),

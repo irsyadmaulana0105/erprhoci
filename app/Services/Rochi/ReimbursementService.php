@@ -50,24 +50,38 @@ class ReimbursementService
 
     public function approve(User $user, CashEntry $entry, int $amount): void
     {
+        abort_unless(self::canDecide($user, $entry), 403);
         abort_unless($entry->fresh()?->needsApproval() && $amount > 0 && $amount <= $entry->amount, 422);
 
         $entry->update(['amount' => $amount, 'approved_at' => now(), 'approved_by' => $user->id]);
         $this->tellRequester($entry, 'Reimburse disetujui', "{$entry->description}, " . Overview::money($amount) . '. Menunggu dibayar.');
     }
 
-    public function pay(CashEntry $entry, ?string $proof = null): void
+    public function pay(User $user, CashEntry $entry, ?string $proof = null): void
     {
-        abort_if($entry->needsApproval(), 422);
+        abort_unless(self::canDecide($user, $entry), 403);
+        $current = $entry->fresh();
+        abort_unless($current?->isAwaitingPayment() && ! $current->needsApproval(), 422);
 
         $entry->update(['is_paid' => true, 'transfer_proof' => $proof, 'date' => company_today()->toDateString()]);
         $this->tellRequester($entry, 'Reimburse sudah diganti', "{$entry->description}, " . Overview::money($entry->amount));
     }
 
-    public function reject(CashEntry $entry, string $reason): void
+    public function reject(User $user, CashEntry $entry, string $reason): void
     {
+        abort_unless(self::canDecide($user, $entry), 403);
+        abort_unless($entry->fresh()?->isAwaitingPayment(), 422);
+
         $entry->update(['rejected_reason' => $reason]);
         $this->tellRequester($entry, 'Reimburse ditolak', "{$entry->description}. {$reason}");
+    }
+
+    /**
+     * Pengelola kas tidak bisa memutuskan atau membayar pengajuannya sendiri. Superadmin boleh.
+     */
+    public static function canDecide(User $user, CashEntry $entry): bool
+    {
+        return $entry->requested_by !== $user->id || $user->ownsCompany($entry->company);
     }
 
     private function tellRequester(CashEntry $entry, string $title, string $body): void

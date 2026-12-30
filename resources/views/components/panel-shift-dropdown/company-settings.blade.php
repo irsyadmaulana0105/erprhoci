@@ -31,7 +31,7 @@
     </div>
 </li>
 
-@if (\App\Services\Rochi\AppAccess::allows(\App\Enums\Rochi\PortalApp::Documents))
+@if (\App\Services\Rochi\AppAccess::isSuperadmin())
 <x-panel-shift-dropdown.item
     :url="\App\Filament\Company\Clusters\Settings::getUrl()"
     label="All Settings"

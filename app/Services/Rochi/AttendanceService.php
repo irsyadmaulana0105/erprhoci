@@ -7,6 +7,8 @@ use App\Models\Employeeship;
 use App\Models\Rochi\Attendance;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Jam selalu diambil dari server, bukan dari HP, supaya tidak bisa dimundurkan.
@@ -81,6 +83,37 @@ class AttendanceService
         }
 
         return true;
+    }
+
+    /**
+     * Absen untuk orang yang lupa atau tidak bisa absen masuk. Lokasinya kosong, dan alasannya terlihat oleh orangnya.
+     */
+    public function record(User $owner, User $employee, MemberType $type, Carbon $inAt, ?Carbon $outAt, string $reason): Attendance
+    {
+        $company = $owner->currentCompany;
+
+        abort_unless($owner->ownsCompany($company) && Employeeship::query()->whereBelongsTo($company)->whereBelongsTo($employee)->exists(), 403);
+
+        $date = $inAt->copy()->timezone(company_now()->timezone)->toDateString();
+
+        try {
+            return Attendance::create([
+                'user_id' => $employee->id,
+                'member_type' => $type,
+                'date' => $date,
+                'late_minutes' => app(AttendanceCalendar::class)->lateMinutes($employee, $type, $inAt, $date),
+                'in_at' => $inAt,
+                'out_at' => $outAt,
+                'correction' => self::correctionNote('Ditambahkan', $owner, $reason),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['in_at' => "{$employee->name} sudah punya absen di tanggal ini. Pakai Koreksi jam di tabel."]);
+        }
+    }
+
+    public static function correctionNote(string $what, User $by, string $reason): string
+    {
+        return "{$what} {$by->name}, " . company_today()->format('d/m/Y') . ": {$reason}";
     }
 
     public function clockOut(User $user, float $latitude, float $longitude, int $accuracy, ?string $place = null): bool

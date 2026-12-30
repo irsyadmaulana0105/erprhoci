@@ -202,9 +202,10 @@ class CompanyPanelProvider extends PanelProvider
             ->items(match ($apps) {
                 [PortalApp::Documents] => [],
                 [PortalApp::Projects] => [...ProjectResource::getNavigationItems(), ...ReminderResource::getNavigationItems()],
+                // Superadmin mengatur absen dan tidak wajib absen, jadi menunya tidak memuat absen pribadi.
                 [PortalApp::Attendance] => self::menuOf(...[
                     EmployeeHome::class,
-                    ...($this->isSuperadmin() ? [] : [AttendanceHistory::class]),
+                    ...(AppAccess::isSuperadmin() ? [] : [AttendanceHistory::class]),
                     MyTasks::class,
                     LeaveRequests::class,
                     Reimbursements::class,
@@ -227,16 +228,6 @@ class CompanyPanelProvider extends PanelProvider
                 ],
                 default => [],
             });
-    }
-
-    /**
-     * Superadmin mengatur absen dan tidak wajib absen, jadi menunya tidak memuat absen pribadi.
-     */
-    private function isSuperadmin(): bool
-    {
-        $company = filament()->getTenant();
-
-        return $company instanceof Company && auth()->user()->ownsCompany($company);
     }
 
     /**
@@ -269,10 +260,12 @@ class CompanyPanelProvider extends PanelProvider
                     ...PurchaseOrderResource::getNavigationItems(),
                     ...VendorResource::getNavigationItems(),
                 ]),
-            ...(config('portal.show_accounting_menu') ? $this->accountingNavigation() : []),
-            NavigationGroup::make('Pengaturan')
-                ->icon('heroicon-o-cog-6-tooth')
-                ->items(Settings::getNavigationItems()),
+            ...(config('portal.show_accounting_menu') && AppAccess::isSuperadmin() ? $this->accountingNavigation() : []),
+            ...(AppAccess::isSuperadmin() ? [
+                NavigationGroup::make('Pengaturan')
+                    ->icon('heroicon-o-cog-6-tooth')
+                    ->items(Settings::getNavigationItems()),
+            ] : []),
         ];
     }
 

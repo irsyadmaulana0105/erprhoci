@@ -23,6 +23,8 @@ class EnsureAppAccess
             'Akun Anda belum diberi akses ke ' . implode(' atau ', array_map(static fn (PortalApp $app) => $app->getLabel(), $apps)) . '. Minta superadmin membukanya di menu Data karyawan.',
         );
 
+        abort_if(AppAccess::isForSuperadmin($request->route()) && ! AppAccess::isSuperadmin(), 403, 'Halaman ini hanya untuk superadmin.');
+
         return $next($request);
     }
 }

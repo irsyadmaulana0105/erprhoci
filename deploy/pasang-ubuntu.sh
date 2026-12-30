@@ -23,7 +23,7 @@ apt-get update -q
 apt-get install -y -q nginx mysql-server php-fpm php-cli php-mysql php-sqlite3 php-bcmath php-curl php-gd php-intl php-mbstring php-xml php-zip \
     composer nodejs npm tesseract-ocr tesseract-ocr-ind git unzip cron
 PHP_VERSION="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
-php -r 'exit(PHP_VERSION_ID >= 80200 ? 0 : 1);' || { echo "PHP $PHP_VERSION terlalu lama. Pakai Ubuntu 24.04 atau yang lebih baru."; exit 1; }
+php -r 'exit(PHP_VERSION_ID >= 80401 ? 0 : 1);' || { echo "PHP $PHP_VERSION terlalu lama. Pakai Ubuntu 26.04 atau yang lebih baru."; exit 1; }
 systemctl enable --now mysql "php$PHP_VERSION-fpm" nginx cron
 
 step "Menyiapkan database"
@@ -47,6 +47,12 @@ env_set APP_URL "https://$ADDRESS"
 env_set TRANSMATIC_FILE_PATH storage/app/lang
 chown root:www-data .env
 chmod 640 .env
+
+HAS_DATA="$(mysql -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$(sed -n 's/^DB_DATABASE=//p' .env | tr -d "\"'")' AND table_name = 'migrations'")"
+if [ "$HAS_DATA" = 1 ]; then
+    step "Menyimpan backup sebelum memperbarui"
+    bash deploy/backup.sh
+fi
 
 step "Memasang aplikasi"
 mkdir -p storage/app/public storage/framework/{cache/data,sessions,views} storage/logs storage/app/lang bootstrap/cache
@@ -119,8 +125,17 @@ nginx -t
 systemctl restart "php$PHP_VERSION-fpm"
 systemctl reload nginx
 
-step "Menyalakan pengingat otomatis"
-echo "* * * * * www-data cd $APP && php artisan schedule:run >> /dev/null 2>&1" > /etc/cron.d/rochi
+step "Menyalakan pengingat dan backup otomatis"
+cat > /etc/cron.d/rochi <<CRON
+* * * * * www-data cd $APP && php artisan schedule:run >> /dev/null 2>&1
+15 1 * * * root bash $APP/deploy/backup.sh >> /var/log/rochi-backup.log 2>&1
+CRON
+[ -f storage/app/backup.json ] || bash deploy/backup.sh
+
+if [ ! -f /etc/rochi-backup.conf ]; then
+    printf '%s\n' '# Folder di disk lain untuk salinan kedua, misalnya /mnt/backup' 'SECOND_DIR=' > /etc/rochi-backup.conf
+    chmod 600 /etc/rochi-backup.conf
+fi
 
 step "Memeriksa"
 READY=

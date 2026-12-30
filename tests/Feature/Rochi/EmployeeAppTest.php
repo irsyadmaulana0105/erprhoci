@@ -13,11 +13,13 @@ use App\Models\Rochi\Attendance;
 use App\Models\Rochi\CashEntry;
 use App\Models\User;
 use App\Services\CompanySettingsService;
+use App\Services\Rochi\ReimbursementService;
 use App\Services\Rochi\TeamService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function Pest\Livewire\livewire;
 
@@ -72,6 +74,55 @@ it('sends a reimbursement to the cash book and tells the employee when it is pai
     ($this->loginAs)($this->employee);
     livewire(Reimbursements::class)->assertSee('Sudah diganti')->assertSee('Diajukan')->assertTableActionHidden('cancel', $entry->fresh());
     $this->get("/cetak/kwitansi/{$entry->id}")->assertOk();
+});
+
+it('does not let a cash keeper decide on their own request', function () {
+    $keeper = memberWith(['absensi', 'biaya'], 'admin', 'kas@example.com');
+    ($this->loginAs)($keeper);
+    requestReimbursement();
+    $own = CashEntry::sole();
+    $service = app(ReimbursementService::class);
+
+    livewire(ManageCashEntries::class)
+        ->assertTableActionHidden('approve', $own)
+        ->assertTableActionHidden('markAsPaid', $own)
+        ->assertTableActionHidden('reject', $own)
+        ->assertTableActionHidden('delete', $own);
+
+    foreach ([fn () => $service->approve($keeper, $own, 100), fn () => $service->pay($keeper, $own), fn () => $service->reject($keeper, $own, 'x')] as $attempt) {
+        expect($attempt)->toThrow(HttpException::class);
+    }
+
+    ($this->loginAs)($this->testUser);
+    livewire(ManageCashEntries::class)->callTableAction('approve', $own, ['amount' => '150.000'])->assertHasNoTableActionErrors();
+    ($this->loginAs)($keeper);
+    livewire(ManageCashEntries::class)->assertTableActionHidden('markAsPaid', $own->fresh())->assertTableActionHidden('reject', $own->fresh());
+    expect(fn () => $service->pay($keeper, $own->fresh()))->toThrow(HttpException::class);
+
+    ($this->loginAs)($this->testUser);
+    livewire(ManageCashEntries::class)->callTableAction('markAsPaid', $own->fresh())->assertHasNoTableActionErrors();
+    expect($own->fresh()->is_paid)->toBeTrue()->and(fn () => $service->pay($this->testUser, $own->fresh()))->toThrow(HttpException::class);
+});
+
+it('locks the amount and payment of a request in the edit form', function () {
+    ($this->loginAs)($this->employee);
+    requestReimbursement();
+    $entry = CashEntry::sole();
+    $before = $entry->only(['type', 'amount', 'is_paid', 'paid_to', 'description']);
+
+    foreach ([memberWith(['biaya'], 'admin', 'kas@example.com'), $this->testUser] as $keeper) {
+        ($this->loginAs)($keeper);
+        livewire(ManageCashEntries::class)
+            ->mountTableAction('edit', $entry)
+            ->assertSee('Ini pengajuan karyawan')
+            ->setTableActionData(['type' => 'operasional', 'amount' => '900.000', 'is_paid' => true, 'paid_to' => 'Orang Lain', 'description' => 'Diganti', 'category' => 'Bensin', 'notes' => 'Dicek'])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        expect($entry->fresh()->only(array_keys($before)))->toEqual($before)->and($entry->fresh())->category->toBe('Bensin')->notes->toBe('Dicek');
+    }
+
+    livewire(ManageCashEntries::class)->assertTableActionVisible('delete', $entry);
 });
 
 it('keeps a rejected request out of the totals and shows the reason', function () {

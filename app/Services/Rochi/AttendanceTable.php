@@ -7,6 +7,7 @@ use App\Models\Rochi\Attendance;
 use App\Services\CompanySettingsService;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Tables;
@@ -83,18 +84,14 @@ class AttendanceTable
                     ->modalHeading(static fn (Attendance $record) => "Koreksi absen {$record->user->name}")
                     ->modalSubmitActionLabel('Simpan koreksi')
                     ->fillForm(static fn (Attendance $record) => $record->only(['in_at', 'out_at']))
-                    ->form([
-                        DateTimePicker::make('in_at')->label('Masuk')->timezone($timezone)->seconds(false)->required(),
-                        DateTimePicker::make('out_at')->label('Pulang')->timezone($timezone)->seconds(false)->after('in_at'),
-                        TextInput::make('reason')->label('Alasan')->placeholder('Misalnya lupa absen pulang')->helperText('Terlihat juga oleh orangnya di riwayat absen.')->required()->maxLength(200),
-                    ])
+                    ->form(self::timeFields('Misalnya lupa absen pulang'))
                     ->action(static function (Attendance $record, array $data) {
                         abort_unless(self::isSuperadmin($record), 403);
                         $record->update([
                             'in_at' => $data['in_at'],
                             'out_at' => $data['out_at'],
                             'late_minutes' => app(AttendanceCalendar::class)->lateMinutes($record->user, $record->member_type, Carbon::parse($data['in_at']), $record->date->toDateString()),
-                            'correction' => 'Dikoreksi ' . auth()->user()->name . ', ' . company_today()->format('d/m/Y') . ": {$data['reason']}",
+                            'correction' => AttendanceService::correctionNote('Dikoreksi', auth()->user(), $data['reason']),
                         ]);
                     }),
             ])
@@ -121,6 +118,22 @@ class AttendanceTable
             $field('activity', 'Uraian aktivitas', 'Apa yang dikerjakan hari ini dan hasilnya'),
             $field('learning', 'Pembelajaran yang diperoleh', 'Satu hal baru yang dipelajari'),
             $field('obstacle', 'Kendala yang dialami', 'Yang menghambat dan apa yang sudah dicoba'),
+        ];
+    }
+
+    /**
+     * @return array<Field>
+     */
+    public static function timeFields(string $example): array
+    {
+        $timezone = CompanySettingsService::getDefaultTimezone();
+        // Isian dibandingkan dalam zona waktu perusahaan, bukan UTC.
+        $now = static fn () => company_now()->toDateTimeString();
+
+        return [
+            DateTimePicker::make('in_at')->label('Masuk')->timezone($timezone)->seconds(false)->required()->beforeOrEqual($now)->validationMessages(['before_or_equal' => 'Jam masuk belum lewat.']),
+            DateTimePicker::make('out_at')->label('Pulang')->timezone($timezone)->seconds(false)->after('in_at')->beforeOrEqual($now)->validationMessages(['before_or_equal' => 'Jam pulang belum lewat.']),
+            TextInput::make('reason')->label('Alasan')->placeholder($example)->helperText('Terlihat juga oleh orangnya di riwayat absen.')->required()->maxLength(200),
         ];
     }
 

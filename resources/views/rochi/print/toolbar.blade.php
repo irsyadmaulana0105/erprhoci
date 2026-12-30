@@ -23,7 +23,7 @@
             @if ($letter->type === 'penawaran')<li>Angka hari di masa berlaku ikut mengubah tanggal berakhirnya.</li>@endif
             @if ($letter->hasLockedNumber())<li>Nomor terkunci karena surat sudah dikirim.</li>@endif
             <li>Kop, judul, nama PT, dan alamat yang diubah di sini hanya berlaku untuk surat ini.
-                @if ($letter->company->profile && $settings::canView($letter->company->profile))
+                @if (\App\Services\Rochi\AppAccess::isSuperadmin())
                     Untuk semua surat, ubah di <a href="{{ $settings::getUrl(panel: 'company', tenant: $letter->company) }}" target="{{ $target }}" data-leave>pengaturan perusahaan</a>.
                 @endif
             </li>

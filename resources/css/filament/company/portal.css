@@ -40,6 +40,8 @@
 .portal h2 { font-size: 1.125rem; font-weight: 600; }
 .portal a:focus-visible, .portal summary:focus-visible, .portal-month:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .portal-small { color: var(--soft); font-size: 0.875rem; }
+.portal-warning { display: flex; gap: 0.625rem; max-width: 65ch; color: var(--late); font-weight: 500; }
+.portal-warning svg { flex: none; margin-top: 0.125rem; }
 .portal-link, .portal-card-head a, .portal-new { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
 
 .portal-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
