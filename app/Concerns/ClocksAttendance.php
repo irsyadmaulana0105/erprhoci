@@ -4,7 +4,7 @@ namespace App\Concerns;
 
 use App\Models\Rochi\WorkPlace;
 use App\Services\Rochi\AttendanceService;
-use App\Services\Rochi\WorkPlaceService;
+use App\Services\Rochi\FieldTripService;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
  */
 trait ClocksAttendance
 {
-    public function clock(AttendanceService $service, WorkPlaceService $places, string $side, mixed $latitude, mixed $longitude, mixed $accuracy): void
+    public function clock(AttendanceService $service, FieldTripService $trips, string $side, mixed $latitude, mixed $longitude, mixed $accuracy): void
     {
         // Aksesnya bisa dicabut saat halaman masih terbuka.
         abort_unless(static::canAccess(), 403);
@@ -27,17 +27,21 @@ trait ClocksAttendance
             'accuracy' => ['required', 'numeric', 'between:0,10000000'],
         ])->validate();
 
-        $arguments = [auth()->user(), (float) $place['latitude'], (float) $place['longitude'], (int) round($place['accuracy'])];
+        $user = auth()->user();
+        $today = company_today()->toDateString();
+        // Dinas yang dimulai kemarin masih berlaku untuk absen pulang shift malam.
+        $trip = $trips->between($user, $side === 'out' ? $service->current($user)?->date->toDateString() ?? $today : $today, $today);
+        $point = [(float) $place['latitude'], (float) $place['longitude'], (int) round($place['accuracy'])];
 
         try {
-            $arguments[] = $places->verify(...array_slice($arguments, 1));
+            ['place' => $placeName, 'trip' => $usedTrip] = $trips->locate($trip, ...$point);
         } catch (ValidationException $exception) {
             Notification::make()->danger()->title('Absen belum tercatat')->body($exception->getMessage())->persistent()->send();
 
             return;
         }
 
-        $saved = $side === 'in' ? $service->clockIn(...$arguments) : $service->clockOut(...$arguments);
+        $saved = $side === 'in' ? $service->clockIn($user, ...$point, place: $placeName, trip: $usedTrip) : $service->clockOut($user, ...$point, place: $placeName);
         $word = $side === 'in' ? 'masuk' : 'pulang';
 
         $saved

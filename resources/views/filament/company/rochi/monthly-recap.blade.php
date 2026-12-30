@@ -13,7 +13,7 @@
                         <thead>
                             <tr>
                                 <th scope="col">Nama</th>
-                                @foreach (['Hadir', 'Terlambat', 'Sakit', 'Izin', 'Cuti', 'Alpa', 'Lama kerja'] as $label)
+                                @foreach (['Hadir', 'Terlambat', 'Dinas luar', 'Sakit', 'Izin', 'Cuti', 'Alpa', 'Lama kerja'] as $label)
                                     <th scope="col">{{ $label }}</th>
                                 @endforeach
                             </tr>
@@ -24,6 +24,7 @@
                                     <th scope="row">{{ $row['name'] }}<small>{{ $row['type'] }}</small></th>
                                     <td>{{ $row['hadir'] }}</td>
                                     <td>{{ $row['terlambat'] }}@if ($row['lateMinutes'])<small>{{ $row['lateMinutes'] }} menit</small>@endif</td>
+                                    <td>{{ $row['dinas'] }}</td>
                                     <td>{{ $row['sakit'] }}</td>
                                     <td>{{ $row['izin'] }}</td>
                                     <td>{{ $row['cuti'] }}</td>
@@ -36,7 +37,7 @@
                 </div>
                 <p class="portal-small">
                     @if ($hasSchedule)
-                        Dalam hari. Hadir sudah termasuk yang terlambat. Alpa adalah hari kerja tanpa absen dan tanpa izin yang disetujui.
+                        Dalam hari. Hadir sudah termasuk yang terlambat dan dinas luar. Alpa adalah hari kerja tanpa absen dan tanpa izin yang disetujui.
                     @else
                         Terlambat dan alpa belum dihitung karena jam kerja belum diisi. Superadmin mengisinya di Pengaturan.
                     @endif

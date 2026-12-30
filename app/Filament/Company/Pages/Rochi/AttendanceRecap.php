@@ -105,10 +105,10 @@ abstract class AttendanceRecap extends Page implements HasTable
     {
         $members = $this->members();
 
-        $present = Attendance::query()->whereDate('date', company_today()->toDateString())->pluck('user_id');
+        $present = Attendance::query()->counted()->whereDate('date', company_today()->toDateString())->pluck('user_id');
 
         $today = company_today()->toDateString();
-        $away = LeaveRequest::query()->where('status', LeaveStatus::Approved)->touching($today, $today)->pluck('user_id');
+        $away = LeaveRequest::query()->away()->where('status', LeaveStatus::Approved)->touching($today, $today)->pluck('user_id');
 
         return [
             'away' => $members->except($present->all())->only($away->all())->sort()->values(),

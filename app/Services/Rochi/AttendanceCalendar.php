@@ -22,9 +22,9 @@ use Illuminate\Support\Collection;
 class AttendanceCalendar
 {
     /**
-     * Terlambat dihitung dari jam masuk, bukan dari akhir toleransi. Null berarti tidak ada jam kerja di hari itu.
+     * Terlambat dihitung dari jam masuk, atau jam mulai dinas luar, bukan dari akhir toleransi. Null berarti tidak ada jam kerja di hari itu.
      */
-    public function lateMinutes(User $user, MemberType $type, Carbon $inAt, string $date): ?int
+    public function lateMinutes(User $user, MemberType $type, Carbon $inAt, string $date, ?string $tripStart = null): ?int
     {
         $setting = EmployeeSetting::current();
         $start = $setting->inTimeFor($type);
@@ -33,6 +33,7 @@ class AttendanceCalendar
             return null;
         }
 
+        $start = $tripStart ?? $start;
         $late = (int) floor(Carbon::parse("{$date} {$start}", company_now()->timezone)->diffInMinutes($inAt));
 
         return $late > $setting->tolerance ? min($late, 65535) : 0;
@@ -42,7 +43,7 @@ class AttendanceCalendar
      * Status satu bulan, dengan tanggal sebagai kunci. Hari yang belum lewat dan belum ada absennya bernilai null.
      *
      * @param  Collection<int, User>  $users
-     * @return array<int, array<string, array{status: ?DayStatus, record: ?Attendance, note: ?string}>>
+     * @return array<int, array<string, array{status: ?DayStatus, record: ?Attendance, isTrip: bool, note: ?string}>>
      */
     public function month(Company $company, Collection $users, Carbon $month): array
     {
@@ -53,7 +54,7 @@ class AttendanceCalendar
 
         $setting = EmployeeSetting::current();
         $holidays = Holiday::query()->whereBetween('date', [$from, $until])->get()->mapWithKeys(static fn (Holiday $holiday) => [$holiday->date->toDateString() => $holiday->label()]);
-        $records = Attendance::query()->whereIn('user_id', $ids)->whereBetween('date', [$from, $until])->get()->groupBy('user_id');
+        $records = Attendance::query()->with('trip')->whereIn('user_id', $ids)->whereBetween('date', [$from, $until])->get()->groupBy('user_id');
         $leaves = $this->leaves($ids, $from, $until)->groupBy('user_id');
         $members = Employeeship::query()->whereBelongsTo($company)->whereIn('user_id', $ids)->get()->keyBy('user_id');
 
@@ -64,25 +65,29 @@ class AttendanceCalendar
 
             for ($date = $first->copy(); $date <= $last; $date->addDay()) {
                 $key = $date->toDateString();
-                $record = $own->get($key);
+                $recorded = $own->get($key);
+                // Absen luar kantor yang dinasnya ditolak dianggap tidak ada.
+                $record = $recorded?->isRefused() ? null : $recorded;
                 $leave = $leaves->get($user->id, collect())->first(static fn (LeaveRequest $leave) => $leave->start_date->toDateString() <= $key && $leave->end_date->toDateString() >= $key);
                 $isOff = $holidays->has($key) || ($setting->hasSchedule() && ! $setting->isWorkDay($date));
 
                 $days[$key] = [
                     'record' => $record,
+                    'isTrip' => $record?->leave_request_id !== null,
                     'status' => match (true) {
                         $record !== null => $record->late_minutes > 0 ? DayStatus::Late : DayStatus::Present,
                         $isOff => DayStatus::Off,
                         $leave !== null => match ($leave->type) {
                             LeaveType::Sick => DayStatus::Sick,
                             LeaveType::Permit => DayStatus::Permit,
-                            LeaveType::Annual => DayStatus::Annual,
+                            default => DayStatus::Annual,
                         },
                         $starts !== null && $key >= $starts && $key < $today => DayStatus::Absent,
                         default => null,
                     },
                     'note' => match (true) {
                         $record !== null => $record->lateText(),
+                        $recorded !== null => $recorded->tripText(),
                         $holidays->has($key) => $holidays->get($key),
                         default => null,
                     },
@@ -94,8 +99,8 @@ class AttendanceCalendar
     }
 
     /**
-     * @param  array<string, array{status: ?DayStatus, record: ?Attendance, note: ?string}>  $days
-     * @return array{hadir: int, terlambat: int, sakit: int, izin: int, cuti: int, alpa: int, lateMinutes: int, workMinutes: int}
+     * @param  array<string, array{status: ?DayStatus, record: ?Attendance, isTrip: bool, note: ?string}>  $days
+     * @return array{hadir: int, terlambat: int, dinas: int, sakit: int, izin: int, cuti: int, alpa: int, lateMinutes: int, workMinutes: int}
      */
     public function summary(array $days): array
     {
@@ -106,6 +111,7 @@ class AttendanceCalendar
         return [
             'hadir' => $records->count(),
             'terlambat' => $count(DayStatus::Late),
+            'dinas' => $days->where('isTrip', true)->count(),
             'sakit' => $count(DayStatus::Sick),
             'izin' => $count(DayStatus::Permit),
             'cuti' => $count(DayStatus::Annual),
@@ -138,6 +144,6 @@ class AttendanceCalendar
      */
     private function leaves(array $ids, string $from, string $until): Collection
     {
-        return LeaveRequest::query()->whereIn('user_id', $ids)->where('status', LeaveStatus::Approved)->touching($from, $until)->get();
+        return LeaveRequest::query()->whereIn('user_id', $ids)->away()->where('status', LeaveStatus::Approved)->touching($from, $until)->get();
     }
 }

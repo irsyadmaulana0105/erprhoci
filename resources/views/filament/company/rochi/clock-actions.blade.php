@@ -40,7 +40,13 @@
                 <button type="button" class="clock-cancel" x-on:click="asking = false" x-bind:disabled="busy">Belum, kembali</button>
             </div>
         @endif
-        <p class="clock-note">@if ($places->isNotEmpty())Absen hanya bisa di {{ $places->join(', ', ' atau ') }}. @endif Lokasi Anda dicatat hanya saat tombol ditekan.</p>
+        @if ($trip)
+            <p class="clock-trip"><strong>Dinas luar, {{ $trip->destination }}.</strong> {{ $trip->isPending() ? 'Menunggu persetujuan.' : 'Sudah disetujui.' }} Anda bisa absen dari luar kantor.</p>
+        @endif
+        @if ($this->tripAction->isVisible())
+            <button type="button" class="clock-cancel" wire:click="mountAction('trip')">Dinas luar hari ini</button>
+        @endif
+        <p class="clock-note">@if ($places->isNotEmpty() && ! $trip)Absen hanya bisa di {{ $places->join(', ', ' atau ') }}. @endif Lokasi Anda dicatat hanya saat tombol ditekan.</p>
     </div>
     <div x-show="! secure" x-cloak class="clock-actions">
         <p>Lokasi hanya bisa dibaca di alamat https.</p>

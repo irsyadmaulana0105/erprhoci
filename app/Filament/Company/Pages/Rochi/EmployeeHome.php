@@ -4,6 +4,7 @@ namespace App\Filament\Company\Pages\Rochi;
 
 use App\Concerns\ClocksAttendance;
 use App\Enums\Rochi\LeaveStatus;
+use App\Enums\Rochi\LeaveType;
 use App\Enums\Rochi\MemberType;
 use App\Models\Rochi\Attendance;
 use App\Models\Rochi\CashEntry;
@@ -14,9 +15,12 @@ use App\Services\CompanySettingsService;
 use App\Services\Rochi\AttendanceCalendar;
 use App\Services\Rochi\AttendanceService;
 use App\Services\Rochi\AttendanceTable;
+use App\Services\Rochi\FieldTripService;
+use App\Services\Rochi\LeaveService;
 use App\Services\Rochi\TaskService;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 
 class EmployeeHome extends EmployeePage
@@ -52,6 +56,29 @@ class EmployeeHome extends EmployeePage
                 $attendance()?->update($data);
 
                 Notification::make()->success()->title('Jurnal tersimpan')->send();
+            });
+    }
+
+    /**
+     * Tugas mendadak: diisi hari itu juga, lalu tombol absen bisa dipakai di luar kantor sambil menunggu keputusan.
+     */
+    public function tripAction(): Action
+    {
+        return Action::make('trip')
+            ->label('Dinas luar hari ini')
+            ->visible(fn () => LeaveRequests::canAccess() && $this->nextClock() !== null && app(FieldTripService::class)->today(auth()->user()) === null)
+            ->modalHeading('Dinas luar hari ini')
+            ->modalDescription('Setelah ini Anda bisa absen dari luar kantor. Superadmin mendapat pemberitahuan untuk menyetujuinya.')
+            ->modalSubmitActionLabel('Simpan dinas luar')
+            ->form([
+                ...LeaveRequests::tripFields(static fn () => FieldTripService::projectsFor(auth()->user()), isAlwaysTrip: true),
+                Textarea::make('reason')->label('Keperluan')->placeholder('Misalnya pasang panel di line 2')->rows(2)->required()->maxLength(1000),
+            ])
+            ->action(static function (array $data, LeaveService $service) {
+                $today = company_today()->toDateString();
+                $service->submit(auth()->user(), [...$data, 'type' => LeaveType::FieldTrip, 'start_date' => $today, 'end_date' => $today]);
+
+                Notification::make()->success()->title('Dinas luar tersimpan')->body('Sekarang tekan tombol absen.')->send();
             });
     }
 
@@ -95,6 +122,7 @@ class EmployeeHome extends EmployeePage
         $settings = EmployeeSetting::current();
         $month = Attendance::query()
             ->whereBelongsTo($user)
+            ->counted()
             ->whereBetween('date', [company_today()->startOfMonth()->toDateString(), company_today()->endOfMonth()->toDateString()])
             ->get();
         $minutes = (int) $month->whereNotNull('out_at')->sum(static fn (Attendance $record) => $record->in_at->diffInMinutes($record->out_at));
@@ -114,6 +142,7 @@ class EmployeeHome extends EmployeePage
             'type' => $type,
             'next' => $this->nextClock(),
             'places' => $this->clockPlaces(),
+            'trip' => app(FieldTripService::class)->today($user),
             'workHours' => array_filter([$settings->inTimeFor($type), $settings->outTimeFor($type)]),
             'week' => $this->week(CompanySettingsService::getDefaultTimezone()),
             'journal' => filled($attendance?->activity) ? [

@@ -5,7 +5,7 @@
             @include('filament.company.rochi.month-head')
 
             <dl class="month-totals">
-                @foreach (['Hadir' => $totals['hadir'], 'Terlambat' => $totals['terlambat'], 'Sakit' => $totals['sakit'], 'Izin' => $totals['izin'], 'Cuti' => $totals['cuti'], 'Alpa' => $totals['alpa']] as $label => $total)
+                @foreach (['Hadir' => $totals['hadir'], 'Terlambat' => $totals['terlambat'], 'Dinas luar' => $totals['dinas'], 'Sakit' => $totals['sakit'], 'Izin' => $totals['izin'], 'Cuti' => $totals['cuti'], 'Alpa' => $totals['alpa']] as $label => $total)
                     <div><dt>{{ $label }}</dt><dd>{{ $total }}</dd></div>
                 @endforeach
             </dl>
@@ -30,7 +30,7 @@
                         @if ($date['in'])
                             <span>{{ $date['in'] }}</span>
                             <span>{{ $date['out'] ?? 'belum' }}</span>
-                            @if ($date['note'])<em>telat</em>@endif
+                            @if ($date['mark'])<em>{{ $date['mark'] }}</em>@endif
                         @elseif ($date['status'])
                             <em>{{ $date['status']->getLabel() }}</em>
                         @endif

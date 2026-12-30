@@ -9,9 +9,10 @@ enum LeaveType: string implements HasLabel
     case Sick = 'sakit';
     case Permit = 'izin';
     case Annual = 'cuti';
+    case FieldTrip = 'dinas';
 
     public function getLabel(): string
     {
-        return ucfirst($this->value);
+        return $this === self::FieldTrip ? 'Dinas luar' : ucfirst($this->value);
     }
 }

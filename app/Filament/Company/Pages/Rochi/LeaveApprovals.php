@@ -7,6 +7,7 @@ use App\Enums\Rochi\LeaveStatus;
 use App\Enums\Rochi\LeaveType;
 use App\Models\Rochi\LeaveRequest;
 use App\Models\User;
+use App\Services\Rochi\FieldTripService;
 use App\Services\Rochi\LeaveService;
 use Closure;
 use Filament\Actions\Action;
@@ -55,14 +56,14 @@ class LeaveApprovals extends EmployeePage implements HasTable
 
         return [
             Action::make('record')
-                ->label('Catat cuti karyawan')
+                ->label('Catat izin atau dinas')
                 ->visible(static fn () => self::isSuperadmin())
-                ->modalHeading('Catat sakit, izin, atau cuti')
+                ->modalHeading('Catat izin atau dinas luar')
                 ->modalDescription('Langsung disetujui, tampil di kalender orangnya, dan orangnya mendapat notifikasi.')
                 ->modalSubmitActionLabel('Simpan')
                 ->form([
                     Select::make('user_id')->label('Karyawan')->options(static fn () => $employees()->pluck('name', 'id'))->searchable()->required(),
-                    Radio::make('type')->label('Jenis')->options(LeaveType::class)->default(LeaveType::Annual->value)->inline()->inlineLabel(false)->required(),
+                    Radio::make('type')->label('Jenis')->options(LeaveType::class)->default(LeaveType::Annual->value)->inline()->inlineLabel(false)->live()->required(),
                     DatePicker::make('start_date')
                         ->label('Dari tanggal')
                         ->live()
@@ -71,7 +72,7 @@ class LeaveApprovals extends EmployeePage implements HasTable
                         ->rule(static fn (Get $get) => static function (string $attribute, mixed $value, Closure $fail) use ($get, $employees) {
                             $employee = $employees()->firstWhere('id', (int) $get('user_id'));
 
-                            if ($employee && $get('end_date') && app(LeaveService::class)->overlaps($employee, $value, $get('end_date'))) {
+                            if ($employee && $get('end_date') && $get('type') && app(LeaveService::class)->overlaps($employee, $value, $get('end_date'), LeaveService::type($get('type')))) {
                                 $fail("{$employee->name} sudah punya pengajuan di tanggal ini.");
                             }
                         }),
@@ -80,13 +81,14 @@ class LeaveApprovals extends EmployeePage implements HasTable
                         ->afterOrEqual('start_date')
                         ->validationMessages(['after_or_equal' => 'Tidak boleh sebelum tanggal mulai.'])
                         ->required(),
-                    TextInput::make('reason')->label('Keterangan')->placeholder('Misalnya cuti tahunan')->required()->maxLength(300),
+                    ...LeaveRequests::tripFields(static fn () => FieldTripService::projectsFor(auth()->user())),
+                    TextInput::make('reason')->label('Keterangan')->placeholder('Misalnya cuti tahunan atau pasang panel')->required()->maxLength(300),
                 ])
                 ->action(static function (array $data, LeaveService $service) {
                     $employee = User::query()->findOrFail($data['user_id']);
                     $service->record(auth()->user(), $employee, $data);
 
-                    Notification::make()->success()->title(LeaveType::from($data['type'])->getLabel() . " {$employee->name} tercatat")->send();
+                    Notification::make()->success()->title(LeaveService::type($data['type'])->getLabel() . " {$employee->name} tercatat")->send();
                 }),
         ];
     }
@@ -98,8 +100,8 @@ class LeaveApprovals extends EmployeePage implements HasTable
             ->button()
             ->color($status === LeaveStatus::Approved ? 'primary' : 'gray')
             ->visible(static fn (LeaveRequest $record) => $record->status !== $status && LeaveService::canDecide(auth()->user(), $record))
-            ->modalHeading(static fn (LeaveRequest $record) => "{$label} {$record->type->value} {$record->user->name}?")
-            ->modalDescription(static fn (LeaveRequest $record) => "{$record->period()}. {$record->reason}")
+            ->modalHeading(static fn (LeaveRequest $record) => "{$label} " . lcfirst($record->type->getLabel()) . " {$record->user->name}?")
+            ->modalDescription(static fn (LeaveRequest $record) => implode('. ', array_filter([$record->period(), $record->tripDetail(), $record->reason])))
             ->modalSubmitActionLabel($label)
             ->form([
                 TextInput::make('note')
@@ -115,7 +117,7 @@ class LeaveApprovals extends EmployeePage implements HasTable
             });
 
         return $table
-            ->query(static fn () => LeaveRequest::query()->with(['user', 'decider', 'company']))
+            ->query(static fn () => LeaveRequest::query()->with(['user', 'decider', 'company', 'project']))
             ->defaultSort('start_date', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('user.name')->label('Nama')->searchable()->weight('medium'),
@@ -135,6 +137,6 @@ class LeaveApprovals extends EmployeePage implements HasTable
 
     protected function getViewData(): array
     {
-        return ['intro' => 'Setujui atau tolak pengajuan sakit, izin, dan cuti. Keputusan masih bisa diganti lewat Filter.'];
+        return ['intro' => 'Setujui atau tolak pengajuan sakit, izin, cuti, dan dinas luar. Dinas luar yang ditolak membuat absennya di luar kantor tidak dihitung hadir. Keputusan masih bisa diganti lewat Filter.'];
     }
 }

@@ -60,7 +60,7 @@
                 <a class="portal-tile" href="{{ LeaveRequests::getUrl() }}">
                     <span class="portal-icon"><x-filament::icon icon="heroicon-s-calendar" class="h-7 w-7" /></span>
                     <span class="portal-tile-text">
-                        <span class="portal-tile-name">Sakit, izin, dan cuti</span>
+                        <span class="portal-tile-name">Izin dan dinas luar</span>
                         <strong>{{ $pendingLeaves }}</strong>
                         <span class="portal-small">menunggu persetujuan</span>
                     </span>

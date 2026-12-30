@@ -2,6 +2,7 @@
 
 namespace App\Filament\Company\Pages\Rochi;
 
+use App\Enums\Rochi\DayStatus;
 use App\Enums\Rochi\MemberType;
 use App\Models\Rochi\Attendance;
 use App\Models\Rochi\EmployeeSetting;
@@ -98,13 +99,18 @@ class AttendanceHistory extends EmployeePage implements HasTable
             'blanks' => $first->dayOfWeekIso - 1,
             'days' => collect(range(1, $first->daysInMonth))->map(function (int $number) use ($first, $statuses, $timezone, $redDates) {
                 $date = $first->copy()->setDay($number)->toDateString();
-                ['record' => $record, 'status' => $status, 'note' => $note] = $statuses[$date];
+                ['record' => $record, 'status' => $status, 'isTrip' => $isTrip, 'note' => $note] = $statuses[$date];
 
                 return [
                     'number' => $number,
                     'isRed' => in_array($date, $redDates, true) || Carbon::parse($date)->isSunday(),
                     'status' => $status,
-                    'note' => $note,
+                    'note' => implode(', ', array_filter([$isTrip ? $record->tripText() : null, $note])),
+                    'mark' => match (true) {
+                        $status === DayStatus::Late => 'telat',
+                        $isTrip => 'dinas',
+                        default => null,
+                    },
                     'name' => Carbon::parse($date)->locale('id')->translatedFormat('l, j F'),
                     'in' => $record?->in_at->timezone($timezone)->format('H:i'),
                     'out' => $record?->out_at?->timezone($timezone)->format('H:i'),

@@ -77,7 +77,7 @@ class Overview extends Page
             'day' => $has(PortalApp::Attendance) ? app(AttendanceService::class)->day($user) : null,
             'team' => $isSuperadmin ? app(TeamAttendance::class)->week($company) : null,
             'schedule' => $isSuperadmin ? $this->schedule() : null,
-            'present' => EmployeeAttendance::canAccess() ? Attendance::query()->whereDate('date', company_today()->toDateString())->count() : null,
+            'present' => EmployeeAttendance::canAccess() ? Attendance::query()->counted()->whereDate('date', company_today()->toDateString())->count() : null,
             'cash' => $has(PortalApp::Cash) ? $this->cash() : null,
             'projects' => $has(PortalApp::Projects)
                 ? Project::query()->with(['tasks', 'client'])->where('status', ProjectStatus::Active)->orderBy('end_date')->get()

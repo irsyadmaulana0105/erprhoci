@@ -36,13 +36,14 @@ class AttendanceTable
             ->url(static fn (Attendance $record) => $record->mapUrl($side), shouldOpenInNewTab: true);
 
         return $table
+            ->modifyQueryUsing(static fn (Builder $query) => $query->with('trip'))
             ->defaultSort('in_at', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('date')->label('Tanggal')->date('j M Y')->sortable(),
                 Tables\Columns\TextColumn::make('user.name')->label('Nama')->searchable($showsNames)->weight('medium')->visible($showsNames),
                 $time('in', 'Masuk'),
                 $time('out', 'Pulang')->placeholder('Belum absen'),
-                Tables\Columns\TextColumn::make('duration')->label('Lama')->state(static fn (Attendance $record) => $record->duration())->description(static fn (Attendance $record) => implode('. ', array_filter([$record->lateText(), $record->correction])) ?: null)->wrap(),
+                Tables\Columns\TextColumn::make('duration')->label('Lama')->state(static fn (Attendance $record) => $record->duration())->description(static fn (Attendance $record) => implode('. ', array_filter([$record->tripText(), $record->lateText(), $record->correction])) ?: null)->wrap(),
                 Tables\Columns\TextColumn::make('activity')
                     ->label('Jurnal')
                     ->visible($showsJournal)
@@ -82,15 +83,18 @@ class AttendanceTable
                     ->label('Koreksi jam')
                     ->visible(static fn (Attendance $record) => $showsNames && self::isSuperadmin($record))
                     ->modalHeading(static fn (Attendance $record) => "Koreksi absen {$record->user->name}")
+                    ->modalDescription(static fn (Attendance $record) => $record->isRefused() ? 'Dinas luarnya ditolak. Kalau jamnya Anda koreksi, absen ini dihitung hadir sebagai absen kantor.' : null)
                     ->modalSubmitActionLabel('Simpan koreksi')
                     ->fillForm(static fn (Attendance $record) => $record->only(['in_at', 'out_at']))
                     ->form(self::timeFields('Misalnya lupa absen pulang'))
                     ->action(static function (Attendance $record, array $data) {
                         abort_unless(self::isSuperadmin($record), 403);
+                        $trip = $record->isRefused() ? null : $record->trip;
                         $record->update([
+                            'leave_request_id' => $trip?->id,
                             'in_at' => $data['in_at'],
                             'out_at' => $data['out_at'],
-                            'late_minutes' => app(AttendanceCalendar::class)->lateMinutes($record->user, $record->member_type, Carbon::parse($data['in_at']), $record->date->toDateString()),
+                            'late_minutes' => app(AttendanceCalendar::class)->lateMinutes($record->user, $record->member_type, Carbon::parse($data['in_at']), $record->date->toDateString(), $trip?->start_time),
                             'correction' => AttendanceService::correctionNote('Dikoreksi', auth()->user(), $data['reason']),
                         ]);
                     }),

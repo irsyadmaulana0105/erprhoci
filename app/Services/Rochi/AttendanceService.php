@@ -5,6 +5,7 @@ namespace App\Services\Rochi;
 use App\Enums\Rochi\MemberType;
 use App\Models\Employeeship;
 use App\Models\Rochi\Attendance;
+use App\Models\Rochi\LeaveRequest;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -56,7 +57,7 @@ class AttendanceService
         ];
     }
 
-    public function clockIn(User $user, float $latitude, float $longitude, int $accuracy, ?string $place = null): bool
+    public function clockIn(User $user, float $latitude, float $longitude, int $accuracy, ?string $place = null, ?LeaveRequest $trip = null): bool
     {
         if ($this->current($user)) {
             return false;
@@ -71,7 +72,8 @@ class AttendanceService
                 'user_id' => $user->id,
                 'member_type' => $type,
                 'date' => $date,
-                'late_minutes' => app(AttendanceCalendar::class)->lateMinutes($user, $type, $now, $date),
+                'late_minutes' => app(AttendanceCalendar::class)->lateMinutes($user, $type, $now, $date, $trip?->start_time),
+                'leave_request_id' => $trip?->id,
                 'in_at' => $now,
                 'in_latitude' => $latitude,
                 'in_longitude' => $longitude,
@@ -95,13 +97,16 @@ class AttendanceService
         abort_unless($owner->ownsCompany($company) && Employeeship::query()->whereBelongsTo($company)->whereBelongsTo($employee)->exists(), 403);
 
         $date = $inAt->copy()->timezone(company_now()->timezone)->toDateString();
+        $trip = app(FieldTripService::class)->between($employee, $date, $date);
+        $trip = $trip?->isPending() ? null : $trip;
 
         try {
             return Attendance::create([
                 'user_id' => $employee->id,
                 'member_type' => $type,
                 'date' => $date,
-                'late_minutes' => app(AttendanceCalendar::class)->lateMinutes($employee, $type, $inAt, $date),
+                'late_minutes' => app(AttendanceCalendar::class)->lateMinutes($employee, $type, $inAt, $date, $trip?->start_time),
+                'leave_request_id' => $trip?->id,
                 'in_at' => $inAt,
                 'out_at' => $outAt,
                 'correction' => self::correctionNote('Ditambahkan', $owner, $reason),

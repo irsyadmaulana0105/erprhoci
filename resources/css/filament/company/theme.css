@@ -39,6 +39,7 @@
     @apply divide-gray-200/80;
 }
 
+.dark .fi-sidebar .fi-badge { color: #f7f9fb !important; }
 .fi-badge {
     display: inline-flex;
 }
