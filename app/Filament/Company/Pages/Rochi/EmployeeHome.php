@@ -108,7 +108,7 @@ class EmployeeHome extends EmployeePage
 
             return [
                 'name' => $date->locale('id')->translatedFormat('l, j M'),
-                'time' => $record ? $record->in_at->timezone($timezone)->format('H:i') . ($record->out_at ? ' sampai ' . $record->out_at->timezone($timezone)->format('H:i') : ', belum absen pulang') : null,
+                'time' => $record ? $record->in_at->timezone($timezone)->format('H:i') . ($record->out_at ? ' sampai ' . $record->out_at->timezone($timezone)->format('H:i') : ', belum pulang') : null,
                 'isToday' => $date->isSameDay($today),
             ];
         }, range(0, (int) $start->diffInDays($today)));

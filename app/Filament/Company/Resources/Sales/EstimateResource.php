@@ -355,19 +355,9 @@ class EstimateResource extends Resource
             ->defaultSort('expiration_date')
             ->columns([
                 Columns::id(),
-                Tables\Columns\TextColumn::make('status')
-                    ->badge()
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('expiration_date')
-                    ->label('Berlaku sampai')
-                    ->asRelativeDay()
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('date')
-                    ->label('Tanggal')
-                    ->date()
-                    ->sortable(),
                 Tables\Columns\TextColumn::make('estimate_number')
                     ->label('Nomor')
+                    ->weight('medium')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('client.name')
@@ -375,6 +365,17 @@ class EstimateResource extends Resource
                     ->sortable()
                     ->searchable()
                     ->hiddenOn(EstimatesRelationManager::class),
+                Tables\Columns\TextColumn::make('date')
+                    ->label('Tanggal')
+                    ->date('j M Y')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('expiration_date')
+                    ->label('Berlaku sampai')
+                    ->date('j M Y')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('status')
+                    ->badge()
+                    ->searchable(),
                 Tables\Columns\TextColumn::make('total')
                     ->currencyWithConversion(static fn (Estimate $record) => $record->currency_code)
                     ->sortable()
@@ -401,6 +402,8 @@ class EstimateResource extends Resource
             ])
             ->headerActions([
                 Tables\Actions\ExportAction::make()
+                    ->label('Ekspor')
+                    ->color('gray')
                     ->exporter(EstimateExporter::class),
             ])
             ->actions([

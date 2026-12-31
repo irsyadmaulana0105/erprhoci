@@ -9,11 +9,12 @@
     $rulesShown = $isSuperadmin && $day;
     $hasProjects = in_array(PortalApp::Projects, $apps, true);
     $tiles = [
-        PortalApp::Documents->value => ['heroicon-s-document-text', array_sum(array_column($documents, 'unsent')), 'surat belum dikirim', 'Buka dokumen'],
-        PortalApp::Attendance->value => ['heroicon-s-clock', ...($present !== null ? [$present, 'orang absen masuk'] : [$day['in'] ?? 'Belum', match (true) { ! ($day['in'] ?? null) => 'absen masuk', $day['isYesterday'] => 'masuk kemarin, belum pulang', default => 'jam masuk Anda' }]), $isSuperadmin ? 'Kelola absen' : 'Buka absen'],
-        PortalApp::Projects->value => ['heroicon-s-chart-bar-square', $projects->count(), $lateProjects ? "berjalan, {$lateProjects} terlambat" : 'proyek berjalan', 'Buka proyek'],
-        PortalApp::Cash->value => ['heroicon-s-banknotes', $cash ? $this::shortMoney($cash['difference']) : null, 'selisih kas bulan ini', 'Buka catatan kas'],
+        PortalApp::Documents->value => ['heroicon-s-document-text', array_sum(array_column($documents, 'unsent')), 'surat belum dikirim'],
+        PortalApp::Attendance->value => ['heroicon-s-clock', ...($present !== null ? [$present, 'orang absen masuk'] : [$day['in'] ?? 'Belum', match (true) { ! ($day['in'] ?? null) => 'absen masuk', $day['isYesterday'] => 'masuk kemarin, belum pulang', default => 'jam masuk Anda' }])],
+        PortalApp::Projects->value => ['heroicon-s-chart-bar-square', $projects->count(), $lateProjects ? "berjalan, {$lateProjects} terlambat" : 'proyek berjalan'],
+        PortalApp::Cash->value => ['heroicon-s-banknotes', $cash ? $this::shortMoney($cash['difference']) : null, 'selisih kas bulan ini'],
     ];
+    $todoShown = 5;
 @endphp
 
 <x-filament-panels::page>
@@ -37,38 +38,54 @@
             <p class="portal-warning"><x-filament::icon icon="heroicon-m-exclamation-triangle" class="h-5 w-5" />{{ $backup['text'] }}</p>
         @endif
 
-        <nav aria-label="Aplikasi" class="portal-tiles">
-            @foreach ($apps as $app)
-                @php([$icon, $figure, $note, $open] = $tiles[$app->value])
-                <a id="app-{{ $app->path() }}" class="portal-tile" href="{{ $app->getUrl($company) }}">
-                    <span class="portal-icon"><x-filament::icon :icon="$icon" class="h-7 w-7" /></span>
-                    <span class="portal-tile-text">
-                        <span class="portal-tile-name">{{ $app->getLabel() }}</span>
-                        <strong @class(['is-long' => mb_strlen((string) $figure) > 6])>{{ $figure }}</strong>
-                        <span class="portal-small">{{ $note }}</span>
-                    </span>
-                    <span class="portal-open">{{ $open }}</span>
-                </a>
-            @endforeach
-            @if (Users::canAccess())
-                <a id="app-pengguna" class="portal-tile" href="{{ Users::getUrl() }}">
-                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-users" class="h-7 w-7" /></span>
-                    <span class="portal-tile-text">
-                        <span class="portal-tile-name">Data karyawan</span>
-                        <strong>{{ $company->allUsers()->count() }}</strong>
-                        <span class="portal-small">akun terdaftar</span>
-                    </span>
-                    <span class="portal-open">Buka data karyawan</span>
-                </a>
+        <div @class(['portal-start', 'has-todo' => $todo !== null])>
+            @if ($todo !== null)
+                <section class="portal-card" aria-labelledby="todo-heading">
+                    <h2 id="todo-heading">Perlu ditangani @if ($todo->isNotEmpty())<span>({{ $todo->count() }})</span>@endif</h2>
+                    @if ($todo->isEmpty())
+                        <p>Tidak ada yang terlambat atau jatuh tempo dalam {{ $daysBefore }} hari ke depan.</p>
+                    @else
+                        @include('filament.company.rochi.todo-list', ['items' => $todo->take($todoShown)])
+                        @if ($todo->count() > $todoShown)
+                            <details class="portal-more">
+                                <summary>Tampilkan {{ $todo->count() - $todoShown }} lainnya</summary>
+                                @include('filament.company.rochi.todo-list', ['items' => $todo->skip($todoShown)])
+                            </details>
+                        @endif
+                    @endif
+                </section>
             @endif
-        </nav>
+
+            @if ($apps !== [] || Users::canAccess())
+                <nav aria-labelledby="apps-heading" class="portal-card">
+                    <h2 id="apps-heading">Aplikasi</h2>
+                    <div class="portal-apps">
+                        @foreach ($apps as $app)
+                            @php([$icon, $figure, $note] = $tiles[$app->value])
+                            <a id="app-{{ $app->path() }}" class="portal-app" href="{{ $app->getUrl($company) }}">
+                                <span class="portal-icon"><x-filament::icon :icon="$icon" class="h-6 w-6" /></span>
+                                <span><span class="portal-app-name">{{ $app->getLabel() }}</span><span class="portal-small">{{ $note }}</span></span>
+                                <strong>{{ $figure }}</strong>
+                            </a>
+                        @endforeach
+                        @if (Users::canAccess())
+                            <a id="app-pengguna" class="portal-app" href="{{ Users::getUrl() }}">
+                                <span class="portal-icon"><x-filament::icon icon="heroicon-s-users" class="h-6 w-6" /></span>
+                                <span><span class="portal-app-name">Data karyawan</span><span class="portal-small">akun terdaftar</span></span>
+                                <strong>{{ $company->allUsers()->count() }}</strong>
+                            </a>
+                        @endif
+                    </div>
+                </nav>
+            @endif
+        </div>
 
         @if ($schedule)
             @include('filament.company.rochi.schedule-card')
         @endif
 
-        <div @class(['portal-cols', 'has-main' => $cash || $documents || $showsAttention, 'has-side' => $rulesShown || $hasProjects])>
-            @if ($cash || $documents || $showsAttention)
+        <div @class(['portal-cols', 'has-main' => $cash || $documents, 'has-side' => $rulesShown || $hasProjects])>
+            @if ($cash || $documents)
                 <div class="portal-main">
                     @if ($cash)
                         <section class="portal-card" aria-labelledby="cash-heading">
@@ -140,37 +157,6 @@
                                     </li>
                                 @endforeach
                             </ul>
-                        </section>
-                    @endif
-
-                    @if ($showsAttention)
-                        <section class="portal-card" aria-labelledby="attention-heading">
-                            <h2 id="attention-heading">Perlu ditindaklanjuti</h2>
-                @if ($lateItems->isEmpty() && $upcomingItems->isEmpty())
-                    <p class="mt-3 text-sm text-gray-700 dark:text-gray-300">
-                        Tidak ada yang terlambat atau jatuh tempo dalam {{ $daysBefore }} hari ke depan.
-                    </p>
-                @endif
-
-                @foreach (['Terlambat' => $lateItems, 'Segera' => $upcomingItems] as $heading => $items)
-                    @if ($items->isNotEmpty())
-                        <h3 @class([
-                            'mt-5 text-sm font-semibold',
-                            'text-danger-700 dark:text-danger-400' => $heading === 'Terlambat',
-                            'text-gray-700 dark:text-gray-300' => $heading === 'Segera',
-                        ])>{{ $heading }} ({{ $items->count() }})</h3>
-                        <ul class="mt-2 divide-y divide-gray-300 border-y border-gray-300 dark:divide-gray-700 dark:border-gray-700">
-                            @foreach ($items as $item)
-                                <li>
-                                    <a href="{{ $item->url }}" class="flex min-h-11 flex-col gap-x-6 gap-y-1 py-3 hover:bg-primary-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600 sm:flex-row sm:items-baseline sm:px-3 dark:hover:bg-gray-800">
-                                        <span class="w-28 shrink-0 text-sm text-gray-600 dark:text-gray-400">{{ $item->label }}</span>
-                                        <span class="min-w-0 flex-1 break-words"><strong class="block font-medium">{{ $item->title }}</strong><span class="portal-small">{{ $item->detail }}</span></span>
-                                    </a>
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
-                @endforeach
                         </section>
                     @endif
                 </div>

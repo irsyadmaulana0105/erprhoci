@@ -11,6 +11,7 @@ use App\Models\Rochi\ProjectTask;
 use App\Models\User;
 use App\Services\Rochi\TaskService;
 use App\Services\Rochi\TeamService;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function Pest\Livewire\livewire;
 
@@ -69,7 +70,7 @@ it('reports progress, tells the giver when done and fills the journal', function
     $task = ProjectTask::sole();
 
     ($this->loginAs)($this->budi);
-    expect(fn () => app(TaskService::class)->report($this->budi, $task, 100, null))->toThrow(Symfony\Component\HttpKernel\Exception\HttpException::class);
+    expect(fn () => app(TaskService::class)->report($this->budi, $task, 100, null))->toThrow(HttpException::class);
 
     ($this->loginAs)($this->sari);
     Attendance::create(['user_id' => $this->sari->id, 'member_type' => 'magang', 'date' => company_today(), 'in_at' => now(), 'in_latitude' => 0, 'in_longitude' => 0, 'in_accuracy' => 5]);
@@ -79,6 +80,7 @@ it('reports progress, tells the giver when done and fills the journal', function
     livewire(EmployeeHome::class)->mountAction('journal')->assertActionDataSet(['activity' => 'Foto katalog, progres 50%. Enam foto jadi.']);
 
     livewire(MyTasks::class)->callTableAction('finish', $task);
+    livewire(MyTasks::class)->assertCanNotSeeTableRecords([$task])->set('status', 'done')->assertCanSeeTableRecords([$task]);
     expect($task->fresh())->progress->toBe(100)->result->toBe('Enam foto jadi.')
         ->and($this->testUser->notifications()->sole()->data['title'])->toBe('Sari Uji menyelesaikan tugas');
 

@@ -15,6 +15,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Url;
 
 class MyTasks extends EmployeePage implements HasTable
 {
@@ -26,7 +27,15 @@ class MyTasks extends EmployeePage implements HasTable
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-check';
 
-    protected static string $view = 'filament.company.rochi.tasks';
+    protected static string $view = 'filament.company.rochi.my-tasks';
+
+    #[Url]
+    public string $status = 'open';
+
+    public function updatedStatus(): void
+    {
+        $this->resetPage();
+    }
 
     public static function feature(): EmployeeFeature
     {
@@ -56,12 +65,12 @@ class MyTasks extends EmployeePage implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(static fn () => ProjectTask::query()->with(['project', 'author'])->where('assigned_to', auth()->id()))
+            ->query(fn () => $this->tasks($this->status === 'done')->with(['project', 'author']))
             ->defaultSort('end_date')
             ->contentGrid(['lg' => 2])
             ->columns([
                 Tables\Columns\Layout\Stack::make([
-                    Tables\Columns\TextColumn::make('name')->weight('semibold')->size('base')->wrap()->searchable(),
+                    Tables\Columns\TextColumn::make('name')->weight('semibold')->size('base')->wrap()->searchable(ProjectTask::query()->where('assigned_to', auth()->id())->count() > 5),
                     Tables\Columns\TextColumn::make('source')->state(static fn (ProjectTask $record) => $record->project ? "Proyek {$record->project->name}" : ($record->created_by === auth()->id() ? 'Tugas harian, ditambah sendiri' : 'Tugas harian dari ' . ($record->author?->name ?? 'admin')))->color('gray')->wrap(),
                     Tables\Columns\TextColumn::make('notes')->placeholder('Tanpa petunjuk')->wrap(),
                     Tables\Columns\TextColumn::make('state')
@@ -71,17 +80,6 @@ class MyTasks extends EmployeePage implements HasTable
                         ->wrap(),
                     Tables\Columns\TextColumn::make('result')->formatStateUsing(static fn (string $state) => "Laporan: {$state}")->placeholder('Belum ada laporan')->color('gray')->wrap(),
                 ])->space(2),
-            ])
-            ->filters([
-                Tables\Filters\SelectFilter::make('state')
-                    ->label('Status')
-                    ->options(['open' => 'Belum selesai', 'done' => 'Selesai'])
-                    ->default('open')
-                    ->query(static fn (Builder $query, array $data) => match ($data['value'] ?? null) {
-                        'open' => $query->unfinished(),
-                        'done' => $query->where('progress', 100),
-                        default => $query,
-                    }),
             ])
             ->actions([
                 Tables\Actions\Action::make('report')
@@ -123,12 +121,25 @@ class MyTasks extends EmployeePage implements HasTable
                     }),
             ])
             ->emptyStateIcon('heroicon-o-clipboard-document-check')
-            ->emptyStateHeading('Tidak ada tugas yang belum selesai')
-            ->emptyStateDescription('Tugas dari admin muncul di sini. Anda juga bisa menambah tugas sendiri.');
+            ->emptyStateHeading(fn () => $this->status === 'done' ? 'Belum ada tugas yang selesai' : 'Tidak ada tugas yang belum selesai')
+            ->emptyStateDescription(fn () => $this->status === 'done' ? 'Tugas yang progresnya 100% pindah ke sini.' : 'Tugas dari admin muncul di sini. Anda juga bisa menambah tugas sendiri.');
     }
 
     protected function getViewData(): array
     {
-        return ['intro' => 'Laporkan progres sebelum absen pulang. Untuk magang, tugas yang dilaporkan hari ini otomatis menjadi isi awal jurnal.'];
+        return [
+            'intro' => 'Laporkan progres sebelum absen pulang. Untuk magang, tugas yang dilaporkan hari ini otomatis menjadi isi awal jurnal.',
+            'tabs' => [
+                'open' => ['Belum selesai', $this->tasks(false)->count()],
+                'done' => ['Selesai', $this->tasks(true)->count()],
+            ],
+        ];
+    }
+
+    private function tasks(bool $isDone): Builder
+    {
+        $query = ProjectTask::query()->where('assigned_to', auth()->id());
+
+        return $isDone ? $query->where('progress', 100) : $query->unfinished();
     }
 }

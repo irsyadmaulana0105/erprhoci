@@ -1,18 +1,18 @@
-/* Menu portal, disusun mengikuti contoh dashboard dari pemilik dengan warna navy, teal, dan amber. */
+/* Menu portal. Biru, hitam, abu, dan titik diambil dari company profile RHOCI. */
 .portal {
     --surface: #ffffff;
-    --ink: #0a1a2f;
-    --soft: #475a6b;
-    --rule: #d5e0e6;
-    --well: #e3f2f0;
-    --track: #dbe7ea;
-    --accent: #0b6f67;
-    --in: #008f8f;
+    --ink: #111316;
+    --soft: #4a515b;
+    --rule: #d4d7dd;
+    --well: #e6eff8;
+    --track: #dfe3e8;
+    --accent: #0f63b0;
+    --in: #0f63b0;
     --out: #c2603a;
     --late: #b42318;
-    --day-ok: #0a8f86;
+    --day-ok: #1668b5;
     --day-late: #b97700;
-    --day-leave: #4f7fd1;
+    --day-leave: #8a5bbd;
     --day-absent: #c8372d;
     display: grid;
     gap: 1.25rem;
@@ -20,23 +20,23 @@
 }
 
 .dark .portal {
-    --surface: #132740;
-    --ink: #f7f9fb;
-    --soft: #b5c4d4;
-    --rule: #2a4466;
-    --well: #1e3553;
-    --track: #2a4466;
-    --accent: #f5b544;
-    --in: #00a5a5;
+    --surface: #1b1e23;
+    --ink: #f7f8fa;
+    --soft: #b9bfc8;
+    --rule: #3a4048;
+    --well: #2b3037;
+    --track: #3a4048;
+    --accent: #7db7ee;
+    --in: #4a97e0;
     --out: #d9764f;
     --late: #f0776b;
-    --day-ok: #0f9f95;
+    --day-ok: #3f8ed8;
     --day-late: #c98d12;
-    --day-leave: #5b8def;
+    --day-leave: #a27bd6;
     --day-absent: #e0584c;
 }
 
-.portal :is(h1, h2, .portal-clock, .portal-tile strong, .portal-ring strong) { font-family: 'IBM Plex Sans', Inter, sans-serif; }
+.portal :is(h1, h2, .portal-clock, .portal-ring strong) { font-family: Montserrat, Inter, sans-serif; }
 .portal h2 { font-size: 1.125rem; font-weight: 600; }
 .portal a:focus-visible, .portal summary:focus-visible, .portal-month:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .portal-small { color: var(--soft); font-size: 0.875rem; }
@@ -44,59 +44,57 @@
 .portal-warning svg { flex: none; margin-top: 0.125rem; }
 .portal-link, .portal-card-head a, .portal-new { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
 
-.portal-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
-.portal-top h1 { font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.125rem); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
-.portal-top > div > p { margin-top: 0.25rem; color: var(--soft); }
-.portal-clock { font-size: clamp(2rem, 1.5rem + 2vw, 3rem); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+/* Kepala menu portal: biru bertitik hitam dari sampul company profile. Titiknya hanya di ruang kosong, tidak di belakang tulisan. */
+.portal-top { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; overflow: hidden; border-radius: 0.375rem; padding: 1.25rem; background: #0f63b0; color: #ffffff; }
+.portal-top h1 { font-size: clamp(1.375rem, 1.1rem + 1.4vw, 2.125rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.portal-top > div > p { margin-top: 0.25rem; color: #e2edf8; }
+.portal-top > * { position: relative; }
+.portal .portal-clock { font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.75rem); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 
-/* Kartu aplikasi */
-.portal-tiles { display: grid; gap: 1rem; }
-
-.portal-tile {
-    display: grid;
-    grid-template: 'icon name figure' auto 'icon note figure' auto 'open open open' auto / auto minmax(0, 1fr) auto;
-    align-content: space-between;
-    align-items: center;
-    gap: 0 0.875rem;
-    min-width: 0;
-    border-radius: 1.25rem;
-    padding: 0.875rem;
-    background: var(--surface);
-    transition: background-color 150ms, transform 200ms;
+@media (min-width: 768px) {
+    .portal-top { padding: 1.75rem; }
+    .portal-top::before { content: ''; position: absolute; inset: 0 11rem 0 auto; width: 15rem; background: radial-gradient(circle, #111316 0 4.5px, transparent 5px) 0 0 / 2.5rem 2.5rem repeat round; }
 }
 
-.portal-tile:active { transform: scale(0.98); }
+/* Yang harus ditangani lebih dulu, daftar aplikasi di sampingnya. */
+.portal-start { display: grid; gap: 1.25rem; align-items: start; }
+.portal-start > * { min-width: 0; }
+.portal-start h2 { font-size: 1.25rem; font-weight: 700; }
+.portal-start h2 span { color: var(--soft); font-weight: 600; }
 
-.portal-icon {
-    display: grid;
-    flex-shrink: 0;
-    grid-area: icon;
-    width: 3.5rem;
-    height: 3.5rem;
-    place-items: center;
-    border-radius: 0.875rem;
-    background: var(--stripe, var(--accent));
-    color: var(--stripe-ink, var(--surface));
-}
+.portal-todo { border-top: 1px solid var(--rule); }
+.portal-todo a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; align-items: baseline; border-bottom: 1px solid var(--rule); padding-block: 0.75rem; }
+.portal-todo strong { font-weight: 600; overflow-wrap: anywhere; }
+.portal-todo a:hover strong { text-decoration: underline; text-underline-offset: 0.25em; }
+.portal-todo .portal-small { grid-column: 1; }
+.portal-todo b { font-size: 0.875rem; font-weight: 600; color: var(--soft); }
+.portal-todo b.is-late { color: var(--late); }
+.portal-more summary { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent); cursor: pointer; font-weight: 600; }
+.portal-more .portal-todo { border-top: 0; }
+
+.portal-apps { display: grid; }
+.portal-app { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 0.875rem; align-items: center; min-height: 4rem; border-bottom: 1px solid var(--rule); padding-block: 0.625rem; }
+.portal-app:first-child { border-top: 1px solid var(--rule); }
+.portal-app:hover .portal-app-name { text-decoration: underline; text-underline-offset: 0.25em; }
+.portal-app:active { background: var(--well); }
+.portal-app-name { display: block; font-weight: 600; line-height: 1.3; }
+.portal-app strong { font-size: 1.125rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.portal-icon { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: 0.25rem; background: var(--stripe); color: var(--stripe-ink); }
+
+.portal-card.portal-pages { gap: 0 2.5rem; padding-block: 0.5rem; }
+.portal-pages .portal-app { border-block: 0; box-shadow: 0 1px 0 var(--rule); }
+.portal-pages .portal-icon { --stripe: #0f63b0; --stripe-ink: #ffffff; }
+@media (min-width: 768px) { .portal-card.portal-pages { grid-template-columns: 1fr 1fr; } }
 
 /* Satu garis warna di huruf R logo untuk tiap aplikasi. */
-#app-dokumen { --stripe: #1ec0ed; --stripe-ink: #0a1a2f; }
-#app-karyawan { --stripe: #6fbe44; --stripe-ink: #0a1a2f; }
+#app-dokumen { --stripe: #1ec0ed; --stripe-ink: #111316; }
+#app-karyawan { --stripe: #6fbe44; --stripe-ink: #111316; }
 #app-proyek { --stripe: #007f4e; --stripe-ink: #ffffff; }
-#app-opex-capex { --stripe: #a3b887; --stripe-ink: #0a1a2f; }
-#app-pengguna { --stripe: #c3c5ca; --stripe-ink: #0a1a2f; }
+#app-opex-capex { --stripe: #a3b887; --stripe-ink: #111316; }
+#app-pengguna { --stripe: #c3c5ca; --stripe-ink: #111316; }
 
-.portal-open { display: grid; min-height: 2.75rem; grid-area: open; margin-top: 0.875rem; place-items: center; border-radius: 0.75rem; background: var(--accent); color: var(--surface); font-size: 0.875rem; font-weight: 600; }
-.portal-tile-text { display: contents; }
-.portal-tile-name { grid-area: name; align-self: end; font-weight: 600; line-height: 1.3; }
-.portal-tile .portal-small { grid-area: note; align-self: start; line-height: 1.3; }
-.portal-tile strong { grid-area: figure; justify-self: end; font-size: 1.625rem; font-weight: 600; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.portal-tile strong.is-long { font-size: 1.25rem; }
-
-@media (min-width: 640px) {
-    .portal-tiles { grid-template-columns: repeat(auto-fit, minmax(11.25rem, 1fr)); }
-    .portal-tile { grid-template: 'icon figure' auto 'name name' auto 'note note' 1fr 'open open' auto / auto minmax(0, 1fr); gap: 0 0.5rem; padding: 1rem; }
-    .portal-tile-name { margin-top: 0.75rem; }
+@media (min-width: 1024px) {
+    .portal-start.has-todo { grid-template-columns: minmax(0, 1fr) 22rem; }
 }
 
 /* Susunan kartu */
@@ -107,7 +105,7 @@
     gap: 1rem;
     min-width: 0;
     align-content: start;
-    border-radius: 1.25rem;
+    border-radius: 0.375rem;
     padding: 1.25rem;
     background: var(--surface);
 }
@@ -154,15 +152,15 @@
     gap: 0.125rem;
     border-radius: 0.625rem;
     padding: 0.625rem 0.75rem;
-    background: #0a1a2f;
-    color: #f7f9fb;
+    background: #111316;
+    color: #f7f8fa;
     font-size: 0.8125rem;
     white-space: nowrap;
     visibility: hidden;
     pointer-events: none;
 }
 
-.dark .portal-tip { background: #0a1a2f; }
+.dark .portal-tip { background: #111316; }
 .portal-month.is-last .portal-tip { right: calc(50% + 0.75rem); left: auto; }
 .portal-month:is(:hover, :focus)::before { opacity: 0.6; }
 .portal-month:is(:hover, :focus) .portal-tip { visibility: visible; }
@@ -183,10 +181,10 @@
 .portal-new { flex-shrink: 0; }
 
 /* Kartu absen: satu-satunya kartu berwarna, karena ini yang dikerjakan tiap hari. */
-.portal-shift { --accent: #f5b544; background: #0b5f62 linear-gradient(145deg, #0b5f62 0%, #0a3d4f 55%, #0a1a2f 100%); color: #f7f9fb; }
+.portal-shift { --accent: #f5b544; background: #0f63b0; color: #f7f8fa; }
 
-.portal-button { display: flex; min-height: 3rem; align-items: center; justify-content: center; border-radius: 0.75rem; background: #f7f9fb; color: #0a1a2f; font-weight: 600; transition: background-color 150ms; }
-.portal-button:hover { background: #f5b544; }
+.portal-button { display: flex; min-height: 3rem; align-items: center; justify-content: center; border-radius: 0.375rem; background: #f7f8fa; color: #111316; font-weight: 600; transition: background-color 150ms; }
+.portal-button:hover { background: #e2edf8; }
 .portal-button:active { transform: translateY(1px); }
 
 /* Dashboard superadmin: kehadiran tim dan jadwal proyek. */
@@ -209,17 +207,17 @@
 .portal-schedule .rochi-gantt { --gantt-bg: var(--surface); --gantt-line: var(--rule); }
 
 /* Kartu aturan absen, hanya untuk superadmin. */
-.portal-shift .portal-button { background: #f5b544; }
-.portal-shift .portal-button:hover { background: #ffcb70; }
+.portal-shift .portal-button { background: #ffffff; }
+.portal-shift .portal-button:hover { background: #e2edf8; }
 .portal-rules { display: grid; }
 .portal-rules > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; border-bottom: 1px solid rgb(255 255 255 / 0.18); padding-block: 0.625rem; }
-.portal-rules dt { color: #d5eeee; }
+.portal-rules dt { color: #e2edf8; }
 .portal-rules dd { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .portal-rule-links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
-.portal-rule-links a { display: inline-flex; min-height: 2.75rem; align-items: center; color: #f7f9fb; font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
+.portal-rule-links a { display: inline-flex; min-height: 2.75rem; align-items: center; color: #f7f8fa; font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
 
 /* Progres proyek */
-.portal-ring { display: grid; justify-items: center; gap: 0.25rem; border-radius: 0.75rem; text-align: center; }
+.portal-ring { display: grid; justify-items: center; gap: 0.25rem; border-radius: 0.375rem; text-align: center; }
 .portal-ring-chart { position: relative; display: grid; width: 10.5rem; height: 10.5rem; margin-bottom: 0.5rem; place-items: center; }
 .portal-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .portal-ring circle { fill: none; stroke: var(--track); stroke-width: 10; }
@@ -249,9 +247,6 @@
     .portal-cols:not(.has-main) .portal-side { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
 }
 
-@media (hover: hover) { .portal-tile:hover { transform: translateY(-2px); } }
-
 @media (prefers-reduced-motion: reduce) {
     .portal *, .portal *::before { animation: none !important; transition: none !important; }
-    .portal-tile:hover { transform: none; }
 }

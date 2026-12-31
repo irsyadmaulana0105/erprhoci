@@ -6,7 +6,7 @@ use App\Models\Company;
 use Filament\Support\Colors\Color;
 
 /**
- * Tema navy, teal, amber. Lihat DESIGN.md untuk alasan tiap warna.
+ * Tema biru dan hitam dari company profile RHOCI. Lihat DESIGN.md untuk alasan tiap warna.
  */
 class PortalTheme
 {
@@ -30,25 +30,31 @@ class PortalTheme
     {
         return [
             'primary' => [
-                50 => '240, 250, 249',
-                100 => '212, 240, 236',
-                200 => '170, 224, 218',
-                300 => '120, 200, 192',
-                400 => '84, 190, 180',
-                500 => '23, 149, 138',
-                600 => '11, 111, 103',
-                700 => '10, 91, 86',
-                800 => '11, 73, 71',
-                900 => '12, 58, 58',
-                950 => '6, 36, 38',
+                50 => '239, 246, 253',
+                100 => '219, 234, 249',
+                200 => '183, 213, 242',
+                300 => '150, 196, 238',
+                400 => '125, 183, 238',
+                500 => '45, 127, 204',
+                600 => '15, 99, 176',
+                700 => '12, 82, 146',
+                800 => '13, 66, 115',
+                900 => '14, 53, 91',
+                950 => '9, 32, 56',
             ],
-            // array_replace, bukan spread: spread menomori ulang kunci 50 sampai 950.
-            'gray' => array_replace(Color::Slate, [
-                500 => '84, 98, 118',
-                800 => '30, 53, 83',
-                900 => '19, 39, 64',
-                950 => '10, 26, 47',
-            ]),
+            'gray' => [
+                50 => '247, 248, 250',
+                100 => '236, 238, 241',
+                200 => '223, 227, 232',
+                300 => '207, 211, 217',
+                400 => '170, 177, 187',
+                500 => '96, 103, 114',
+                600 => '74, 81, 91',
+                700 => '58, 64, 72',
+                800 => '43, 48, 55',
+                900 => '27, 30, 35',
+                950 => '17, 19, 22',
+            ],
             // Shade 600 digelapkan supaya teks dan tombol lolos kontras 4,5:1.
             'danger' => array_replace(Color::Red, [500 => '200, 45, 35', 600 => '180, 35, 24']),
             'success' => array_replace(Color::Green, [600 => '21, 128, 61']),

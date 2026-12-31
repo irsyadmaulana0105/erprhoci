@@ -26,7 +26,7 @@
                         <span class="sr-only">Jadwal</span>
                         <div aria-hidden="true">
                             @foreach ($chart->months() as $month)
-                                <span class="rochi-gantt-month" style="left: {{ $month['offset'] * $day }}px; width: {{ $month['days'] * $day }}px">{{ $month['label'] }}</span>
+                                <span class="rochi-gantt-month" style="left: {{ $month['offset'] * $day }}px; width: {{ $month['days'] * $day }}px"><span>{{ $month['label'] }}</span></span>
                             @endforeach
                             @foreach ($chart->weeks() as $week)
                                 <span class="rochi-gantt-week" style="left: {{ $week['offset'] * $day }}px">{{ $week['label'] }}</span>

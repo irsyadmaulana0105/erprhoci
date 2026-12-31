@@ -23,7 +23,7 @@
                                 <tr>
                                     <th scope="row">{{ $row['name'] }}<small>{{ $row['type'] }}</small></th>
                                     <td>{{ $row['hadir'] }}</td>
-                                    <td>{{ $row['terlambat'] }}@if ($row['lateMinutes'])<small>{{ $row['lateMinutes'] }} menit</small>@endif</td>
+                                    <td>{{ $row['terlambat'] }}@if ($row['lateMinutes'])<small>{{ AttendanceCalendar::hours($row['lateMinutes']) }}</small>@endif</td>
                                     <td>{{ $row['dinas'] }}</td>
                                     <td>{{ $row['sakit'] }}</td>
                                     <td>{{ $row['izin'] }}</td>

@@ -106,7 +106,7 @@ it('shows the superadmin the attendance rules instead of the clock button', func
 
     $this->get("{$url}/karyawan")->assertOk()->assertSee('Aturan absen')->assertSee('Belum diatur')->assertSee('Kantor utama')->assertSee('Atur jam absen')
         ->assertDontSee('Absen masuk')->assertDontSee('Riwayat absen')->assertDontSee("{$url}/karyawan/absen\"", false);
-    $this->get("{$url}/portal")->assertOk()->assertSee('Atur jam absen')->assertSee('Kelola absen')->assertDontSee('Absen masuk');
+    $this->get("{$url}/portal")->assertOk()->assertSee('Atur jam absen')->assertSee('orang absen masuk')->assertDontSee('Absen masuk');
 
     livewire(EmployeeSettings::class)->fillForm(['in_time' => '08:00', 'out_time' => '17:00', 'intern_in_time' => '09:00', 'tolerance' => 10])->call('save')->assertHasNoFormErrors();
     livewire(EmployeeHome::class)->assertSee('08:00 - 17:00')->assertSee('09:00 - 17:00')->assertSee('10 menit')->assertSee('Sen, Sel, Rab, Kam, Jum');
@@ -118,7 +118,7 @@ it('keeps one clock button for everyone else, admins included', function () {
 
     $this->actingAs(memberWith(['absensi'], 'admin'));
     $this->get("{$url}/karyawan")->assertOk()->assertSee('Absen masuk')->assertSee('Riwayat absen')->assertDontSee('Atur jam absen');
-    $this->get("{$url}/portal")->assertOk()->assertDontSee('Absen masuk')->assertSee('Buka absen')->assertDontSee('Atur jam absen');
+    $this->get("{$url}/portal")->assertOk()->assertDontSee('Absen masuk')->assertSeeHtml('id="app-karyawan"')->assertDontSee('Atur jam absen');
 });
 
 it('draws the project schedule and the last seven days of team attendance for the superadmin only', function () {
@@ -161,7 +161,7 @@ it('clocks in and out from the employee home, with the location check', function
     livewire(EmployeeHome::class)->assertSee('Absen hanya bisa di Kantor atau Workshop')->call('clock', 'in', -6.2, 106.8, 10)->assertNotified('Absen belum tercatat');
     expect(Attendance::count())->toBe(0);
 
-    livewire(EmployeeHome::class)->call('clock', 'in', -7.4478, 112.7183, 10)->assertSee('belum absen pulang')->assertSee('Ya, absen pulang');
+    livewire(EmployeeHome::class)->call('clock', 'in', -7.4478, 112.7183, 10)->assertSee('belum pulang')->assertSee('Ya, absen pulang');
     livewire(EmployeeHome::class)->call('clock', 'out', -7.4478, 112.7183, 10)->assertDontSee('Ya, absen pulang');
     expect(Attendance::sole()->out_at)->not->toBeNull();
 });

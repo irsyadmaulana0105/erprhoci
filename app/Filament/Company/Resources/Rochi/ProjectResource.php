@@ -2,11 +2,14 @@
 
 namespace App\Filament\Company\Resources\Rochi;
 
+use App\Enums\Rochi\PortalApp;
 use App\Enums\Rochi\ProjectStatus;
+use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Resources\Rochi\ProjectResource\Pages;
 use App\Filament\Company\Resources\Rochi\ProjectResource\RelationManagers;
 use App\Filament\Company\Resources\Rochi\ProjectResource\Widgets;
 use App\Models\Rochi\Project;
+use App\Services\Rochi\AppAccess;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Infolists;
@@ -48,6 +51,12 @@ class ProjectResource extends Resource
                         ->unique(ignoreRecord: true, modifyRuleUsing: static fn (Unique $rule) => $rule->where('company_id', auth()->user()->current_company_id)),
                     Forms\Components\Select::make('client_id')->label('Klien')->relationship('client', 'name')->searchable()->preload(),
                     Forms\Components\TextInput::make('location')->label('Lokasi')->maxLength(255),
+                    Forms\Components\TextInput::make('contract_value')
+                        ->label('Nilai kontrak')
+                        ->money()
+                        ->visible(static fn () => self::showsMoney())
+                        ->helperText('Kalau proyek dibuat dari penawaran dan ini kosong, dipakai total penawarannya.')
+                        ->columnSpanFull(),
                     Forms\Components\DatePicker::make('start_date')->label('Mulai')->default(static fn () => company_today()->toDateString())->required(),
                     Forms\Components\DatePicker::make('end_date')->label('Target selesai')->required()->afterOrEqual('start_date'),
                     Forms\Components\Select::make('status')->options(ProjectStatus::class)->default(ProjectStatus::Planned)->selectablePlaceholder(false)->required(),
@@ -59,6 +68,27 @@ class ProjectResource extends Resource
     public static function infolist(Infolist $infolist): Infolist
     {
         return $infolist->schema([
+            Infolists\Components\Section::make('Keuangan proyek')
+                ->visible(static fn () => self::showsMoney())
+                ->columns(['default' => 2, 'xl' => 4])
+                ->headerActions([
+                    Infolists\Components\Actions\Action::make('cash')
+                        ->label('Lihat transaksi')
+                        ->link()
+                        ->url(static fn (Project $record) => CashEntryResource::getUrl('index', ['tableFilters' => ['project_id' => ['value' => $record->id], 'period' => ['from' => '', 'until' => '']]])),
+                ])
+                ->schema([
+                    self::moneyEntry('contract', 'Nilai kontrak')
+                        ->placeholder('Belum diisi')
+                        ->helperText(static fn (Project $record) => $record->contract_value === null && $record->contractValue() !== null ? 'Dari total penawaran' : null),
+                    self::moneyEntry('received', 'Sudah diterima'),
+                    self::moneyEntry('spent', 'Biaya keluar')
+                        ->helperText(static fn (Project $record) => $record->finances()['unpaid'] ? 'Belum termasuk reimburse ' . Overview::money($record->finances()['unpaid']) : null),
+                    self::moneyEntry('left', 'Sisa setelah biaya')
+                        ->placeholder('Isi nilai kontrak dulu')
+                        ->color(static fn (Project $record) => $record->finances()['left'] < 0 ? 'danger' : null)
+                        ->helperText(static fn (Project $record) => $record->finances()['left'] < 0 ? 'Biaya melebihi nilai kontrak' : null),
+                ]),
             Infolists\Components\Section::make('Jadwal')
                 ->schema([
                     Infolists\Components\ViewEntry::make('gantt')->hiddenLabel()->view('filament.company.rochi.project-gantt'),
@@ -108,6 +138,24 @@ class ProjectResource extends Resource
             ])
             ->emptyStateHeading('Belum ada proyek')
             ->emptyStateDescription('Buat proyek, lalu isi tugas dan tanggalnya untuk mendapat grafik Gantt.');
+    }
+
+    /**
+     * Angka uang hanya untuk yang boleh membuka catatan kas.
+     */
+    private static function showsMoney(): bool
+    {
+        return AppAccess::allows(PortalApp::Cash);
+    }
+
+    private static function moneyEntry(string $key, string $label): Infolists\Components\TextEntry
+    {
+        return Infolists\Components\TextEntry::make("finance_{$key}")
+            ->label($label)
+            ->state(static fn (Project $record) => $record->finances()[$key])
+            ->formatStateUsing(static fn (int $state) => Overview::money($state))
+            ->weight('semibold')
+            ->size('lg');
     }
 
     public static function getRelations(): array

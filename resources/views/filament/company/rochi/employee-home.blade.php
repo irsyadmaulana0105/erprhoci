@@ -22,72 +22,48 @@
 
         @include($isSuperadmin ? 'filament.company.rochi.rules-card' : 'filament.company.rochi.clock-card')
 
-        <div class="portal-tiles">
+        <nav class="portal-card portal-pages" aria-label="Halaman karyawan">
             @if (MyTasks::canAccess())
-                <a class="portal-tile" href="{{ MyTasks::getUrl() }}">
-                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-clipboard-document-check" class="h-7 w-7" /></span>
-                    <span class="portal-tile-text">
-                        <span class="portal-tile-name">Tugas saya</span>
-                        <strong>{{ $taskCount }}</strong>
-                        <span class="portal-small">{{ $lateTaskCount ? "belum selesai, {$lateTaskCount} terlambat" : 'belum selesai' }}</span>
-                    </span>
-                    <span class="portal-open">Buka tugas</span>
+                <a class="portal-app" href="{{ MyTasks::getUrl() }}">
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-clipboard-document-check" class="h-6 w-6" /></span>
+                    <span><span class="portal-app-name">Tugas saya</span><span class="portal-small">{{ $lateTaskCount ? "belum selesai, {$lateTaskCount} terlambat" : 'belum selesai' }}</span></span>
+                    <strong>{{ $taskCount }}</strong>
                 </a>
             @endif
             @if ($leavesToReview !== null)
-                <a class="portal-tile" href="{{ LeaveApprovals::getUrl() }}">
-                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-check-badge" class="h-7 w-7" /></span>
-                    <span class="portal-tile-text">
-                        <span class="portal-tile-name">Persetujuan izin</span>
-                        <strong>{{ $leavesToReview }}</strong>
-                        <span class="portal-small">menunggu keputusan</span>
-                    </span>
-                    <span class="portal-open">Buka persetujuan</span>
+                <a class="portal-app" href="{{ LeaveApprovals::getUrl() }}">
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-check-badge" class="h-6 w-6" /></span>
+                    <span><span class="portal-app-name">Persetujuan izin</span><span class="portal-small">menunggu keputusan</span></span>
+                    <strong>{{ $leavesToReview }}</strong>
                 </a>
             @endif
             @if (! $isSuperadmin)
-                <a class="portal-tile" href="{{ AttendanceHistory::getUrl() }}">
-                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-calendar-days" class="h-7 w-7" /></span>
-                    <span class="portal-tile-text">
-                        <span class="portal-tile-name">Riwayat absen</span>
-                        <strong>{{ $daysPresent }} hari</strong>
-                        <span class="portal-small">hadir bulan ini, {{ $hours }}</span>
-                    </span>
-                    <span class="portal-open">Buka riwayat</span>
+                <a class="portal-app" href="{{ AttendanceHistory::getUrl() }}">
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-calendar-days" class="h-6 w-6" /></span>
+                    <span><span class="portal-app-name">Riwayat absen</span><span class="portal-small">hadir bulan ini, {{ $hours }}</span></span>
+                    <strong>{{ $daysPresent }} hari</strong>
                 </a>
             @endif
             @if (LeaveRequests::canAccess())
-                <a class="portal-tile" href="{{ LeaveRequests::getUrl() }}">
-                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-calendar" class="h-7 w-7" /></span>
-                    <span class="portal-tile-text">
-                        <span class="portal-tile-name">Izin dan dinas luar</span>
-                        <strong>{{ $pendingLeaves }}</strong>
-                        <span class="portal-small">menunggu persetujuan</span>
-                    </span>
-                    <span class="portal-open">Buka pengajuan</span>
+                <a class="portal-app" href="{{ LeaveRequests::getUrl() }}">
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-calendar" class="h-6 w-6" /></span>
+                    <span><span class="portal-app-name">Izin dan dinas luar</span><span class="portal-small">menunggu persetujuan</span></span>
+                    <strong>{{ $pendingLeaves }}</strong>
                 </a>
             @endif
             @if (Reimbursements::canAccess())
-                <a class="portal-tile" href="{{ Reimbursements::getUrl() }}">
-                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-receipt-percent" class="h-7 w-7" /></span>
-                    <span class="portal-tile-text">
-                        <span class="portal-tile-name">Reimburse</span>
-                        <strong>{{ $waitingCount }}</strong>
-                        <span class="portal-small">{{ $waitingCount ? "menunggu dibayar, {$waitingTotal}" : 'menunggu dibayar' }}</span>
-                    </span>
-                    <span class="portal-open">Buka reimburse</span>
+                <a class="portal-app" href="{{ Reimbursements::getUrl() }}">
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-receipt-percent" class="h-6 w-6" /></span>
+                    <span><span class="portal-app-name">Reimburse</span><span class="portal-small">{{ $waitingCount ? "menunggu dibayar, {$waitingTotal}" : 'menunggu dibayar' }}</span></span>
+                    <strong>{{ $waitingCount }}</strong>
                 </a>
             @endif
             @if (IdentityCard::canAccess())
-                <a class="portal-tile" href="{{ IdentityCard::getUrl() }}">
-                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-identification" class="h-7 w-7" /></span>
-                    <span class="portal-tile-text">
-                        <span class="portal-tile-name">Kartu identitas</span>
-                        <span class="portal-small">Lihat, unduh, atau cetak</span>
-                    </span>
-                    <span class="portal-open">Buka kartu</span>
+                <a class="portal-app" href="{{ IdentityCard::getUrl() }}">
+                    <span class="portal-icon"><x-filament::icon icon="heroicon-s-identification" class="h-6 w-6" /></span>
+                    <span><span class="portal-app-name">Kartu identitas</span><span class="portal-small">Lihat, unduh, atau cetak</span></span>
                 </a>
             @endif
-        </div>
+        </nav>
     </div>
 </x-filament-panels::page>

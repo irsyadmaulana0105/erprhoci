@@ -26,6 +26,8 @@ use App\Services\Rochi\TeamService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use OpenSpout\Reader\XLSX\Reader;
 use Wallo\FilamentCompanies\Contracts\DeletesUsers;
 
 use function Pest\Livewire\livewire;
@@ -94,7 +96,7 @@ it('recalculates late when the superadmin corrects the time', function () {
     ($this->at)('2026-03-03 09:00');
     ($this->loginAs)($this->employee);
     expect(clockIn())->toBe(60);
-    livewire(EmployeeHome::class)->assertSee('Terlambat 1 jam 0 menit')->assertSee('08:00 - 17:00');
+    livewire(EmployeeHome::class)->assertSee('Terlambat 1 jam')->assertSee('08:00 - 17:00');
 
     ($this->loginAs)($this->testUser);
     livewire(EmployeeAttendance::class)->callTableAction('correct', Attendance::sole(), ['in_at' => '2026-03-03 08:00:00', 'out_at' => null, 'reason' => 'HP mati'])->assertHasNoTableActionErrors();
@@ -119,6 +121,24 @@ it('gives every day of the month the right status', function () {
     ($this->loginAs)($this->testUser);
     $row = livewire(MonthlyRecap::class)->assertSee('Sari')->viewData('rows')->sole();
     expect($row)->toMatchArray(['hadir' => 1, 'terlambat' => 1, 'lateMinutes' => 30, 'sakit' => 3, 'cuti' => 0, 'alpa' => 2]);
+
+    $this->employee->update(['name' => '=1+1']);
+    $download = livewire(MonthlyRecap::class)->call('export')->assertFileDownloaded('rekap-absen-2026-03.xlsx');
+    $path = tempnam(sys_get_temp_dir(), 'uji');
+    file_put_contents($path, base64_decode($download->effects['download']['content']));
+    $reader = new Reader;
+    $reader->open($path);
+    $sheets = [];
+    foreach ($reader->getSheetIterator() as $sheet) {
+        $sheets[$sheet->getName()] = array_map(fn ($line) => $line->toArray(), iterator_to_array($sheet->getRowIterator(), false));
+    }
+    $reader->close();
+    unlink($path);
+
+    expect(array_keys($sheets))->toBe(['Rekap', 'Harian'])
+        ->and(array_slice($sheets['Rekap'][1], 0, 10))->toEqual(['=1+1', 'Karyawan RHOCI', 1, 1, 30, 0, 3, 0, 0, 2])
+        ->and($sheets['Harian'])->toHaveCount(7)
+        ->and($sheets['Harian'][2])->toContain('Terlambat', 'Belum absen pulang');
 });
 
 it('does not mark days before the schedule or before joining as absent', function () {
@@ -234,7 +254,7 @@ it('refuses to delete an account that has attendance', function () {
     ($this->loginAs)($this->employee);
     clockIn();
 
-    expect(fn () => app(DeletesUsers::class)->delete($this->employee->fresh()))->toThrow(Illuminate\Validation\ValidationException::class);
+    expect(fn () => app(DeletesUsers::class)->delete($this->employee->fresh()))->toThrow(ValidationException::class);
     expect(DB::table('attendances')->count())->toBe(1);
 });
 

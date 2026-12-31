@@ -1,5 +1,6 @@
 @extends('rochi.print.kertas')
-@use('App\Filament\Company\Pages\Rochi\Overview')
+@use('App\Utilities\Currency\CurrencyAccessor')
+@use('App\Utilities\Currency\CurrencyConverter')
 @section('title', 'Kwitansi ' . $entry->receiptNumber())
 @section('content')
     <div class="certificate-title">
@@ -14,7 +15,7 @@
             <dt>Rekening tujuan</dt><dd>{{ $entry->bank_account }}</dd>
         @endif
     </dl>
-    <p class="receipt-amount">{{ Overview::money($entry->amount) }}</p>
+    <p class="receipt-amount">{{ CurrencyConverter::formatCentsToMoney($entry->amount, CurrencyAccessor::getDefaultCurrency()) }}</p>
     <div class="signatures single">
         <div>
             <p>{{ $city ? "{$city}, " : '' }}{{ $entry->date->locale('id')->translatedFormat('j F Y') }}<br>Penerima</p>

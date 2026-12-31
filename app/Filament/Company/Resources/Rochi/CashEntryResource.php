@@ -5,6 +5,7 @@ namespace App\Filament\Company\Resources\Rochi;
 use App\Enums\Rochi\CashType;
 use App\Enums\Rochi\PortalApp;
 use App\Enums\Rochi\PurchaseOrderStatus;
+use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Resources\Rochi\CashEntryResource\Pages;
 use App\Models\Rochi\CashEntry;
 use App\Models\Rochi\Project;
@@ -121,7 +122,7 @@ class CashEntryResource extends Resource
 
     public static function table(Table $table): Table
     {
-        $money = static fn (int | float | string | null $state) => CurrencyConverter::formatCentsToMoney((int) $state, CurrencyAccessor::getDefaultCurrency());
+        $money = static fn (int | float | string | null $state) => Overview::money((int) $state);
 
         return $table
             ->description(static fn (HasTable $livewire) => self::totals($livewire->getFilteredTableQuery(), $money))
@@ -130,8 +131,7 @@ class CashEntryResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('date')->label('Tanggal')->date('j M Y')->sortable(),
                 Tables\Columns\TextColumn::make('description')->label('Untuk apa')->description(static fn (CashEntry $record) => $record->paid_to)->searchable(['description', 'paid_to'])->wrap()->weight('medium'),
-                Tables\Columns\TextColumn::make('type')->label('Jenis')->description(static fn (CashEntry $record) => $record->is_paid ? null : ($record->rejected_reason ? "Ditolak: {$record->rejected_reason}" : $record->paymentStatus()))->wrap(),
-                Tables\Columns\TextColumn::make('category')->label('Kategori')->searchable(),
+                Tables\Columns\TextColumn::make('category')->label('Kategori')->description(static fn (CashEntry $record) => $record->type->getLabel())->searchable()->wrap(),
                 Tables\Columns\TextColumn::make('project.name')->label('Proyek')->wrap(),
                 self::receiptColumn(),
                 Tables\Columns\TextColumn::make('amount')
@@ -142,6 +142,7 @@ class CashEntryResource extends Resource
                         $record->type === CashType::Income => 'success',
                         default => null,
                     })
+                    ->description(static fn (CashEntry $record) => $record->is_paid ? null : ($record->rejected_reason ? "Ditolak: {$record->rejected_reason}" : $record->paymentStatus()))
                     ->alignEnd()
                     ->sortable()
                     ->summarize(Tables\Columns\Summarizers\Summarizer::make('net')
@@ -216,8 +217,10 @@ class CashEntryResource extends Resource
                     ])
                     ->action(static fn (CashEntry $record, array $data, ReimbursementService $service) => $service->reject(auth()->user(), $record, $data['reason'])),
                 self::kwitansiAction(),
-                Tables\Actions\EditAction::make()->iconButton(),
-                Tables\Actions\DeleteAction::make()->iconButton(),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\DeleteAction::make(),
+                ]),
             ])
             ->emptyStateHeading('Belum ada transaksi pada rentang ini')
             ->emptyStateDescription('Tekan Catat transaksi, atau ubah tanggal di Filter.');

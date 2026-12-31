@@ -31,7 +31,7 @@
             }
             pen.fillStyle = '#ffffff'
             pen.fillRect(0, 0, width, height)
-            pen.fillStyle = '#0a1a2f'
+            pen.fillStyle = '#111316'
             pen.fillRect(0, 0, width, 128)
 
             let left = 40
@@ -45,7 +45,7 @@
                 pen.drawImage(image, left + 8, 64 - h / 2, w, h)
                 left += w + 40
             }
-            text(card.querySelector('header > span:last-child').textContent.trim(), left, 48, width - left - 40, 32, 600, '#f7f9fb')
+            text(card.querySelector('header > span:last-child').textContent.trim(), left, 48, width - left - 40, 32, 600, '#f7f8fa')
 
             const photo = card.querySelector('img.id-photo')
             if (photo) {
@@ -55,10 +55,10 @@
                 pen.drawImage(image, (image.naturalWidth - w) / 2, (image.naturalHeight - h) / 2, w, h, 40, 180, 230, 300)
             }
             const start = photo ? 310 : 40
-            text(card.querySelector('h2').textContent.trim(), start, 184, width - start - 40, 44, 700, '#0a1a2f')
+            text(card.querySelector('h2').textContent.trim(), start, 184, width - start - 40, 44, 700, '#111316')
             card.querySelectorAll('dl > div').forEach((row, index) => {
-                text(row.querySelector('dt').textContent.trim(), start, 262 + index * 76, width - start - 40, 20, 400, '#475a6b')
-                text(row.querySelector('dd').textContent.trim(), start, 287 + index * 76, width - start - 40, 28, 600, '#0a1a2f')
+                text(row.querySelector('dt').textContent.trim(), start, 262 + index * 76, width - start - 40, 20, 400, '#4a515b')
+                text(row.querySelector('dd').textContent.trim(), start, 287 + index * 76, width - start - 40, 28, 600, '#111316')
             })
 
             const link = document.createElement('a')

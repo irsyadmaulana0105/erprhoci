@@ -134,7 +134,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, HasDefaul
         $initials = e(collect(explode(' ', trim($this->name)))->take(2)->map(static fn (string $part) => mb_strtoupper(mb_substr($part, 0, 1)))->join(''));
 
         return 'data:image/svg+xml;base64,' . base64_encode(
-            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='#0a1a2f'/><text x='32' y='41' font-family='sans-serif' font-size='26' font-weight='600' text-anchor='middle' fill='#f7f9fb'>{$initials}</text></svg>"
+            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='#111316'/><text x='32' y='41' font-family='sans-serif' font-size='26' font-weight='600' text-anchor='middle' fill='#f7f9fb'>{$initials}</text></svg>"
         );
     }
 

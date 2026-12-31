@@ -5,7 +5,6 @@ namespace App\Filament\Company\Resources\Sales\EstimateResource\Pages;
 use App\Filament\Company\Resources\Sales\EstimateResource;
 use App\Filament\Company\Resources\Sales\EstimateResource\Widgets;
 use Filament\Actions;
-use Filament\Pages\Concerns\ExposesTableToWidgets;
 use Filament\Resources\Components\Tab;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Enums\MaxWidth;
@@ -13,8 +12,6 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ListEstimates extends ListRecords
 {
-    use ExposesTableToWidgets;
-
     protected static string $resource = EstimateResource::class;
 
     protected function getHeaderActions(): array

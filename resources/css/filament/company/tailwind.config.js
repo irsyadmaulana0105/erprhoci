@@ -18,7 +18,6 @@ export default {
     theme: {
         extend: {
             colors: {
-                white: '#F3F4F6',
                 platinum: '#E8E9EB',
             },
             maxWidth: {

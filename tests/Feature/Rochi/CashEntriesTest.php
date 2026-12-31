@@ -77,7 +77,7 @@ it('totals money in and out for the chosen tab and month', function () {
     livewire(ManageCashEntries::class)
         ->assertCanNotSeeTableRecords([$old])
         ->assertCountTableRecords(6)
-        ->assertSeeInOrder(['Masuk', '9.000.000,00', 'Keluar', '4.200.000,00', 'Selisih', '4.800.000,00', 'Reimburse belum diganti', '70.000,00'])
+        ->assertSeeInOrder(['Masuk', '9.000.000', 'Keluar', '4.200.000', 'Selisih', '4.800.000', 'Reimburse belum diganti', '70.000'])
         ->assertTableColumnSummarySet('amount', 'net', 480_000_000)
         ->set('activeTab', 'opex')
         ->assertCountTableRecords(4)

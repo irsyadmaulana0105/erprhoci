@@ -4,10 +4,13 @@ use App\Enums\Rochi\ProjectStatus;
 use App\Filament\Company\Pages\Rochi\Overview;
 use App\Filament\Company\Resources\Rochi\ProjectResource\Pages;
 use App\Filament\Company\Resources\Rochi\ProjectResource\RelationManagers\TasksRelationManager;
+use App\Models\Accounting\Estimate;
 use App\Models\Rochi\Project;
 use App\Services\CompanySettingsService;
 use App\Services\Rochi\GanttChart;
+use App\Services\Rochi\TeamService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 use function Pest\Livewire\livewire;
 
@@ -55,6 +58,34 @@ it('adds and edits tasks and refreshes the chart', function () {
         ->assertHasTableActionErrors(['end_date', 'progress']);
 
     livewire(Pages\ViewProject::class, ['record' => $this->project->id])->assertOk()->assertSee('Cat dinding');
+});
+
+it('shows contract value, costs, and what is left to cash users only', function () {
+    useRupiah($this->testCompany);
+    $entry = fn (string $type, int $amount, bool $isPaid = true) => $this->project->cashEntries()->create(['company_id' => $this->testCompany->id, 'type' => $type, 'date' => '2026-01-05', 'description' => 'Uji', 'category' => 'Uji', 'amount' => $amount, 'is_paid' => $isPaid]);
+    $entry('pemasukan', 500_000_000);
+    $entry('operasional', 120_000_000);
+    $entry('capex', 30_000_000);
+    $entry('reimburse', 7_000_000, false);
+
+    livewire(Pages\ViewProject::class, ['record' => $this->project->id])->assertSee('Isi nilai kontrak dulu');
+
+    // Tanpa nilai sendiri, dipakai total penawaran asalnya.
+    $estimate = Estimate::create([...['company_id' => $this->testCompany->id, 'currency_code' => 'IDR'], 'status' => 'draft', 'date' => '2026-03-01', 'expiration_date' => '2026-03-31', 'estimate_number' => 'SPH-1']);
+    DB::table('estimates')->where('id', $estimate->id)->update(['total' => 900_000_000]);
+    $this->project->update(['estimate_id' => $estimate->id]);
+    expect($this->project->fresh()->finances())->toBe(['contract' => 900_000_000, 'received' => 500_000_000, 'spent' => 150_000_000, 'unpaid' => 7_000_000, 'left' => 750_000_000]);
+
+    livewire(Pages\EditProject::class, ['record' => $this->project->id])->fillForm(['contract_value' => '1.000.000'])->call('save')->assertHasNoFormErrors();
+    expect($this->project->fresh()->contract_value)->toBe(100_000_000);
+    livewire(Pages\ViewProject::class, ['record' => $this->project->id])
+        ->assertSeeInOrder(['Rp1.000.000', 'Rp5.000.000', 'Rp1.500.000', 'Belum termasuk reimburse Rp70.000', '-Rp500.000', 'Biaya melebihi nilai kontrak']);
+
+    $member = app(TeamService::class)->addMember($this->testUser, $this->testCompany->fresh(), ['name' => 'Teknisi', 'email' => 'teknisi@example.com', 'password' => 'rahasia-123', 'role' => 'editor', 'apps' => ['proyek']]);
+    $this->actingAs($member->fresh());
+    livewire(Pages\ViewProject::class, ['record' => $this->project->id])->assertOk()->assertDontSee('Nilai kontrak')->assertDontSee('Rp1.000.000');
+    livewire(Pages\EditProject::class, ['record' => $this->project->id])->assertDontSee('Nilai kontrak')->fillForm(['name' => 'Gudang baru'])->call('save')->assertHasNoFormErrors();
+    expect($this->project->fresh())->name->toBe('Gudang baru')->contract_value->toBe(100_000_000);
 });
 
 it('creates a project and renders the list, chart, and overview', function () {

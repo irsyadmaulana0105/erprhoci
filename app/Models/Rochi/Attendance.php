@@ -6,6 +6,7 @@ use App\Concerns\CompanyOwned;
 use App\Enums\Rochi\LeaveStatus;
 use App\Enums\Rochi\MemberType;
 use App\Models\User;
+use App\Services\Rochi\AttendanceCalendar;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -74,9 +75,7 @@ class Attendance extends Model
             return null;
         }
 
-        $minutes = (int) $this->in_at->diffInMinutes($this->out_at);
-
-        return intdiv($minutes, 60) . ' jam ' . ($minutes % 60) . ' menit';
+        return AttendanceCalendar::hours((int) $this->in_at->diffInMinutes($this->out_at));
     }
 
     public function lateText(): ?string
@@ -85,7 +84,7 @@ class Attendance extends Model
             return null;
         }
 
-        return 'Terlambat ' . ($this->late_minutes < 60 ? '' : intdiv($this->late_minutes, 60) . ' jam ') . ($this->late_minutes % 60) . ' menit';
+        return 'Terlambat ' . AttendanceCalendar::hours($this->late_minutes);
     }
 
     public function mapUrl(string $side): ?string

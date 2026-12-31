@@ -1,19 +1,17 @@
-/* Menu samping navy di kedua tema. */
+/* Menu samping hitam di kedua tema, sama seperti bagian bawah sampul company profile. */
 .fi-sidebar.fi-sidebar {
-    background: #0b4f55 linear-gradient(180deg, #0a1a2f 0%, #0a2238 60%, #0b4f55 100%);
+    background: #111316;
 }
 
-@media (min-width: 1024px) { .fi-sidebar.fi-sidebar { border-start-end-radius: 1.75rem; } }
-
 .fi-sidebar .fi-sidebar-header.fi-sidebar-header { background: transparent !important; }
-.fi-sidebar :is(.fi-logo, .fi-sidebar-item-label, .fi-sidebar-group-label) { color: #e3ecf0; }
-.fi-sidebar :is(.fi-sidebar-item-icon, .fi-sidebar-group-icon, .fi-icon-btn, .fi-icon-btn-icon) { color: #a9bccb; }
+.fi-sidebar :is(.fi-logo, .fi-sidebar-item-label, .fi-sidebar-group-label) { color: #e7e9ed; }
+.fi-sidebar :is(.fi-sidebar-item-icon, .fi-sidebar-group-icon, .fi-icon-btn, .fi-icon-btn-icon) { color: #aab1bb; }
 .fi-sidebar .fi-sidebar-item-button:is(:hover, :focus-visible) { background: rgb(255 255 255 / 0.08); }
-.fi-sidebar .fi-active > .fi-sidebar-item-button { background: rgb(255 255 255 / 0.14); }
+.fi-sidebar .fi-active > .fi-sidebar-item-button { background: #0f63b0; }
 .fi-sidebar .fi-active > .fi-sidebar-item-button :is(.fi-sidebar-item-label, .fi-sidebar-item-icon) { color: #ffffff; font-weight: 600; }
-.fi-sidebar .fi-sidebar-item-grouped-border .w-px { background: #3d597c; }
-.fi-sidebar .fi-sidebar-item-grouped-border .rounded-full { background: #f5b544; }
-.fi-sidebar :is(a, button):focus-visible { outline: 2px solid #f5b544; outline-offset: 2px; }
+.fi-sidebar .fi-sidebar-item-grouped-border .w-px { background: #4a515b; }
+.fi-sidebar .fi-sidebar-item-grouped-border .rounded-full { background: #7db7ee; }
+.fi-sidebar :is(a, button):focus-visible { outline: 2px solid #7db7ee; outline-offset: 2px; }
 
 /* Hanya untuk menu yang menutupi halaman. Di laptop sudah ada panah untuk mengecilkan menu. */
 .sidebar-close {
@@ -26,7 +24,7 @@
     min-height: 2.75rem;
     padding: 0 0.75rem;
     border-radius: 0.375rem;
-    color: #e3ecf0;
+    color: #e7e9ed;
     font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;

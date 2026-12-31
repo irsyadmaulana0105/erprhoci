@@ -1,6 +1,6 @@
 .rochi-gantt {
     --gantt-line: rgb(var(--gray-300));
-    --gantt-bg: #f3f4f6;
+    --gantt-bg: #ffffff;
     overflow-x: auto;
     scrollbar-width: thin;
 }
@@ -96,6 +96,18 @@
     padding-inline-start: 0.25rem;
     text-align: start;
     font-weight: 600;
+}
+
+/* Nama bulan ikut bergeser supaya tetap terbaca saat jadwal digulir. */
+.rochi-gantt-month > span {
+    position: sticky;
+    left: 13.25rem;
+}
+
+@media (max-width: 639px) {
+    .rochi-gantt-month > span {
+        left: 7.75rem;
+    }
 }
 
 .rochi-gantt-week {

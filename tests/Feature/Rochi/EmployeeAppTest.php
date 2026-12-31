@@ -164,7 +164,7 @@ it('shows a month calendar of only your own attendance', function () {
     [$tenth, $second, $february, $other] = [$make($this->employee, '2026-03-10'), $make($this->employee, '2026-03-02'), $make($this->employee, '2026-02-27'), $make($this->testUser, '2026-03-10')];
     ($this->loginAs)($this->employee);
 
-    livewire(EmployeeHome::class)->assertSee('2 hari')->assertSee('17 jam 0 menit')->assertSee('Absen masuk');
+    livewire(EmployeeHome::class)->assertSee('2 hari')->assertSee('17 jam')->assertSee('Absen masuk');
 
     livewire(AttendanceHistory::class)
         ->assertSee('Maret 2026')
@@ -221,10 +221,10 @@ it('logs in from the two sided page', function () {
     $this->get('/company')->assertRedirect("/company/{$this->testCompany->id}/portal");
 });
 
-it('gives every app a visible button and the employee list to the superadmin only', function () {
-    livewire(Overview::class)->assertSeeInOrder(['Buka dokumen', 'Kelola absen', 'Buka proyek', 'Buka catatan kas', 'Buka data karyawan']);
+it('lists every app in the portal menu and the employee list to the superadmin only', function () {
+    livewire(Overview::class)->assertSeeHtmlInOrder(['id="app-dokumen"', 'id="app-karyawan"', 'id="app-proyek"', 'id="app-opex-capex"', 'id="app-pengguna"']);
     livewire(Users::class)->assertSee('Data karyawan')->assertSee('Teknisi')->assertSee('K-07');
 
     ($this->loginAs)($this->employee);
-    livewire(Overview::class)->assertSee('Buka absen')->assertDontSee('Buka dokumen')->assertDontSee('Buka data karyawan');
+    livewire(Overview::class)->assertSeeHtml('id="app-karyawan"')->assertDontSeeHtml('id="app-dokumen"')->assertDontSeeHtml('id="app-pengguna"');
 });

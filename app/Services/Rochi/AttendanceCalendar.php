@@ -123,7 +123,9 @@ class AttendanceCalendar
 
     public static function hours(int $minutes): string
     {
-        return intdiv($minutes, 60) . ' jam ' . $minutes % 60 . ' menit';
+        [$hours, $rest] = [intdiv($minutes, 60), $minutes % 60];
+
+        return implode(' ', array_filter([$hours ? "{$hours} jam" : null, $rest || ! $hours ? "{$rest} menit" : null]));
     }
 
     /**

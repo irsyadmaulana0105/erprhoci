@@ -65,7 +65,7 @@
                 @foreach ($week as $row)
                     <li @if ($row['isToday']) aria-current="date" @endif>
                         <span>{{ $row['name'] }}</span>
-                        <span>{{ $row['time'] ?? 'Tidak ada absen' }}</span>
+                        <span>{{ $row['time'] ?? ($row['isToday'] ? 'Belum absen' : 'Tidak ada absen') }}</span>
                     </li>
                 @endforeach
             </ul>

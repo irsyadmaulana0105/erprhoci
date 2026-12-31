@@ -5,9 +5,11 @@ namespace App\Filament\Company\Pages\Rochi;
 use App\Enums\Accounting\EstimateStatus;
 use App\Enums\Rochi\CashType;
 use App\Enums\Rochi\DeliveryNoteStatus;
+use App\Enums\Rochi\LeaveStatus;
 use App\Enums\Rochi\PortalApp;
 use App\Enums\Rochi\ProjectStatus;
 use App\Enums\Rochi\PurchaseOrderStatus;
+use App\Filament\Company\Resources\Rochi\CashEntryResource;
 use App\Filament\Company\Resources\Rochi\DeliveryNoteResource;
 use App\Filament\Company\Resources\Rochi\ProjectResource;
 use App\Filament\Company\Resources\Rochi\PurchaseOrderResource;
@@ -16,6 +18,7 @@ use App\Models\Accounting\Estimate;
 use App\Models\Rochi\Attendance;
 use App\Models\Rochi\CashEntry;
 use App\Models\Rochi\DeliveryNote;
+use App\Models\Rochi\LeaveRequest;
 use App\Models\Rochi\Project;
 use App\Models\Rochi\PurchaseOrder;
 use App\Services\Rochi\AppAccess;
@@ -29,6 +32,7 @@ use App\Utilities\Currency\CurrencyAccessor;
 use App\Utilities\Currency\CurrencyConverter;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class Overview extends Page
@@ -69,9 +73,7 @@ class Overview extends Page
             'apps' => $apps,
             'now' => $now,
             'greeting' => self::greeting(),
-            'showsAttention' => AppAccess::matches($apps, [PortalApp::Documents, PortalApp::Projects]),
-            'lateItems' => $items->filter(static fn (AttentionItem $item) => $item->isLate),
-            'upcomingItems' => $items->reject(static fn (AttentionItem $item) => $item->isLate),
+            'todo' => AppAccess::matches($apps, [PortalApp::Documents, PortalApp::Projects, PortalApp::Cash]) || LeaveApprovals::canAccess() ? $this->todo($items, $has(PortalApp::Cash)) : null,
             'daysBefore' => config('portal.reminders.days_before'),
             'documents' => $has(PortalApp::Documents) ? $this->documents() : [],
             'day' => $has(PortalApp::Attendance) ? app(AttendanceService::class)->day($user) : null,
@@ -83,6 +85,28 @@ class Overview extends Page
                 ? Project::query()->with(['tasks', 'client'])->where('status', ProjectStatus::Active)->orderBy('end_date')->get()
                 : collect(),
         ];
+    }
+
+    /**
+     * Yang terlambat dulu, lalu yang menunggu keputusan, lalu yang segera jatuh tempo.
+     *
+     * @param  Collection<int, AttentionItem>  $items
+     * @return Collection<int, array{title: string, detail: string, label: string, url: string, isLate: bool}>
+     */
+    private function todo(Collection $items, bool $holdsCash): Collection
+    {
+        [$late, $upcoming] = $items->map(static fn (AttentionItem $item) => ['title' => $item->title, 'detail' => $item->detail, 'label' => $item->label, 'url' => $item->url, 'isLate' => $item->isLate])->partition('isLate');
+        $waiting = collect();
+
+        if (LeaveApprovals::canAccess() && $count = LeaveRequest::query()->where('status', LeaveStatus::Pending)->whereNot('user_id', auth()->id())->count()) {
+            $waiting->push(['title' => "{$count} pengajuan izin atau dinas luar", 'detail' => 'Menunggu disetujui atau ditolak', 'label' => 'Persetujuan', 'url' => LeaveApprovals::getUrl(), 'isLate' => false]);
+        }
+
+        if ($holdsCash && $total = (int) CashEntry::query()->awaitingPayment()->sum('amount')) {
+            $waiting->push(['title' => 'Reimburse ' . self::money($total), 'detail' => 'Belum diganti ke karyawan', 'label' => 'Kas', 'url' => CashEntryResource::getUrl(), 'isLate' => false]);
+        }
+
+        return $late->concat($waiting)->concat($upcoming)->values();
     }
 
     private function schedule(): GanttChart
@@ -195,7 +219,8 @@ class Overview extends Page
 
     public static function money(int $cents): string
     {
-        return CurrencyConverter::formatCentsToMoney($cents, CurrencyAccessor::getDefaultCurrency());
+        // Di layar, sen yang nol tidak ditulis. Surat dan kwitansi tetap menulisnya.
+        return preg_replace('/,00$/', '', CurrencyConverter::formatCentsToMoney($cents, CurrencyAccessor::getDefaultCurrency()));
     }
 
     /**
